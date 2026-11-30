@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Reports\Sales;
 
 use App\Http\Controllers\Controller;
+use App\Models\Master\CompanyLocation;
 use App\Models\Master\Customer;
 use App\Models\ReceiptVoucherAdvance;
 use App\Models\Sales\DeliveryOrder;
 use App\Models\Sales\SalesOrder;
 use App\Services\SaleAdvanceBalanceService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -22,11 +24,13 @@ class WithholdAmountReportController extends Controller
 
     public function index(Request $request)
     {
-        $deliveryOrders = $this->withheldDeliveryOrders($request)->get(['customer_id', 'so_id']);
+        $deliveryOrders = $this->withheldDeliveryOrders($request)->get(['customer_id', 'so_id', 'location_id']);
         $customers = Customer::whereIn('id', $deliveryOrders->pluck('customer_id')->unique())->orderBy('name')->get(['id', 'name']);
         $saleOrders = SalesOrder::whereIn('id', $deliveryOrders->pluck('so_id')->unique())->orderByDesc('id')->get(['id', 'reference_no']);
 
-        return view('management.reports.sales.withhold-amount.index', compact('customers', 'saleOrders'));
+        $locations = CompanyLocation::whereIn('id', $deliveryOrders->pluck('location_id')->unique())->orderBy('name')->get(['id', 'name']);
+
+        return view('management.reports.sales.withhold-amount.index', compact('customers', 'saleOrders', 'locations'));
     }
 
     public function getList(Request $request, SaleAdvanceBalanceService $balances)
@@ -37,11 +41,23 @@ class WithholdAmountReportController extends Controller
             ->when($request->filled('customer_id'), fn ($q) => $q->whereIn('customer_id', (array) $request->customer_id))
             ->when($request->filled('sale_order_id'), fn ($q) => $q->whereIn('so_id', (array) $request->sale_order_id))
             ->with(['customer:id,name', 'salesOrder:id,reference_no'])
-            ->get(['id', 'customer_id', 'so_id', 'withhold_amount']);
+            ->get(['id', 'customer_id', 'so_id', 'withhold_amount', 'location_id', 'dispatch_date']);
+
+        // Location and date pick DOs inside a sale order, so they are applied after its balance is spread over its DOs
+        $locationIds = array_filter((array) $request->company_location_id);
+        [$from, $to] = $this->dateRange($request->daterange);
+        $matches = fn ($do) => (!$locationIds || in_array($do->location_id, $locationIds))
+            && (!$from || ($do->dispatch_date && Carbon::parse($do->dispatch_date)->betweenIncluded($from, $to)));
 
         $rows = [];
         foreach ($deliveryOrders->groupBy('so_id') as $soId => $dos) {
-            $remaining = $this->remainingWithhold((int) $soId, $dos, $balances);
+            $picked = $dos->filter($matches);
+            if ($picked->isEmpty()) {
+                continue;
+            }
+            $remaining = $picked->count() === $dos->count()
+                ? $this->remainingWithhold((int) $soId, $dos, $balances)
+                : $this->remainingOfPicked((int) $soId, $dos, $picked->modelKeys(), $balances);
             if ($remaining <= self::EPS) {
                 continue;
             }
@@ -56,6 +72,39 @@ class WithholdAmountReportController extends Controller
         $total = $rows->sum('remaining');
 
         return view('management.reports.sales.withhold-amount.getList', compact('rows', 'total'));
+    }
+
+    /** Daterange filter is "m/d/Y - m/d/Y". Returns [null, null] when it is empty or not valid. */
+    private function dateRange($value): array
+    {
+        $dates = explode(' - ', (string) $value);
+        try {
+            return count($dates) === 2
+                ? [Carbon::createFromFormat('m/d/Y', trim($dates[0]))->startOfDay(), Carbon::createFromFormat('m/d/Y', trim($dates[1]))->endOfDay()]
+                : [null, null];
+        } catch (\Throwable $e) {
+            return [null, null];
+        }
+    }
+
+    /**
+     * Several DOs can share one voucher, so the remaining amount is split between them:
+     * the oldest withhold counts as used first, what is left belongs to the newest DOs.
+     * This way the filtered amounts always add up to the sale order's total.
+     */
+    private function remainingOfPicked(int $soId, $dos, array $pickedIds, SaleAdvanceBalanceService $balances): float
+    {
+        $sorted = $dos->sortBy([['dispatch_date', 'desc'], ['id', 'desc']])->values();
+        $sum = $before = 0.0;
+        foreach ($sorted as $i => $do) {
+            $upTo = $this->remainingWithhold($soId, $sorted->take($i + 1), $balances);
+            if (in_array($do->id, $pickedIds)) {
+                $sum += $upTo - $before;
+            }
+            $before = $upTo;
+        }
+
+        return round($sum, 2);
     }
 
     /** Approved DOs that withheld something, limited to what the user may see. */

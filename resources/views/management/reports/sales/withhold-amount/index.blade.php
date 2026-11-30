@@ -25,6 +25,20 @@
                                 <div class="row my-1">
                                     <div class="col-md-3">
                                         <div class="form-group mb-0">
+                                            <label>Location:</label>
+                                            <select name="company_location_id[]" id="company_location_id" multiple
+                                                class="form-control selectWithoutAjax">
+                                                @foreach ($locations as $location)
+                                                    <option value="{{ $location->id }}"
+                                                        {{ in_array($location->id, (array) request('company_location_id')) ? 'selected' : '' }}>
+                                                        {{ $location->name }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="form-group mb-0">
                                             <label>Customer:</label>
                                             <select name="customer_id[]" id="customer_id" multiple
                                                 class="form-control selectWithoutAjax">
@@ -51,6 +65,15 @@
                                             </select>
                                         </div>
                                     </div>
+                                    {{-- Date filter is off for now, the controller already supports it
+                                    <div class="col-md-3">
+                                        <div class="form-group mb-0">
+                                            <label>Date:</label>
+                                            <input type="text" name="daterange" id="daterange" class="form-control"
+                                                placeholder="Select Date Range" value="{{ request('daterange', '') }}" />
+                                        </div>
+                                    </div>
+                                    --}}
                                 </div>
                                 <div class="mt-2">
                                     <input type="submit" class="btn btn-primary" name="generatebtn" value="Generate">
