@@ -59,6 +59,7 @@ class PaymentIntimationController extends Controller
     public function create()
     {
         abort_if(!canAccess('payment-intimation') && !auth()->user()->can('payment-intimation'), 403);
+        abort_unless(canAccess('mange-payment-intimation'), 403, 'You do not have permission to manage payment intimations.');
         $user = auth()->user();
         if ($user && $user->user_type !== 'super-admin') {
             $customerIds = SalesOrder::where('created_by', $user->id)->distinct()->pluck('customer_id');
@@ -74,6 +75,7 @@ class PaymentIntimationController extends Controller
     public function store(Request $request)
     {
         abort_if(!canAccess('payment-intimation') && !auth()->user()->can('payment-intimation'), 403);
+        abort_unless(canAccess('mange-payment-intimation'), 403, 'You do not have permission to manage payment intimations.');
         $request->validate([
             'customer_id' => 'required',
             'sale_order_id' => 'required',
@@ -206,6 +208,7 @@ class PaymentIntimationController extends Controller
             });
         }
         $payment_intimation = $query->findOrFail($id);
+        abort_unless($payment_intimation->canBeEdited() || canAccess('payment-intimation-status'), 403, 'Only the user who created this payment intimation can edit it.');
 
         if ($user && $user->user_type !== 'super-admin') {
             $customerIds = SalesOrder::where('created_by', $user->id)->distinct()->pluck('customer_id');
@@ -239,6 +242,24 @@ class PaymentIntimationController extends Controller
     {
         abort_if(!canAccess('payment-intimation') && !auth()->user()->can('payment-intimation'), 403);
         $canChangeStatus = canAccess('payment-intimation-status');
+        $query = PaymentIntimation::with(['sale_order']);
+        if ($this->onlyOwnRecords(auth()->user())) {
+            $query->whereHas('sale_order', function ($q) {
+                $q->where('created_by', auth()->user()->id);
+            });
+        }
+        $payment_intimation = $query->findOrFail($id);
+
+        if ($payment_intimation->status === 'verified') {
+            return response()->json(['error' => 'This payment intimation is verified and can no longer be edited.'], 422);
+        }
+
+        // Only its creator can edit it. Anyone else with the status permission can change nothing but the status.
+        if (!$payment_intimation->canBeEdited()) {
+            abort_unless($canChangeStatus, 403, 'Only the user who created this payment intimation can edit it.');
+            return $this->updateStatusOnly($request, $payment_intimation);
+        }
+
         $request->validate([
             'customer_id' => 'required',
             'sale_order_id' => 'required',
@@ -290,17 +311,7 @@ class PaymentIntimationController extends Controller
         }
 
         $user = auth()->user();
-        $query = PaymentIntimation::with(['sale_order']);
-        if ($this->onlyOwnRecords($user)) {
-            $query->whereHas('sale_order', function ($q) use ($user) {
-                $q->where('created_by', $user->id);
-            });
-        }
-        $payment_intimation = $query->findOrFail($id);
 
-        if ($payment_intimation->status === 'verified') {
-            return response()->json(['error' => 'This payment intimation is verified and can no longer be edited.'], 422);
-        }
 
         if ($user && $user->user_type !== 'super-admin') {
             $so = SalesOrder::where('id', $request->sale_order_id)->where('created_by', $user->id)->first();
@@ -362,6 +373,7 @@ class PaymentIntimationController extends Controller
     public function destroy($id)
     {
         abort_if(!canAccess('payment-intimation') && !auth()->user()->can('payment-intimation'), 403);
+        abort_unless(canAccess('mange-payment-intimation'), 403, 'You do not have permission to manage payment intimations.');
         $user = auth()->user();
         $query = PaymentIntimation::with(['sale_order']);
         if ($user && $user->user_type !== 'super-admin') {
@@ -382,6 +394,20 @@ class PaymentIntimationController extends Controller
         }
 
         return response()->json(['success' => 'Payment Intimation has been deleted successfully']);
+    }
+
+    private function updateStatusOnly(Request $request, PaymentIntimation $payment_intimation)
+    {
+        $request->validate(['status' => 'required|in:' . implode(',', array_keys(PaymentIntimation::STATUSES))]);
+
+        $oldStatus = $payment_intimation->status;
+        $payment_intimation->update(['status' => $request->status]);
+
+        if ($payment_intimation->status !== $oldStatus) {
+            \App\Services\SaleNotificationService::sendPaymentIntimationStatusNotification($payment_intimation);
+        }
+
+        return response()->json(['success' => 'Payment Intimation has been updated successfully']);
     }
 
     private function onlyOwnRecords($user): bool

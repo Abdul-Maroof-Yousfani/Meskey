@@ -128,6 +128,13 @@
             font-weight: bold;
         }
 
+        @media screen and (max-width: 767.98px) {
+            .main-content { grid-template-columns: 1fr; gap: 0; margin-top: 15px; }
+            .field-value { min-width: 0; word-break: break-word; }
+            .footer { margin-top: 40px; flex-wrap: wrap; gap: 30px 4%; }
+            .signature-item { width: 48%; }
+        }
+
         @media print {
             .no-print, .modal-header, .close, .modal-sidebar-close, button { display: none !important; }
             body, html { background: white; overflow: hidden !important; height: auto !important; }

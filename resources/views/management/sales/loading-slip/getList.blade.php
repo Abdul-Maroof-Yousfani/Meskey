@@ -1,4 +1,5 @@
 @if($LoadingSlips->count() > 0)
+<div class="tk-table-wrap">
     <table class="table table-striped m-0">
         <thead>
             <tr>
@@ -101,6 +102,16 @@
             @endforeach
         </tbody>
     </table>
+</div>
+
+{{-- MOBILE: cards (mobile-ui.css section 6 + 23), desktop: table above --}}
+<div class="tkc-list">
+    @forelse ($LoadingSlips as $rowCard)
+        @include('management.sales.loading-slip.partials.mobile-card', ['row' => $rowCard])
+    @empty
+        <div class="tkc-empty"><i class="ft-inbox"></i>No Loading Slip records found</div>
+    @endforelse
+</div>
 
     <!-- Pagination -->
     <div class="row d-flex" id="paginationLinks">

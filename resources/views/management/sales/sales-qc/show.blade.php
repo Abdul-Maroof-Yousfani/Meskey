@@ -1,3 +1,5 @@
+{{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
+<div class="tkf-page sl-page tkf-view">
 <div class="modal-body">
     <div class="row form-mar">
         <div class="col-xs-12 col-sm-12 col-md-12">
@@ -220,3 +222,4 @@
 @if($SalesQc->status === 'reject')
     <x-approval-without-revert :model="$SalesQc" />
 @endif
+</div>

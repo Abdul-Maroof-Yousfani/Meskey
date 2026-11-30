@@ -1,5 +1,6 @@
 {{-- resources/views/management/procurement/store/sales_inquiry/getList.blade.php --}}
 
+<div class="tk-table-wrap">
             <table class="table table-hover m-0">
                 <thead class="bg-light">
                     <tr>
@@ -61,6 +62,7 @@
 
                     @php
                         $doRefundStats = function_exists('get_delivery_order_refund_stats') ? get_delivery_order_refund_stats($group['id']) : null;
+                            $doRefunds[$group['id']] = $doRefundStats; // used by the mobile card
                         $rowAdjQty = 0;
                         $rowNetQty = (float) $itemRow['item_data']->qty;
                         $rowAdjAmt = 0;
@@ -196,6 +198,16 @@
         @endforelse
     </tbody>
 </table>
+</div>
+
+{{-- MOBILE: cards (mobile-ui.css section 6 + 23), desktop: table above --}}
+<div class="tkc-list">
+    @forelse ($groupedDeliveryOrders as $groupCard)
+        @include('management.sales.delivery-order.partials.mobile-card', ['group' => $groupCard, 'refund' => $doRefunds[$groupCard['id']] ?? null])
+    @empty
+        <div class="tkc-empty"><i class="ft-inbox"></i>No Delivery Order found</div>
+    @endforelse
+</div>
 
 
 <!-- Pagination -->

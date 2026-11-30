@@ -25,6 +25,7 @@
    20. Machine Plan Setting form + Manage Logs (mpl-*) - sirf mobile
    21. Output QC Alerts (list margin + read-only QC checklist) - sirf mobile
    22. Users (acl/users-test): edit page + Assigned Companies cards - sirf mobile
+   23. Sales module: list card items + forms (sl-page), item tables -> cards - sirf mobile
    ===================================================================== */
 
 /* #####################################################################
@@ -6199,5 +6200,213 @@ body.layout-dark .kyc-card .kyc-value.is-na {
 
     body.layout-dark .ut-assigned td:last-child {
         border-top-color: #30323c !important;
+    }
+}
+
+/* #####################################################################
+   23. Sales module - sirf mobile < 768px
+   Lists: sales/partials/mobile-card (tkc cards). Forms / views: wrapper "tkf-page sl-page".
+   Item tables: JS (mobile-table-cards.js) table par "sl-cards" + har cell par data-label lagata hai,
+   yahan har row ek card ban jati hai. Table ka HTML / JS / naam nahi badalta.
+   Kuch forms ki apni <style> "#itemsTable ... !important" deti hai, is liye yahan #modal-sidebar + !important.
+   ##################################################################### */
+@media (max-width: 767.98px) {
+
+    /* ---- list card: items ---- */
+    .tkc-item {
+        margin-top: 10px;
+        padding: 9px 10px;
+        border-radius: 10px;
+        background: #f6f7fb;
+    }
+
+    .tkc-item .tkc-grid {
+        margin-top: 6px;
+        gap: 6px 12px;
+    }
+
+    .tkc-item-name {
+        font-size: 13px;
+        font-weight: 600;
+        color: #2b2a35;
+        word-break: break-word;
+    }
+
+    .tkc-item-desc {
+        font-size: 11.5px;
+        color: #8a8797;
+    }
+
+    body.layout-dark .tkc-item { background: #232328; }
+    body.layout-dark .tkc-item-name { color: #e4e4e8; }
+
+    /* ---- forms / views ---- */
+    .sl-page .modal-body {
+        padding: 0;
+    }
+
+    .sl-page .row {
+        margin-left: -6px;
+        margin-right: -6px;
+    }
+
+    .sl-page .row > [class*="col"] {
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+
+    .sl-page .alert.d-flex,
+    .sl-page .card-header.d-flex,
+    .sl-page .d-flex.justify-content-between {
+        flex-wrap: wrap;
+        gap: 6px 10px;
+    }
+
+    .sl-page .form-group[style*="float"] {
+        float: none !important;
+        width: 100% !important;
+    }
+
+    /* heading ke andar button (Add Item) */
+    .sl-page .header-heading-sepration::after {
+        content: "";
+        display: block;
+        clear: both;
+    }
+
+    /* SO / DO tabs: side scroll */
+    .sl-page .horizontal-scrollable-tabs {
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+    }
+
+    .sl-page .horizontal-scrollable-tabs .nav-item {
+        flex: 0 0 auto;
+    }
+
+    /* multiple select2 ki lambi value box se bahar na jaye */
+    .sl-page .select2-selection--multiple .select2-selection__choice {
+        max-width: 100%;
+        white-space: normal;
+        word-break: break-word;
+    }
+
+    /* Close / Save: barabar, zyada hon to agli line */
+    .sl-page .bottom-button-bar > [class*="col"] {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .sl-page .bottom-button-bar .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 1 1 auto;
+        min-height: 46px;
+        margin: 0 !important;
+        top: 0 !important;
+        border-radius: 12px;
+        box-shadow: none !important;
+    }
+
+    /* JS ka .hide() chalta rahe (d-none / inline display) */
+    .sl-page .bottom-button-bar .btn.d-none,
+    .sl-page .bottom-button-bar .btn[style*="display: none"] {
+        display: none !important;
+    }
+
+    /* ---- item tables -> cards ---- */
+    .sl-page .table-responsive:has(> table.sl-cards) {
+        overflow: visible !important;
+        white-space: normal !important;
+        border: 0 !important;
+        background: transparent !important;
+    }
+
+    #modal-sidebar .sl-page table.sl-cards,
+    #modal-sidebar2 .sl-page table.sl-cards {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        margin: 0;
+        border: 0 !important;
+        background: transparent;
+    }
+
+    .sl-page table.sl-cards > thead {
+        display: none !important;
+    }
+
+    .sl-page table.sl-cards > tbody,
+    .sl-page table.sl-cards > tfoot {
+        display: block;
+        border: 0 !important;
+        background: transparent !important;
+    }
+
+    /* display par !important nahi: hide()/show() wali rows aur cells waise hi chalen */
+    .sl-page table.sl-cards > * > tr {
+        display: flex;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+        padding: 8px 6px;
+        border: 1px solid #e3e5ee;
+        border-radius: 12px;
+        background: #fafbfe !important;
+    }
+
+    #modal-sidebar .sl-page table.sl-cards > * > tr > td,
+    #modal-sidebar .sl-page table.sl-cards > * > tr > th,
+    #modal-sidebar2 .sl-page table.sl-cards > * > tr > td,
+    #modal-sidebar2 .sl-page table.sl-cards > * > tr > th {
+        display: block;
+        flex: 0 0 50%;
+        width: 50% !important;
+        min-width: 0 !important;
+        max-width: 50% !important;
+        padding: 5px 6px !important;
+        border: 0 !important;
+        overflow: visible !important;
+        white-space: normal;
+        word-break: break-word;
+        text-align: left !important;
+        background: transparent !important;
+    }
+
+    /* pehla cell (item), dropdown, textarea, file aur colspan wale cells poori line */
+    #modal-sidebar .sl-page table.sl-cards > * > tr > :is(td, th):is(.sl-full, :has(select, textarea, input[type="file"])),
+    #modal-sidebar2 .sl-page table.sl-cards > * > tr > :is(td, th):is(.sl-full, :has(select, textarea, input[type="file"])) {
+        flex: 0 0 100%;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    .sl-page table.sl-cards > * > tr > [data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 3px;
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: .02em;
+        color: #7b7a8a;
+    }
+
+    .sl-page table.sl-cards > * > tr > .sl-empty {
+        display: none !important;
+    }
+
+    .sl-page table.sl-cards .row-do-required-mark {
+        right: 0;
+        top: -18px;
+    }
+
+    body.layout-dark .sl-page table.sl-cards > * > tr {
+        border-color: #2f2f36;
+        background: #202026 !important;
+    }
+
+    body.layout-dark .sl-page table.sl-cards > * > tr > [data-label]::before {
+        color: #a9a9b5;
     }
 }

@@ -1,3 +1,5 @@
+{{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
+<div class="tkf-page sl-page">
 <form id="ajaxSubmit" class="form" method="POST" action="{{ route('sales.payment-intimation.store') }}" autocomplete="off" enctype="multipart/form-data">
     @csrf
     <input type="hidden" id="listRefresh" value="{{ route('sales.get.payment-intimation.list') }}" />
@@ -185,3 +187,4 @@
         }
     });
 </script>
+</div>

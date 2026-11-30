@@ -10,18 +10,20 @@
                     <h2 class="page-title">Payment Intimation</h2>
                 </div>
                 <div class="col-xs-6 col-sm-6 col-md-6 col-lg-6 text-right">
+                    @canAccess('mange-payment-intimation')
                     <button
                         onclick="openModal(this,'{{ route('sales.payment-intimation.create') }}','Create Payment Intimation',false,'60%')"
                         type="button" class="btn btn-primary position-relative">
                         Create Payment Intimation
                     </button>
+                    @endcanAccess
                 </div>
             </div>
             <div class="row">
                 <div class="col-12">
                     <div class="card">
                         <div class="card-header">
-                            <form id="filterForm" class="form">
+                            <form id="filterForm" class="form" data-filter-sheet>
                                 <div class="row ">
                                     <div class="col-md-12 my-1 ">
                                         <div class="row justify-content-end text-right">
@@ -40,7 +42,7 @@
                         </div>
                         <div class="card-content">
                             <div class="card-body table-responsive" id="filteredData">
-                                <table class="table m-0">
+                                <table class="hide-mobile table m-0">
                                     <thead>
                                         <tr>
                                             <th>Customer</th>

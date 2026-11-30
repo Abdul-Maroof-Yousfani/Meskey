@@ -1,3 +1,4 @@
+<div class="tk-table-wrap">
 <table class="table table-hover m-0">
     <thead class="bg-light">
         <tr>
@@ -48,18 +49,21 @@
                 </td>
                 <td class="align-middle">
                     <div class="btn-group" role="group">
+                        {{-- Creator edits, a verifier opens it to change the status --}}
+                        @if($payment_intimation->canBeEdited() || canAccess('payment-intimation-status'))
                         <button 
                             onclick="openModal(this,'{{ route('sales.payment-intimation.edit', $payment_intimation->id) }}','Edit Payment Intimation', false, '60%')"
                             class="btn btn-sm btn-warning" title="Edit" style="margin-right: 5px;">
                             <i class="ft-edit"></i>
                         </button>
+                        @endif
                         
                         <button onclick="openModal(this,'{{ route('sales.payment-intimation.show', $payment_intimation->id) }}','View Payment Intimation', false, '60%')" type="button"
                                 class="btn btn-sm btn-info" title="View" style="margin-right: 5px;">
                             <i class="ft-eye"></i>
                         </button>
                         {{-- Only the sale order's own user (or super-admin) can delete --}}
-                        @if(auth()->user()->user_type === 'super-admin' || $payment_intimation->sale_order?->created_by == auth()->id())
+                        @if(canAccess('mange-payment-intimation') && (auth()->user()->user_type === 'super-admin' || $payment_intimation->sale_order?->created_by == auth()->user()->id))
                         <button onclick="deletemodal('{{ route('sales.payment-intimation.destroy', $payment_intimation->id) }}', '{{ route('sales.get.payment-intimation.list') }}')" type="button"
                                 class="btn btn-sm btn-danger" title="Delete">
                             <i class="ft-trash-2"></i>
@@ -88,6 +92,16 @@
         @endforelse
     </tbody>
 </table>
+</div>
+
+{{-- MOBILE: cards (mobile-ui.css section 6 + 23), desktop: table above --}}
+<div class="tkc-list">
+    @forelse ($payment_intimations as $rowCard)
+        @include('management.sales.payment-intimation.partials.mobile-card', ['row' => $rowCard])
+    @empty
+        <div class="tkc-empty"><i class="ft-inbox"></i>No Payment Intimations found</div>
+    @endforelse
+</div>
 
 <div class="row d-flex" id="paginationLinks">
     <div class="col-md-12 text-right">
