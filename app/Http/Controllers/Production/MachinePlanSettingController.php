@@ -378,25 +378,60 @@ class MachinePlanSettingController extends Controller
             'end_time' => $plant->shift_end_time ? substr($plant->shift_end_time, 0, 5) : '21:00',
         ];
 
+        // Edit: the plan's own settings (with its breakdowns)
         $plan = $request->filled('plan_id') ? MachinePlanSetting::with('items.breakdowns')->find($request->plan_id) : null;
+        $source = ['type' => 'master', 'key' => 'master'];
+        $copyBreakdowns = true;
+
+        // Create: the first selected job order (in selection order) that already has a plan on this
+        // plant gives its last plan's machine ON/OFF and time slots; otherwise master settings.
+        if (!$plan && !$request->filled('plan_id')) {
+            $jobOrderIds = array_values(array_unique(array_filter(array_map('intval', (array) $request->input('job_order_ids', [])))));
+            foreach ($jobOrderIds as $jobOrderId) {
+                $lastPlan = MachinePlanSetting::with(['items', 'jobOrder:id,job_order_no'])
+                    ->where('job_order_id', $jobOrderId)
+                    ->where('plant_id', $plant->id)
+                    ->orderByDesc('date')
+                    ->orderByDesc('id')
+                    ->first();
+                if ($lastPlan) {
+                    $plan = $lastPlan;
+                    $copyBreakdowns = false; // inner breakdowns belong to that day only
+                    $source = [
+                        'type' => 'plan',
+                        'key' => 'plan-' . $lastPlan->id,
+                        'plan_id' => $lastPlan->id,
+                        'job_order_id' => $jobOrderId,
+                        'job_order_no' => $lastPlan->jobOrder->job_order_no ?? '',
+                        'date' => $lastPlan->date ? $lastPlan->date->format('d-m-Y') : '',
+                    ];
+                    break;
+                }
+            }
+        } elseif ($plan) {
+            $source = ['type' => 'edit', 'key' => 'edit-' . $plan->id];
+        }
+
         $savedByMachine = $plan && (int) $plan->plant_id === (int) $plant->id
             ? $plan->items->sortBy('id')->groupBy('production_machine_id')
             : collect();
 
         $machines = ProductionMachine::where('status', 'active')->where('plant_id', $plant->id)->orderBy('id')->get()
-            ->map(function ($machine) use ($savedByMachine, $shift) {
+            ->map(function ($machine) use ($savedByMachine, $shift, $copyBreakdowns) {
                 $saved = $savedByMachine->get($machine->id, collect());
                 $slots = $saved
                     ->filter(fn ($i) => $i->start_time || $i->end_time)
                     ->map(fn ($i) => [
                         'start_time' => $i->start_time ? substr($i->start_time, 0, 5) : '',
                         'end_time' => $i->end_time ? substr($i->end_time, 0, 5) : '',
-                        'breakdowns' => $i->breakdowns->sortBy('from')->map(fn ($b) => [
-                            'from' => $b->from ? substr($b->from, 0, 5) : '',
-                            'to' => $b->to ? substr($b->to, 0, 5) : '',
-                            'hours' => $b->hours,
-                            'remarks' => $b->remarks,
-                        ])->values()->all(),
+                        'breakdowns' => $copyBreakdowns
+                            ? $i->breakdowns->sortBy('from')->map(fn ($b) => [
+                                'from' => $b->from ? substr($b->from, 0, 5) : '',
+                                'to' => $b->to ? substr($b->to, 0, 5) : '',
+                                'hours' => $b->hours,
+                                'remarks' => $b->remarks,
+                            ])->values()->all()
+                            : [],
                     ])
                     ->values()->all();
 
@@ -408,7 +443,7 @@ class MachinePlanSettingController extends Controller
                 ];
             });
 
-        return response()->json(['machines' => $machines, 'shift' => $shift]);
+        return response()->json(['machines' => $machines, 'shift' => $shift, 'source' => $source]);
     }
 
     public function getJobOrdersByLocation(Request $request)
