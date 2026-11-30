@@ -1188,8 +1188,9 @@ class JournalVoucherController extends Controller
                 if (!$do) {
                     return "Line " . ($index + 1) . ": Delivery Order was not found.";
                 }
-                if ($debitAmount > 0 && !$this->saleBalances()->isDoReleased($do->id) && delivery_order_has_loading_program($do->id)) {
-                    return "Line " . ($index + 1) . ": Adjustment cannot be made for Delivery Order ({$do->reference_no}) because it is active and has an associated Loading Program. Please close the DO first if you wish to adjust.";
+                // A DO's money can only be adjusted once the DO (or its SO) is closed
+                if ($debitAmount > 0 && !$this->saleBalances()->isDoReleased($do->id)) {
+                    return "Line " . ($index + 1) . ": Adjustment cannot be made for Delivery Order ({$do->reference_no}) because it is open. Please close the DO first (or close its Sale Order).";
                 }
 
                 if (in_array($doId, $seenDoIds)) {
@@ -1569,8 +1570,8 @@ class JournalVoucherController extends Controller
                     if ($deliveryOrderId) {
                         $do = \App\Models\Sales\DeliveryOrder::find($deliveryOrderId);
                         if ($do) {
-                            if ($debitAmount > 0 && !$this->saleBalances()->isDoReleased($do->id) && delivery_order_has_loading_program($do->id)) {
-                                throw new \Exception("Adjustment cannot be made for Delivery Order ({$do->reference_no}) because it is active and has an associated Loading Program. Please close the DO first if you wish to adjust.");
+                            if ($debitAmount > 0 && !$this->saleBalances()->isDoReleased($do->id)) {
+                                throw new \Exception("Adjustment cannot be made for Delivery Order ({$do->reference_no}) because it is open. Please close the DO first (or close its Sale Order).");
                             }
                             $voucherId = $do->id;
                             $voucherNo = $do->reference_no ?: ('DO #' . $do->id);
@@ -2064,8 +2065,8 @@ class JournalVoucherController extends Controller
                     if ($deliveryOrderId) {
                         $do = \App\Models\Sales\DeliveryOrder::find($deliveryOrderId);
                         if ($do) {
-                            if ($debitAmount > 0 && !$this->saleBalances()->isDoReleased($do->id) && delivery_order_has_loading_program($do->id)) {
-                                throw new \Exception("Adjustment cannot be made for Delivery Order ({$do->reference_no}) because it is active and has an associated Loading Program. Please close the DO first if you wish to adjust.");
+                            if ($debitAmount > 0 && !$this->saleBalances()->isDoReleased($do->id)) {
+                                throw new \Exception("Adjustment cannot be made for Delivery Order ({$do->reference_no}) because it is open. Please close the DO first (or close its Sale Order).");
                             }
                             $voucherId = $do->id;
                             $voucherNo = $do->reference_no ?: ('DO #' . $do->id);
