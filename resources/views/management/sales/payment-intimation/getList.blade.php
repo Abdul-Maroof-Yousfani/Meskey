@@ -50,7 +50,7 @@
                 <td class="align-middle">
                     <div class="btn-group" role="group">
                         {{-- Creator edits, a verifier opens it to change the status --}}
-                        @if($payment_intimation->canBeEdited() || canAccess('payment-intimation-status'))
+                        @if($payment_intimation->canBeManaged() || canAccess('payment-intimation-status'))
                         <button 
                             onclick="openModal(this,'{{ route('sales.payment-intimation.edit', $payment_intimation->id) }}','Edit Payment Intimation', false, '60%')"
                             class="btn btn-sm btn-warning" title="Edit" style="margin-right: 5px;">
@@ -62,8 +62,8 @@
                                 class="btn btn-sm btn-info" title="View" style="margin-right: 5px;">
                             <i class="ft-eye"></i>
                         </button>
-                        {{-- Only the sale order's own user (or super-admin) can delete --}}
-                        @if(canAccess('mange-payment-intimation') && (auth()->user()->user_type === 'super-admin' || $payment_intimation->sale_order?->created_by == auth()->user()->id))
+                        {{-- Only its creator (or super-admin) can delete --}}
+                        @if($payment_intimation->canBeManaged())
                         <button onclick="deletemodal('{{ route('sales.payment-intimation.destroy', $payment_intimation->id) }}', '{{ route('sales.get.payment-intimation.list') }}')" type="button"
                                 class="btn btn-sm btn-danger" title="Delete">
                             <i class="ft-trash-2"></i>

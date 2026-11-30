@@ -6,7 +6,7 @@
     <input type="hidden" id="listRefresh" value="{{ route('sales.get.payment-intimation.list') }}" />
     @php
         $isVerified = $payment_intimation->status === 'verified';
-        $isLocked = $isVerified || !$payment_intimation->canBeEdited();
+        $isLocked = $isVerified || !$payment_intimation->canBeManaged();
     @endphp
     @if($isVerified)
         <div class="alert alert-info">This payment intimation is verified and can no longer be edited.</div>

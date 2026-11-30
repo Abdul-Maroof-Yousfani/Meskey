@@ -61,9 +61,12 @@ class PaymentIntimation extends Model
         return $this->hasMany(PaymentIntimationDeposit::class, 'payment_intimation_id');
     }
 
-    /** Only the user who created it, and only with the manage permission. */
-    public function canBeEdited(): bool
+    /** Edit / delete: super-admin, or the user who created it and has the manage permission. */
+    public function canBeManaged(): bool
     {
-        return (int) $this->created_by === (int) auth()->user()?->id && canAccess('mange-payment-intimation');
+        $user = auth()->user();
+
+        return $user?->user_type === 'super-admin'
+            || ((int) $this->created_by === (int) $user?->id && canAccess('mange-payment-intimation'));
     }
 }

@@ -208,7 +208,7 @@ class PaymentIntimationController extends Controller
             });
         }
         $payment_intimation = $query->findOrFail($id);
-        abort_unless($payment_intimation->canBeEdited() || canAccess('payment-intimation-status'), 403, 'Only the user who created this payment intimation can edit it.');
+        abort_unless($payment_intimation->canBeManaged() || canAccess('payment-intimation-status'), 403, 'Only the user who created this payment intimation can edit it.');
 
         if ($user && $user->user_type !== 'super-admin') {
             $customerIds = SalesOrder::where('created_by', $user->id)->distinct()->pluck('customer_id');
@@ -254,8 +254,8 @@ class PaymentIntimationController extends Controller
             return response()->json(['error' => 'This payment intimation is verified and can no longer be edited.'], 422);
         }
 
-        // Only its creator can edit it. Anyone else with the status permission can change nothing but the status.
-        if (!$payment_intimation->canBeEdited()) {
+        // Only its creator (or super-admin) can edit it. Anyone else with the status permission can change nothing but the status.
+        if (!$payment_intimation->canBeManaged()) {
             abort_unless($canChangeStatus, 403, 'Only the user who created this payment intimation can edit it.');
             return $this->updateStatusOnly($request, $payment_intimation);
         }
@@ -374,14 +374,8 @@ class PaymentIntimationController extends Controller
     {
         abort_if(!canAccess('payment-intimation') && !auth()->user()->can('payment-intimation'), 403);
         abort_unless(canAccess('mange-payment-intimation'), 403, 'You do not have permission to manage payment intimations.');
-        $user = auth()->user();
-        $query = PaymentIntimation::with(['sale_order']);
-        if ($user && $user->user_type !== 'super-admin') {
-            $query->whereHas('sale_order', function ($q) use ($user) {
-                $q->where('created_by', $user->id);
-            });
-        }
-        $payment_intimation = $query->findOrFail($id);
+        $payment_intimation = PaymentIntimation::findOrFail($id);
+        abort_unless($payment_intimation->canBeManaged(), 403, 'Only the user who created this payment intimation can delete it.');
 
         DB::beginTransaction();
         try {

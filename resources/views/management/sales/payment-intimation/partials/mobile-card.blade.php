@@ -16,10 +16,10 @@
         ],
         'actions' => [
             ['icon' => 'ft-eye', 'label' => 'View', 'url' => route('sales.payment-intimation.show', $row->id), 'title' => 'View Payment Intimation', 'width' => '60%'],
-            $row->canBeEdited() || canAccess('payment-intimation-status')
+            $row->canBeManaged() || canAccess('payment-intimation-status')
                 ? ['icon' => 'ft-edit', 'label' => 'Edit', 'url' => route('sales.payment-intimation.edit', $row->id), 'title' => 'Edit Payment Intimation', 'width' => '60%']
                 : null,
-            canAccess('mange-payment-intimation') && (auth()->user()->user_type === 'super-admin' || $row->sale_order?->created_by == auth()->user()->id)
+            $row->canBeManaged()
                 ? ['icon' => 'ft-trash-2', 'label' => 'Delete', 'class' => 'is-danger', 'delete' => route('sales.payment-intimation.destroy', $row->id), 'list' => route('sales.get.payment-intimation.list')]
                 : null,
         ],
