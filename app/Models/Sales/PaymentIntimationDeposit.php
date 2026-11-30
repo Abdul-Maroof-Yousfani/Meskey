@@ -16,6 +16,7 @@ class PaymentIntimationDeposit extends Model
         'payment_intimation_id',
         'bank_id',
         'payment_deposit',
+        'attachment',
     ];
 
     public function payment_intimation()

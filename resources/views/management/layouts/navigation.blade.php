@@ -1457,6 +1457,28 @@
                         </ul>
                     </li>
                     @endcanAccess
+                    @canAccess('report-sales-report')
+                    <li class="dropdown dropdown-submenu" data-menu="dropdown-submenu">
+                        <a class="dropdown-item d-flex align-items-center dropdown-toggle" href="javascript:;"
+                            data-toggle="dropdown">
+                            <i class="ft-arrow-right submenu-icon"></i><span
+                                data-i18n="Bootstrap Tables">Sales</span>
+                        </a>
+                        <ul class="dropdown-menu">
+                            @canAccess('report-sales-withhold-amount')
+                            <li data-menu="">
+                                <a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('reports.sales.withhold-amount') }}"
+                                    onclick="loadPageContent('{{ route('reports.sales.withhold-amount') }}')"
+                                    data-toggle="dropdown">
+                                    <i class="ft-arrow-right submenu-icon"></i><span data-i18n="Basic">Withhold
+                                        Amount</span>
+                                </a>
+                            </li>
+                            @endcanAccess
+                        </ul>
+                    </li>
+                    @endcanAccess
                     @canAccess('report-ledger-report')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ url('transactions/report') }}"

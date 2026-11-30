@@ -265,6 +265,34 @@ class SaleNotificationService
             Log::error('Payment Intimation Notification Error: ' . $e->getMessage());
         }
     }
+
+    /**
+     * Tell whoever created the Payment Intimation that its status was changed.
+     */
+    public static function sendPaymentIntimationStatusNotification(PaymentIntimation $paymentIntimation): void
+    {
+        try {
+            $creator = $paymentIntimation->created_by ? User::find($paymentIntimation->created_by) : null;
+            $actor = auth()->user();
+            if (!$creator || $creator->status !== 'active' || (int) $creator->id === (int) $actor?->id) {
+                return;
+            }
+
+            // The sale order / customer may have changed in the same update
+            $paymentIntimation->load(['sale_order', 'customer']);
+            $userName = e($actor?->name ?? 'User');
+            $status = e($paymentIntimation->status_label);
+            $soNo = e($paymentIntimation->sale_order->reference_no ?? 'N/A');
+            $customerName = e($paymentIntimation->customer->name ?? 'N/A');
+            $targetUrl = route('sales.payment-intimation.index');
+
+            $message = '<a href="' . $targetUrl . '" style="color: inherit; text-decoration: none;"><strong>' . $userName . '</strong> marked Payment Intimation as <strong>' . $status . '</strong> for: <strong>' . $customerName . '</strong> • SO No: <strong>' . $soNo . '</strong></a>';
+
+            NotificationService::send(collect([$creator]), $message, 'Payment Intimation ' . $paymentIntimation->status_label, $targetUrl, $actor?->id);
+        } catch (\Throwable $e) {
+            Log::error('Payment Intimation Status Notification Error: ' . $e->getMessage());
+        }
+    }
 }
 
 // Optional alias for plural naming if referenced

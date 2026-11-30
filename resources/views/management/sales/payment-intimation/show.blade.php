@@ -14,6 +14,13 @@
                 </div>
             </div>
 
+            <div class="col-md-6">
+                <div class="form-group">
+                    <label class="form-label">Status</label>
+                    <input type="text" class="form-control" value="{{ $payment_intimation->status_label }}" readonly>
+                </div>
+            </div>
+
             <div class="col-md-12 mb-3">
                 <label class="form-label font-weight-bold">Bank & Payment Deposit Breakdown</label>
                 <div class="table-responsive">
@@ -21,8 +28,9 @@
                         <thead class="thead-light">
                             <tr>
                                 <th width="10%">#</th>
-                                <th width="50%">Bank</th>
-                                <th width="40%" class="text-right">Deposit Amount</th>
+                                <th width="40%">Bank</th>
+                                <th width="30%" class="text-right">Deposit Amount</th>
+                                <th width="20%" class="text-center">Attachment</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -32,6 +40,13 @@
                                         <td>{{ $idx + 1 }}</td>
                                         <td>{{ $dep->bank->bank_name ?? 'N/A' }} {{ $dep->bank && $dep->bank->account_no ? '('.$dep->bank->account_no.')' : '' }}</td>
                                         <td class="text-right">{{ number_format($dep->payment_deposit, 2) }}</td>
+                                        <td class="text-center">
+                                            @if($dep->attachment)
+                                                <a href="{{ asset($dep->attachment) }}" target="_blank" class="btn btn-sm btn-info"><i class="ft-eye"></i> View</a>
+                                            @else
+                                                -
+                                            @endif
+                                        </td>
                                     </tr>
                                 @endforeach
                             @else
@@ -50,6 +65,7 @@
                                         @endif
                                     </td>
                                     <td class="text-right">{{ number_format($payment_intimation->payment_deposit, 2) }}</td>
+                                    <td class="text-center">-</td>
                                 </tr>
                             @endif
                         </tbody>
@@ -57,6 +73,7 @@
                             <tr class="font-weight-bold bg-light">
                                 <td colspan="2" class="text-right">Total Deposit:</td>
                                 <td class="text-right">{{ number_format($payment_intimation->payment_deposit, 2) }}</td>
+                                <td></td>
                             </tr>
                         </tfoot>
                     </table>

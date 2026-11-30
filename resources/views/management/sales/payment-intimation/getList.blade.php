@@ -4,8 +4,9 @@
             <th width="20%">Customer</th>
             <th width="20%">Sale Order</th>
             <th width="20%">Bank</th>
-            <th width="20%">Payment Deposit</th>
-            <th width="20%">Action</th>
+            <th width="15%">Payment Deposit</th>
+            <th width="10%">Status</th>
+            <th width="15%">Action</th>
         </tr>
     </thead>
     <tbody>
@@ -40,6 +41,12 @@
                     {{ number_format($payment_intimation->payment_deposit, 2) }}
                 </td>
                 <td class="align-middle">
+                    @php
+                        $statusColor = ['verified' => 'success', 'not_verified' => 'secondary', 'rejected' => 'danger'][$payment_intimation->status] ?? 'warning';
+                    @endphp
+                    <span class="badge badge-{{ $statusColor }}">{{ $payment_intimation->status_label }}</span>
+                </td>
+                <td class="align-middle">
                     <div class="btn-group" role="group">
                         <button 
                             onclick="openModal(this,'{{ route('sales.payment-intimation.edit', $payment_intimation->id) }}','Edit Payment Intimation', false, '60%')"
@@ -51,16 +58,19 @@
                                 class="btn btn-sm btn-info" title="View" style="margin-right: 5px;">
                             <i class="ft-eye"></i>
                         </button>
+                        {{-- Only the sale order's own user (or super-admin) can delete --}}
+                        @if(auth()->user()->user_type === 'super-admin' || $payment_intimation->sale_order?->created_by == auth()->id())
                         <button onclick="deletemodal('{{ route('sales.payment-intimation.destroy', $payment_intimation->id) }}', '{{ route('sales.get.payment-intimation.list') }}')" type="button"
                                 class="btn btn-sm btn-danger" title="Delete">
                             <i class="ft-trash-2"></i>
                         </button>
+                        @endif
                     </div>
                 </td>
             </tr>
         @empty
             <tr>
-                <td colspan="5" class="text-center py-5">
+                <td colspan="6" class="text-center py-5">
                     <div class="my-5">
                         <svg width="64" height="41" viewBox="0 0 64 41" xmlns="http://www.w3.org/2000/svg">
                             <g transform="translate(0 1)" fill="none" fill-rule="evenodd">

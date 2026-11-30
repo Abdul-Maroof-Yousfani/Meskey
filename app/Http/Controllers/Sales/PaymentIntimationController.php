@@ -31,8 +31,8 @@ class PaymentIntimationController extends Controller
 
         $query = PaymentIntimation::with(['customer', 'sale_order', 'deposits.bank', 'bank_relation'])->latest();
 
-        // If user is not super-admin, restrict to their own Sale Orders
-        if ($user && $user->user_type !== 'super-admin') {
+        // Restrict to their own Sale Orders, except super-admin and users who verify payments
+        if ($this->onlyOwnRecords($user)) {
             $query->whereHas('sale_order', function ($q) use ($user) {
                 $q->where('created_by', $user->id);
             });
@@ -77,6 +77,7 @@ class PaymentIntimationController extends Controller
         $request->validate([
             'customer_id' => 'required',
             'sale_order_id' => 'required',
+            'deposits.*.attachment' => 'nullable|file|mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt',
         ]);
 
         // Normalize deposits from request
@@ -104,7 +105,7 @@ class PaymentIntimationController extends Controller
         $totalDeposit = 0;
         $bankIds = [];
         $validDeposits = [];
-        foreach ($depositsInput as $item) {
+        foreach ($depositsInput as $key => $item) {
             if (empty($item['bank_id'])) {
                 return response()->json(['error' => 'Please select a bank for all deposit rows.'], 422);
             }
@@ -115,6 +116,8 @@ class PaymentIntimationController extends Controller
             $totalDeposit += $amount;
             $bankIds[] = $item['bank_id'];
             $validDeposits[] = [
+                'id' => $item['id'] ?? null,
+                'file' => $request->file("deposits.$key.attachment"),
                 'bank_id' => $item['bank_id'],
                 'payment_deposit' => $amount,
             ];
@@ -138,16 +141,9 @@ class PaymentIntimationController extends Controller
             }
         }
 
-        $payload = $request->except(['_token', 'deposits', 'bank_id', 'payment_deposit']);
+        $payload = $request->except(['_token', 'deposits', 'bank_id', 'payment_deposit', 'attachment', 'status']);
 
-        if ($request->hasFile('attachment')) {
-            $file = $request->file('attachment');
-            $filename = time() . '_' . $file->getClientOriginalName();
-            $path = 'uploads/payment-intimations';
-            $file->move(public_path($path), $filename);
-            $payload['attachment'] = $path . '/' . $filename;
-        }
-
+        $payload['status'] = 'pending';
         $payload['created_by'] = auth()->user()->id ?? null;
         $payload['company_id'] = auth()->user()->company_id ?? null;
         $payload['payment_deposit'] = $totalDeposit;
@@ -162,6 +158,7 @@ class PaymentIntimationController extends Controller
                 $payment_intimation->deposits()->create([
                     'bank_id' => $dep['bank_id'],
                     'payment_deposit' => $dep['payment_deposit'],
+                    'attachment' => $this->uploadAttachment($dep['file']),
                 ]);
             }
 
@@ -203,7 +200,7 @@ class PaymentIntimationController extends Controller
         abort_if(!canAccess('payment-intimation') && !auth()->user()->can('payment-intimation'), 403);
         $user = auth()->user();
         $query = PaymentIntimation::with(['sale_order', 'deposits.bank']);
-        if ($user && $user->user_type !== 'super-admin') {
+        if ($this->onlyOwnRecords($user)) {
             $query->whereHas('sale_order', function ($q) use ($user) {
                 $q->where('created_by', $user->id);
             });
@@ -229,7 +226,7 @@ class PaymentIntimationController extends Controller
         abort_if(!canAccess('payment-intimation') && !auth()->user()->can('payment-intimation'), 403);
         $user = auth()->user();
         $query = PaymentIntimation::with(['customer', 'sale_order', 'deposits.bank', 'bank_relation']);
-        if ($user && $user->user_type !== 'super-admin') {
+        if ($this->onlyOwnRecords($user)) {
             $query->whereHas('sale_order', function ($q) use ($user) {
                 $q->where('created_by', $user->id);
             });
@@ -241,9 +238,12 @@ class PaymentIntimationController extends Controller
     public function update(Request $request, $id)
     {
         abort_if(!canAccess('payment-intimation') && !auth()->user()->can('payment-intimation'), 403);
+        $canChangeStatus = canAccess('payment-intimation-status');
         $request->validate([
             'customer_id' => 'required',
             'sale_order_id' => 'required',
+            'status' => ($canChangeStatus ? 'required' : 'nullable') . '|in:' . implode(',', array_keys(PaymentIntimation::STATUSES)),
+            'deposits.*.attachment' => 'nullable|file|mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt',
         ]);
 
         // Normalize deposits from request
@@ -271,7 +271,7 @@ class PaymentIntimationController extends Controller
         $totalDeposit = 0;
         $bankIds = [];
         $validDeposits = [];
-        foreach ($depositsInput as $item) {
+        foreach ($depositsInput as $key => $item) {
             if (empty($item['bank_id'])) {
                 return response()->json(['error' => 'Please select a bank for all deposit rows.'], 422);
             }
@@ -282,6 +282,8 @@ class PaymentIntimationController extends Controller
             $totalDeposit += $amount;
             $bankIds[] = $item['bank_id'];
             $validDeposits[] = [
+                'id' => $item['id'] ?? null,
+                'file' => $request->file("deposits.$key.attachment"),
                 'bank_id' => $item['bank_id'],
                 'payment_deposit' => $amount,
             ];
@@ -289,16 +291,21 @@ class PaymentIntimationController extends Controller
 
         $user = auth()->user();
         $query = PaymentIntimation::with(['sale_order']);
-        if ($user && $user->user_type !== 'super-admin') {
+        if ($this->onlyOwnRecords($user)) {
             $query->whereHas('sale_order', function ($q) use ($user) {
                 $q->where('created_by', $user->id);
             });
         }
         $payment_intimation = $query->findOrFail($id);
 
+        if ($payment_intimation->status === 'verified') {
+            return response()->json(['error' => 'This payment intimation is verified and can no longer be edited.'], 422);
+        }
+
         if ($user && $user->user_type !== 'super-admin') {
             $so = SalesOrder::where('id', $request->sale_order_id)->where('created_by', $user->id)->first();
-            if (!$so) {
+            $keepsSaleOrder = $canChangeStatus && (int) $request->sale_order_id === (int) $payment_intimation->sale_order_id;
+            if (!$so && !$keepsSaleOrder) {
                 return response()->json(['error' => 'You can only select your own Sale Order.'], 403);
             }
         }
@@ -313,30 +320,29 @@ class PaymentIntimationController extends Controller
             }
         }
 
-        $payload = $request->except(['_token', '_method', 'deposits', 'bank_id', 'payment_deposit']);
+        $payload = $request->except(['_token', '_method', 'deposits', 'bank_id', 'payment_deposit', 'attachment', 'status']);
 
-        if ($request->hasFile('attachment')) {
-            $file = $request->file('attachment');
-            $filename = time() . '_' . $file->getClientOriginalName();
-            $path = 'uploads/payment-intimations';
-            $file->move(public_path($path), $filename);
-            $payload['attachment'] = $path . '/' . $filename;
+        // Without the permission the status stays as it is, even if it is sent in the request
+        if ($canChangeStatus) {
+            $payload['status'] = $request->status;
         }
-
         $payload['payment_deposit'] = $totalDeposit;
         $payload['bank'] = json_encode($bankNames);
         $payload['bank_id'] = $bankIds[0] ?? null;
 
         DB::beginTransaction();
         try {
+            $oldStatus = $payment_intimation->status;
             $payment_intimation->update($payload);
 
-            // Re-sync deposits
+            // Re-sync deposits, a row keeps its attachment unless a new one is uploaded
+            $oldAttachments = $payment_intimation->deposits()->pluck('attachment', 'id');
             $payment_intimation->deposits()->delete();
             foreach ($validDeposits as $dep) {
                 $payment_intimation->deposits()->create([
                     'bank_id' => $dep['bank_id'],
                     'payment_deposit' => $dep['payment_deposit'],
+                    'attachment' => $this->uploadAttachment($dep['file']) ?? ($oldAttachments[$dep['id']] ?? null),
                 ]);
             }
 
@@ -344,6 +350,10 @@ class PaymentIntimationController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['error' => 'Failed to update payment intimation: ' . $e->getMessage()], 500);
+        }
+
+        if ($payment_intimation->status !== $oldStatus) {
+            \App\Services\SaleNotificationService::sendPaymentIntimationStatusNotification($payment_intimation);
         }
 
         return response()->json(['success' => 'Payment Intimation has been updated successfully']);
@@ -372,6 +382,24 @@ class PaymentIntimationController extends Controller
         }
 
         return response()->json(['success' => 'Payment Intimation has been deleted successfully']);
+    }
+
+    private function onlyOwnRecords($user): bool
+    {
+        return $user && $user->user_type !== 'super-admin' && !canAccess('payment-intimation-status');
+    }
+
+    private function uploadAttachment($file): ?string
+    {
+        if (!$file) {
+            return null;
+        }
+
+        $path = 'uploads/payment-intimations';
+        $filename = uniqid(time() . '_') . '_' . $file->getClientOriginalName();
+        $file->move(public_path($path), $filename);
+
+        return $path . '/' . $filename;
     }
 
     public function getSaleOrders(Request $request)

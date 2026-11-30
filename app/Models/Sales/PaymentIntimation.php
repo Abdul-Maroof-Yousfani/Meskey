@@ -21,7 +21,20 @@ class PaymentIntimation extends Model
         'company_id',
         'created_by',
         'attachment',
+        'status',
     ];
+
+    public const STATUSES = [
+        'pending' => 'Pending',
+        'verified' => 'Verified',
+        'not_verified' => 'Not Verified',
+        'rejected' => 'Rejected',
+    ];
+
+    public function getStatusLabelAttribute(): string
+    {
+        return self::STATUSES[$this->status ?? 'pending'] ?? (string) $this->status;
+    }
 
     public function customer()
     {

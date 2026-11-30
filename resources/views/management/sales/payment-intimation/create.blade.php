@@ -34,7 +34,7 @@
                     </div>
                     <div id="depositContainer">
                         <div class="row deposit-row align-items-center mb-2">
-                            <div class="col-md-6">
+                            <div class="col-md-4">
                                 <div class="form-group mb-0">
                                     <label class="form-label">Bank <span class="text-danger">*</span></label>
                                     <select name="deposits[0][bank_id]" class="form-control select2 deposit-bank" style="width: 100%" required>
@@ -45,13 +45,19 @@
                                     </select>
                                 </div>
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-md-3">
                                 <div class="form-group mb-0">
                                     <label class="form-label">Payment Deposit <span class="text-danger">*</span></label>
                                     <input type="number" step="0.01" class="form-control deposit-amount" name="deposits[0][payment_deposit]" required placeholder="Enter amount">
                                 </div>
                             </div>
-                            <div class="col-md-2 text-center" style="padding-top: 24px;">
+                            <div class="col-md-4">
+                                <div class="form-group mb-0">
+                                    <label class="form-label">Attachment</label>
+                                    <input type="file" class="form-control" name="deposits[0][attachment]">
+                                </div>
+                            </div>
+                            <div class="col-md-1 text-center" style="padding-top: 24px;">
                                 <button type="button" class="btn btn-danger btn-sm remove-deposit-btn d-none" title="Remove Row">
                                     <i class="ft-trash-2"></i>
                                 </button>
@@ -60,12 +66,6 @@
                     </div>
                 </div>
 
-                <div class="col-md-6">
-                    <div class="form-group">
-                        <label class="form-label" for="attachment">Attachment</label>
-                        <input type="file" class="form-control" id="attachment" name="attachment">
-                    </div>
-                </div>
                 <div class="col-md-6">
                     <div class="form-group">
                         <label class="form-label">Total Payment Deposit</label>
@@ -117,7 +117,7 @@
         $('#addDepositBtn').on('click', function() {
             let rowHtml = `
                 <div class="row deposit-row align-items-center mb-2">
-                    <div class="col-md-5">
+                    <div class="col-md-4">
                         <div class="form-group mb-0">
                             <label class="form-label">Bank <span class="text-danger">*</span></label>
                             <select name="deposits[${depositIndex}][bank_id]" class="form-control select2 deposit-bank" style="width: 100%" required>
@@ -128,13 +128,19 @@
                             </select>
                         </div>
                     </div>
-                    <div class="col-md-5">
+                    <div class="col-md-3">
                         <div class="form-group mb-0">
                             <label class="form-label">Payment Deposit <span class="text-danger">*</span></label>
                             <input type="number" step="0.01" class="form-control deposit-amount" name="deposits[${depositIndex}][payment_deposit]" required placeholder="Enter amount">
                         </div>
                     </div>
-                    <div class="col-md-2 text-center" style="padding-top: 24px;">
+                    <div class="col-md-4">
+                        <div class="form-group mb-0">
+                            <label class="form-label">Attachment</label>
+                            <input type="file" class="form-control" name="deposits[${depositIndex}][attachment]">
+                        </div>
+                    </div>
+                    <div class="col-md-1 text-center" style="padding-top: 24px;">
                         <button type="button" class="btn btn-danger btn-sm remove-deposit-btn" title="Remove Row">
                             <i class="ft-trash-2"></i>
                         </button>
