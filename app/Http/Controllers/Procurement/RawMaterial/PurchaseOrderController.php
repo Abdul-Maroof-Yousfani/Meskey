@@ -636,7 +636,7 @@ class PurchaseOrderController extends Controller
         $prefix = $location->code . '-' . Carbon::parse($contractDate ?? $request->contract_date)->format('Y-m-d');
 
         $latestContract = ArrivalPurchaseOrder::where('contract_no', 'like', "$prefix-%")
-            ->latest()
+            ->orderByRaw("CAST(SUBSTRING_INDEX(contract_no, '-', -1) AS UNSIGNED) DESC")
             ->first();
 
         $locationCode = $location->code ?? 'LOC';
