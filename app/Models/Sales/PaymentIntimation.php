@@ -24,12 +24,26 @@ class PaymentIntimation extends Model
         'status',
     ];
 
+    protected $casts = [
+        'verified_at' => 'datetime',
+    ];
+
     public const STATUSES = [
         'pending' => 'Pending',
         'verified' => 'Verified',
         'not_verified' => 'Not Verified',
         'rejected' => 'Rejected',
     ];
+
+    protected static function booted(): void
+    {
+        // Only the change to verified is timed. Not fillable, so a request cannot set it.
+        static::updating(function (self $intimation) {
+            if ($intimation->isDirty('status') && $intimation->status === 'verified') {
+                $intimation->verified_at = now();
+            }
+        });
+    }
 
     public function getStatusLabelAttribute(): string
     {
