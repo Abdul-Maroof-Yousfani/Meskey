@@ -61,6 +61,14 @@ class PaymentIntimation extends Model
         return $this->hasMany(PaymentIntimationDeposit::class, 'payment_intimation_id');
     }
 
+    /** Table and view button. Managing or verifying includes viewing. */
+    public static function canBeViewed(): bool
+    {
+        return canAccess('view-payment-intimation')
+            || canAccess('mange-payment-intimation')
+            || canAccess('payment-intimation-status');
+    }
+
     /** Edit / delete: super-admin, or the user who created it and has the manage permission. */
     public function canBeManaged(): bool
     {

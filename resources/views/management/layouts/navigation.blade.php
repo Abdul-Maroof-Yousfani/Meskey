@@ -776,7 +776,7 @@
                     </li>
                     @endcanAccess
 
-                    @canAccess('payment-intimation')
+                    @if(\App\Models\Sales\PaymentIntimation::canBeViewed())
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('sales.payment-intimation.index') }}"
                             onclick="loadPageContent('{{ route('sales.payment-intimation.index') }}')"
@@ -784,7 +784,7 @@
                             <span data-i18n="Task Board">Payment Intimation</span>
                         </a>
                     </li>
-                    @endcanAccess
+                    @endif
 
                     @canAccess('sales-delivery-order')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
