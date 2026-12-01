@@ -206,10 +206,10 @@
 
             <div class="row pt-3">
                 <div class="col-12">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <h6 class="header-heading-sepration mb-0" style="flex-grow: 1;">Stack</h6>
-                        <button type="button" class="btn btn-sm btn-success" id="add_stack_row"><i class="ft-plus"></i> Add More</button>
-                    </div>
+                    <h6 class="header-heading-sepration d-flex justify-content-between align-items-center">
+                        <span>Stack</span>
+                        <button type="button" class="btn btn-sm btn-success mb-0" id="add_stack_row" title="Add More" aria-label="Add More"><i class="ft-plus"></i></button>
+                    </h6>
                     <table class="table table-bordered table-striped" id="stacks_table">
                         <thead>
                             <tr>

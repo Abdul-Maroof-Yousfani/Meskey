@@ -1,7 +1,7 @@
 {{-- Output QC Alert: read-only QC Checklist (colored against the Job Order spec) + plant user's remarks --}}
 {{-- tkf-page: mobile form UI (mobile-ui.css section 7 + 9 modal). Desktop same. --}}
 <div class="tkf-page poa-show">
-<formaction="{{ route('production-output-alert.resolve', $alert->id) }}" method="POST" id="ajaxSubmit" autocomplete="off">
+<form action="{{ route('production-output-alert.resolve', $alert->id) }}" method="POST" id="ajaxSubmit" autocomplete="off">
     @csrf
     <input type="hidden" id="listRefresh" value="{{ route('get.production-output-alert') }}">
 
@@ -75,7 +75,7 @@
                 @if($alert->isPending())
                     @if($canRemark)
                         <textarea name="remarks" class="form-control" rows="4" required placeholder="Enter remarks for this QC difference"></textarea>
-                        <small class="text-muted">On submit, a new Output Analysis request is created for a re-check.</small>
+                        <small class="text-muted">On save, a new Output Analysis request is created for a re-check.</small>
                     @else
                         <p class="form-control-static text-muted">Waiting for remarks from the users assigned to this plant.</p>
                     @endif
@@ -97,7 +97,7 @@
         <div class="col-12 text-right">
             <a type="button" class="btn btn-danger modal-sidebar-close closebutton">Close</a>
             @if($canRemark)
-                <button type="submit" class="btn btn-primary submitbutton">Submit Remarks</button>
+                <button type="submit" class="btn btn-primary submitbutton">Save</button>
             @endif
         </div>
     </div>

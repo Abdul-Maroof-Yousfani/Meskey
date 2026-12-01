@@ -23,6 +23,8 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule): void
     {
         $schedule->command('production:auto-analysis-requests')->everyMinute()->withoutOverlapping();
+        // in background: a long backup must not delay the other commands
+        $schedule->command('backup:run')->everyMinute()->withoutOverlapping(180)->runInBackground();
     }
 
     /**

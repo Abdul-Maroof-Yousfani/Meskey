@@ -295,7 +295,7 @@ class SaleAdvanceBalanceService
         return round(min($row['remaining'], $backing), 2);
     }
 
-    /** Delivery Order line of a JV: open orders allowed, except an open DO that already has a Loading Program. */
+    /** Delivery Order line of a JV: only a closed DO (or a DO of a closed SO) gives anything, an open DO keeps its money. */
     public function doJvAvailable($doId, array $x = [], array $otherRvDebits = []): float
     {
         $soId = (int) DB::table('delivery_order')->where('id', $doId)->value('so_id');
@@ -307,7 +307,7 @@ class SaleAdvanceBalanceService
         if (!$row) {
             return 0.0;
         }
-        if (!$row['released'] && delivery_order_has_loading_program($doId)) {
+        if (!$row['released']) {
             return 0.0;
         }
         $withoutThisHold = $row['consuming'] ? $s['held'] - $row['remaining'] : $s['held'];
@@ -758,8 +758,9 @@ class SaleAdvanceBalanceService
                 continue;
             }
             $released = $this->isDoReleased($doId);
-            if (!$released && delivery_order_has_loading_program($doId)) {
-                return "Adjustment cannot be made for Delivery Order ({$do->reference_no}) because it is active and has an associated Loading Program. Please close the DO first if you wish to adjust.";
+            // A DO's money can only be adjusted once the DO (or its SO) is closed, same as a DPV payment
+            if (!$released) {
+                return "Adjustment cannot be made for Delivery Order ({$do->reference_no}) because it is open. Please close the DO first (or close its Sale Order).";
             }
             // A closed / unapproved DO only gives back its RV money, so an RV line on that RV in this JV shares it
             $available = $this->doJvAvailable($doId, $x, $rvDebit);

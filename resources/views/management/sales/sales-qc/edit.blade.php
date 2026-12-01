@@ -1,3 +1,5 @@
+{{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
+<div class="tkf-page sl-page">
 <form action="{{ route('sales.sales-qc.update', $SalesQc->id) }}" method="POST" id="ajaxSubmit" autocomplete="off"
     enctype="multipart/form-data">
     @csrf
@@ -408,3 +410,4 @@
         $('.select2').select2();
     }
 </script>
+</div>

@@ -16,7 +16,9 @@ use App\Models\Master\ProductSlabForRmPo;
 use App\Models\Master\Supplier;
 use App\Models\SaudaType;
 use App\Models\TruckSizeRange;
+use App\Services\AuditLogService;
 use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Arr;
@@ -235,61 +237,100 @@ class PurchaseOrderController extends Controller
             ], 422);
         }
 
-        $data['contract_no'] = self::getContractNumber($request, $request->company_location_id, $request->contract_date);
+        // Two users saving at the same moment can get the same number. The unique index rejects
+        // the second one, so read the latest number again and retry instead of showing an error.
+        $maxAttempts = 5;
+        $triedContractNos = [];
 
-        DB::transaction(function () use ($data, $request, &$arrivalPurchaseOrder) {
-            $arrivalPOData = collect($data)->except(['slabs', 'quantity_range', 'truck_size_range'])->toArray();
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            $data['contract_no'] = $this->getContractNumber($request, $request->company_location_id, $request->contract_date);
+            $triedContractNos[] = $data['contract_no'];
 
-            $arrivalPOData['is_replacement'] = $request->is_replacement == '1';
-            $arrivalPOData['contract_status'] = $request->contract_status;
-            $arrivalPOData["am_approval_status"] = "pending";
+            try {
+                DB::transaction(function () use ($data, $request, &$arrivalPurchaseOrder) {
+                    $arrivalPOData = collect($data)->except(['slabs', 'quantity_range', 'truck_size_range'])->toArray();
 
-            if (isset($data['truck_size_range'])) {
-                $arrivalPOData['truck_size_range_id'] = $data['truck_size_range'];
-            }
+                    $arrivalPOData['is_replacement'] = $request->is_replacement == '1';
+                    $arrivalPOData['contract_status'] = $request->contract_status;
+                    $arrivalPOData["am_approval_status"] = "pending";
 
-            if ($request->broker_one_id ?? false) {
-                $b1 = Broker::findOrFail($request->broker_one_id);
-                $arrivalPOData['broker_one_name'] = $b1->name ?? NULL;
-            }
+                    if (isset($data['truck_size_range'])) {
+                        $arrivalPOData['truck_size_range_id'] = $data['truck_size_range'];
+                    }
 
-            if ($request->broker_two_id ?? false) {
-                $b2 = Broker::findOrFail($request->broker_two_id);
-                $arrivalPOData['broker_two_name'] = $b2->name ?? NULL;
-            }
+                    if ($request->broker_one_id ?? false) {
+                        $b1 = Broker::findOrFail($request->broker_one_id);
+                        $arrivalPOData['broker_one_name'] = $b1->name ?? NULL;
+                    }
 
-            if ($request->broker_three_id ?? false) {
-                $b3 = Broker::findOrFail($request->broker_three_id);
-                $arrivalPOData['broker_three_name'] = $b3->name ?? NULL;
-            }
+                    if ($request->broker_two_id ?? false) {
+                        $b2 = Broker::findOrFail($request->broker_two_id);
+                        $arrivalPOData['broker_two_name'] = $b2->name ?? NULL;
+                    }
 
-            $arrivalPOData['created_by'] = auth()->user()->id;
-            $arrivalPOData['decision_of_id'] = auth()->user()->parent_user_id == null ? auth()->user()->id : auth()->user()->parent_user_id;
+                    if ($request->broker_three_id ?? false) {
+                        $b3 = Broker::findOrFail($request->broker_three_id);
+                        $arrivalPOData['broker_three_name'] = $b3->name ?? NULL;
+                    }
 
-            $arrivalPurchaseOrder = ArrivalPurchaseOrder::create($arrivalPOData);
+                    $arrivalPOData['created_by'] = auth()->user()->id;
+                    $arrivalPOData['decision_of_id'] = auth()->user()->parent_user_id == null ? auth()->user()->id : auth()->user()->parent_user_id;
 
-            if (isset($data['slabs']) && count($data['slabs']) > 0) {
-                foreach ($data['slabs'] as $slabId => $range) {
-                    ProductSlabForRmPo::create([
-                        'arrival_purchase_order_id' => $arrivalPurchaseOrder->id,
-                        'slab_id' => $slabId,
-                        'company_id' => $data['company_id'],
-                        'product_id' => $data['product_id'],
-                        'product_slab_type_id' => $range['product_slab_type_id'],
-                        'from' => $range['from'],
-                        'to' => $range['to'],
-                        'deduction_type' => $range['deduction_type'],
-                        'deduction_value' => null,
-                        'status' => 'active',
-                    ]);
+                    $arrivalPurchaseOrder = ArrivalPurchaseOrder::create($arrivalPOData);
+
+                    if (isset($data['slabs']) && count($data['slabs']) > 0) {
+                        foreach ($data['slabs'] as $slabId => $range) {
+                            ProductSlabForRmPo::create([
+                                'arrival_purchase_order_id' => $arrivalPurchaseOrder->id,
+                                'slab_id' => $slabId,
+                                'company_id' => $data['company_id'],
+                                'product_id' => $data['product_id'],
+                                'product_slab_type_id' => $range['product_slab_type_id'],
+                                'from' => $range['from'],
+                                'to' => $range['to'],
+                                'deduction_type' => $range['deduction_type'],
+                                'deduction_value' => null,
+                                'status' => 'active',
+                            ]);
+                        }
+                    }
+                });
+
+                break;
+            } catch (UniqueConstraintViolationException $e) {
+                $isContractNoDuplicate = str_contains($e->getMessage(), 'arrival_purchase_orders_contract_no_unique');
+
+                if (!$isContractNoDuplicate || $attempt === $maxAttempts) {
+                    throw $e;
                 }
             }
-        });
+        }
+
+        if ($attempt >= 2) {
+            $this->logContractNoAttempts($arrivalPurchaseOrder, $triedContractNos);
+        }
 
         return response()->json([
-            'success' => 'Purchase Order Created Successfully.',
+            'success' => "Purchase Order {$arrivalPurchaseOrder->contract_no} Created Successfully.",
             'data' => $arrivalPurchaseOrder
         ], 201);
+    }
+
+    /**
+     * Show in the order's audit logs how many attempts it took to get a free contract number.
+     * rescue(): a log write problem must not turn a saved order into an error.
+     */
+    private function logContractNoAttempts(ArrivalPurchaseOrder $arrivalPurchaseOrder, array $triedContractNos)
+    {
+        $attempts = count($triedContractNos);
+
+        rescue(fn() => AuditLogService::log(
+            $arrivalPurchaseOrder,
+            'purchase_order_contract_no_retry',
+            "Purchase Order '{$arrivalPurchaseOrder->contract_no}' saved after {$attempts} attempts. Tried: " . implode(', ', $triedContractNos) . '.',
+            ['contract_no' => $triedContractNos[0]],
+            ['contract_no' => $arrivalPurchaseOrder->contract_no, 'contract_no_attempts' => $attempts]
+        ));
     }
 
     /**
@@ -636,7 +677,7 @@ class PurchaseOrderController extends Controller
         $prefix = $location->code . '-' . Carbon::parse($contractDate ?? $request->contract_date)->format('Y-m-d');
 
         $latestContract = ArrivalPurchaseOrder::where('contract_no', 'like', "$prefix-%")
-            ->latest()
+            ->orderByRaw("CAST(SUBSTRING_INDEX(contract_no, '-', -1) AS UNSIGNED) DESC")
             ->first();
 
         $locationCode = $location->code ?? 'LOC';

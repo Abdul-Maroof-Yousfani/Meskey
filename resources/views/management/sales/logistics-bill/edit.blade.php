@@ -1,3 +1,5 @@
+{{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
+<div class="tkf-page sl-page">
 <form action="{{ route('sales.logistics-bill.update', $logisticsBill->id) }}" method="POST" id="ajaxSubmit" autocomplete="off">
     @csrf
     @method('PUT')
@@ -463,3 +465,4 @@
         $('#grand_total_labour_amount').val(grandTotal.toFixed(2));
     }
 </script>
+</div>

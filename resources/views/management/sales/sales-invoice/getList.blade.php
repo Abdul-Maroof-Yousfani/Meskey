@@ -1,3 +1,4 @@
+<div class="tk-table-wrap">
 <table class="table table-hover m-0">
     <thead class="bg-light">
         <tr>
@@ -192,6 +193,16 @@
         @endforelse
     </tbody>
 </table>
+</div>
+
+{{-- MOBILE: cards (mobile-ui.css section 6 + 23), desktop: table above --}}
+<div class="tkc-list">
+    @forelse ($groupedSalesInvoices as $groupCard)
+        @include('management.sales.sales-invoice.partials.mobile-card', ['group' => $groupCard])
+    @empty
+        <div class="tkc-empty"><i class="ft-inbox"></i>No Sales Invoice found</div>
+    @endforelse
+</div>
 
 <div class="row d-flex" id="paginationLinks">
     <div class="col-md-12 text-right">

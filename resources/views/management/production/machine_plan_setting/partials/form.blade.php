@@ -78,6 +78,9 @@
             <span><i class="fa fa-cogs mr-1"></i> Machine Settings</span>
             <small>Switch on the machines that run, set their time slot and add inner breakdowns.</small>
         </div>
+        @unless($isEdit)
+            <div class="mpl-hint mb-1" id="mps_machine_source" style="display: none;"></div>
+        @endunless
         <div id="mps_machines">
             <div class="mpl-empty-box"><i class="ft-cpu"></i> Select a plant to load its machines</div>
         </div>
@@ -329,26 +332,66 @@
             $machines.find('.tab-pane').each(function () { applyMachineState($(this)); refreshMachine($(this)); });
         }
 
-        function loadMachines() {
+        // Create: job orders in the order they were selected. The first one that already has a
+        // Machine Plan on this plant gives the machine settings (its last plan); otherwise master.
+        var joOrder = [];
+        function syncJoOrder() {
+            var sel = [].concat($jo.val() || []).filter(Boolean).map(String);
+            joOrder = joOrder.filter(function (id) { return sel.indexOf(id) !== -1; });
+            sel.forEach(function (id) { if (joOrder.indexOf(id) === -1) joOrder.push(id); });
+        }
+
+        var machineSource = null; // where the shown settings came from (master / plan-<id> / edit-<id>)
+        var machineReq = 0;       // only the latest request may render
+        function showMachineSource(source) {
+            var $hint = $('#mps_machine_source');
+            if (isEdit || !source) { $hint.html('').hide(); return; }
+            if (source.type === 'plan') {
+                $hint.html('<i class="ft-copy text-primary"></i> Settings loaded from the last Machine Plan of <strong>' + esc(source.job_order_no) + '</strong>' + (source.date ? ' (' + esc(source.date) + ')' : '') + '.').show();
+            } else {
+                $hint.html('<i class="ft-sliders text-muted"></i> Master settings: required machines on, plant shift time.').show();
+            }
+        }
+
+        // onlyIfSourceChanged: called on job order change; keeps the user's edits unless the source changes
+        function loadMachines(onlyIfSourceChanged) {
             var plantId = $plant.val();
             if (!plantId) {
+                machineReq++;
+                machineSource = null;
                 $machines.html('<div class="mpl-empty-box"><i class="ft-cpu"></i> Select a plant to load its machines</div>');
                 $('#mps_shift_text').text('');
+                showMachineSource(null);
                 return;
             }
-            $machines.html('<div class="mpl-empty-box"><i class="fa fa-spinner fa-spin"></i> Loading machines...</div>');
+            if (!onlyIfSourceChanged) {
+                machineSource = null;
+                $machines.html('<div class="mpl-empty-box"><i class="fa fa-spinner fa-spin"></i> Loading machines...</div>');
+            }
             var params = { plant_id: plantId };
-            if (isEdit && String(plantId) === String(originalPlantId)) params.plan_id = planId;
+            if (isEdit) {
+                if (String(plantId) === String(originalPlantId)) params.plan_id = planId;
+            } else {
+                syncJoOrder();
+                if (joOrder.length) params.job_order_ids = joOrder;
+            }
 
+            var reqNo = ++machineReq;
             $.get('{{ route('getMachinesByPlant') }}', params, function (res) {
+                if (reqNo !== machineReq) return; // a newer request is on its way
+                var key = res.source ? res.source.key : 'master';
+                if (onlyIfSourceChanged && key === machineSource) return; // same source: keep what is on screen
+                machineSource = key;
+
                 $('#mps_shift_text').html(res.shift ? '<i class="ft-clock"></i> Plant shift: ' + res.shift.start_time + ' - ' + res.shift.end_time : '');
+                showMachineSource(res.source);
                 if (!res.machines || !res.machines.length) {
                     $machines.html('<div class="mpl-empty-box">No active machines found for this plant</div>');
                     return;
                 }
                 renderMachines(res.machines);
                 if (isLocked) lockForm();
-            }).fail(function () { toastr.error('Error loading machines'); });
+            }).fail(function () { if (reqNo === machineReq) toastr.error('Error loading machines'); });
         }
 
         // OFF machine: its inputs are disabled, so only ON machines send times and breakdowns
@@ -526,7 +569,11 @@
         $location.off('.mpf').on('change.mpf', function () { fillPlants(null); loadJobOrders(); loadMachines(); loadPlantBreakdowns(); });
         $plant.off('.mpf').on('change.mpf', function () { loadMachines(); loadPlantBreakdowns(); });
         $('#date').off('.mpf').on('change.mpf', loadPlantBreakdowns);
-        $jo.off('.mpf').on('change.mpf', updateJobOrderHint);
+        $jo.off('.mpf').on('change.mpf', function () {
+            updateJobOrderHint();
+            // Create: reload machines only if the settings source (old job order's last plan / master) changes
+            if (!isEdit) loadMachines(true);
+        });
 
         // ---------- Init ----------
         $location.select2({ width: '100%' });

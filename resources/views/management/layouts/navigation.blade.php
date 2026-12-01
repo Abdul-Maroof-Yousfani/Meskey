@@ -776,7 +776,7 @@
                     </li>
                     @endcanAccess
 
-                    @canAccess('payment-intimation')
+                    @if(\App\Models\Sales\PaymentIntimation::canBeViewed())
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('sales.payment-intimation.index') }}"
                             onclick="loadPageContent('{{ route('sales.payment-intimation.index') }}')"
@@ -784,7 +784,7 @@
                             <span data-i18n="Task Board">Payment Intimation</span>
                         </a>
                     </li>
-                    @endcanAccess
+                    @endif
 
                     @canAccess('sales-delivery-order')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
@@ -1261,6 +1261,13 @@
                                 Company</span></a>
                     </li>
                     @endcanAccess
+                    @if (\App\Services\Backup\BackupSettings::canView())
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('database-backup.index') }}"
+                            onclick="loadPageContent('{{ route('database-backup.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i><span>Database Backup</span></a>
+                    </li>
+                    @endif
                     @canAccess('user')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('users-test.index') }}"
@@ -1451,6 +1458,28 @@
                                     <i class="ft-arrow-right submenu-icon"></i><span data-i18n="Basic">Gala QC
                                         Analysis
                                         Report</span>
+                                </a>
+                            </li>
+                            @endcanAccess
+                        </ul>
+                    </li>
+                    @endcanAccess
+                    @canAccess('report-sales-report')
+                    <li class="dropdown dropdown-submenu" data-menu="dropdown-submenu">
+                        <a class="dropdown-item d-flex align-items-center dropdown-toggle" href="javascript:;"
+                            data-toggle="dropdown">
+                            <i class="ft-arrow-right submenu-icon"></i><span
+                                data-i18n="Bootstrap Tables">Sales</span>
+                        </a>
+                        <ul class="dropdown-menu">
+                            @canAccess('report-sales-withhold-amount')
+                            <li data-menu="">
+                                <a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('reports.sales.withhold-amount') }}"
+                                    onclick="loadPageContent('{{ route('reports.sales.withhold-amount') }}')"
+                                    data-toggle="dropdown">
+                                    <i class="ft-arrow-right submenu-icon"></i><span data-i18n="Basic">Withhold
+                                        Amount</span>
                                 </a>
                             </li>
                             @endcanAccess

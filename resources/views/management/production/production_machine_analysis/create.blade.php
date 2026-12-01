@@ -164,6 +164,7 @@
                 let $opt = $(this).find(':selected');
                 let compLocId = $opt.data('company-location-id');
                 let arrivalLocId = $opt.data('arrival-location-id');
+                let plantId = $opt.data('plant-id');
                 let jobOrderId = $opt.data('job-order-id');
                 let jobOrderNo = $opt.data('job-order-no');
                 let compLocName = $opt.data('company-location-name');

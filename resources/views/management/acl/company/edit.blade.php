@@ -78,7 +78,7 @@
             'datetime' => 'badge-secondary',
         ];
 
-        $groupedSettings = $company->settings->groupBy(function($item) {
+        $groupedSettings = $company->settings->filter(fn($item) => \App\Services\Backup\BackupSettings::isVisible($item->group, $item->key))->groupBy(function($item) {
             return strtolower(trim($item->group ?: 'general'));
         });
     @endphp
@@ -108,6 +108,12 @@
                 <option value="PUSHER_APP_SECRET">Pusher Secret Key</option>
                 <option value="PUSHER_APP_CLUSTER">Pusher Cluster (e.g. ap2, mt1, ap4)</option>
                 <option value="PUSHER_STATUS">Notification Status (1 = Active, 0 = Inactive)</option>
+            </datalist>
+
+            <datalist id="backupSettingKeysList">
+                @foreach (\App\Services\Backup\BackupSettings::keys() as $backupKey)
+                    <option value="{{ $backupKey }}"></option>
+                @endforeach
             </datalist>
 
             <div class="card-body p-3">
@@ -195,7 +201,10 @@
                                                         </span>
                                                     </td>
                                                     <td class="setting-value-cell align-middle">
-                                                        @if($setting->type === 'boolean')
+                                                        @if(\App\Services\Backup\BackupSettings::isSecret($setting->key))
+                                                            {{-- a saved secret is never printed --}}
+                                                            <input type="password" name="settings[{{ $sIdx }}][value]" value="" class="form-control form-control-sm setting-value-input" placeholder="{{ filled($setting->value) ? '•••••••• (saved, leave empty to keep)' : 'Not set' }}" autocomplete="new-password" />
+                                                        @elseif($setting->type === 'boolean')
                                                             <select name="settings[{{ $sIdx }}][value]" class="form-control form-control-sm setting-value-input">
                                                                 <option value="1" {{ in_array((string)$setting->value, ['1', 'true', 'yes'], true) ? 'selected' : '' }}>True (Enabled)</option>
                                                                 <option value="0" {{ in_array((string)$setting->value, ['0', 'false', 'no'], true) ? 'selected' : '' }}>False (Disabled)</option>
@@ -372,8 +381,9 @@ $(document).ready(function() {
     // Create a new setting row HTML
     function createNewSettingRowHtml(rowIdx, groupName) {
         var isPusher = (groupName || '').toLowerCase() === 'pusher';
-        var listAttr = isPusher ? 'list="pusherSettingKeysList"' : '';
-        var placeholder = isPusher ? 'e.g. PUSHER_APP_KEY' : 'e.g. setting_key';
+        var isBackup = (groupName || '').toLowerCase() === 'backup';
+        var listAttr = isPusher ? 'list="pusherSettingKeysList"' : (isBackup ? 'list="backupSettingKeysList"' : '');
+        var placeholder = isPusher ? 'e.g. PUSHER_APP_KEY' : (isBackup ? 'e.g. DROPBOX_APP_KEY' : 'e.g. setting_key');
 
         return `
             <tr class="setting-row new-setting-row" data-id="" data-group="${groupName}">
@@ -696,6 +706,29 @@ $(document).ready(function() {
         var keyVal = ($input.val() || '').trim().toUpperCase();
         var $row = $input.closest('tr');
         var group = ($row.data('group') || '').toLowerCase();
+
+        if (group === 'backup') {
+            var backupHints = {
+                BACKUP_TIME: '02:00 (24 hour)',
+                BACKUP_KEEP_DAILY: '1 to 30',
+                BACKUP_KEEP_WEEKLY: '1 to 52',
+                BACKUP_FOLDER: '/backups',
+                BACKUP_ZIP_PASSWORD: 'At least 12 characters. Keep a copy outside this server.'
+            };
+            var $backupType = $row.find('.setting-type-select');
+            var wantedType = keyVal === 'BACKUP_ENABLED' ? 'boolean' : 'string';
+            if ($backupType.length && $backupType.val() !== wantedType) {
+                $backupType.val(wantedType).trigger('change');
+            }
+            if (wantedType === 'string') {
+                var isSecret = ['DROPBOX_APP_SECRET', 'DROPBOX_REFRESH_TOKEN', 'BACKUP_ZIP_PASSWORD'].indexOf(keyVal) !== -1;
+                $row.find('input.setting-value-input').attr({
+                    type: isSecret ? 'password' : 'text',
+                    autocomplete: isSecret ? 'new-password' : 'off',
+                    placeholder: backupHints[keyVal] || 'Value'
+                });
+            }
+        }
 
         if (group === 'pusher') {
             if (keyVal === 'PUSHER_STATUS' || keyVal === 'STATUS') {

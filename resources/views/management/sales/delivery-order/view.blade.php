@@ -1,3 +1,5 @@
+{{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
+<div class="tkf-page sl-page tkf-view">
 <style>
     html,
     body {
@@ -590,3 +592,4 @@
         $('.select2').select2();
     });
 </script>
+</div>

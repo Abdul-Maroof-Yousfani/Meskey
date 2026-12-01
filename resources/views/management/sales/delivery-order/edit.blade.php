@@ -1,3 +1,5 @@
+{{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
+<div class="tkf-page sl-page">
 <style>
     html,
     body {
@@ -1668,3 +1670,4 @@ function checkDoStatus(selectElement) {
     }
 }
     </script>
+</div>

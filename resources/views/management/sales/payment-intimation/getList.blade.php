@@ -1,11 +1,13 @@
+<div class="tk-table-wrap">
 <table class="table table-hover m-0">
     <thead class="bg-light">
         <tr>
             <th width="20%">Customer</th>
             <th width="20%">Sale Order</th>
             <th width="20%">Bank</th>
-            <th width="20%">Payment Deposit</th>
-            <th width="20%">Action</th>
+            <th width="15%">Payment Deposit</th>
+            <th width="10%">Status</th>
+            <th width="15%">Action</th>
         </tr>
     </thead>
     <tbody>
@@ -40,27 +42,39 @@
                     {{ number_format($payment_intimation->payment_deposit, 2) }}
                 </td>
                 <td class="align-middle">
+                    @php
+                        $statusColor = ['verified' => 'success', 'not_verified' => 'secondary', 'rejected' => 'danger'][$payment_intimation->status] ?? 'warning';
+                    @endphp
+                    <span class="badge badge-{{ $statusColor }}">{{ $payment_intimation->status_label }}</span>
+                </td>
+                <td class="align-middle">
                     <div class="btn-group" role="group">
+                        {{-- Creator edits, a verifier opens it to change the status --}}
+                        @if($payment_intimation->canBeManaged() || canAccess('payment-intimation-status'))
                         <button 
                             onclick="openModal(this,'{{ route('sales.payment-intimation.edit', $payment_intimation->id) }}','Edit Payment Intimation', false, '60%')"
                             class="btn btn-sm btn-warning" title="Edit" style="margin-right: 5px;">
                             <i class="ft-edit"></i>
                         </button>
+                        @endif
                         
                         <button onclick="openModal(this,'{{ route('sales.payment-intimation.show', $payment_intimation->id) }}','View Payment Intimation', false, '60%')" type="button"
                                 class="btn btn-sm btn-info" title="View" style="margin-right: 5px;">
                             <i class="ft-eye"></i>
                         </button>
+                        {{-- Only its creator (or super-admin) can delete --}}
+                        @if($payment_intimation->canBeManaged())
                         <button onclick="deletemodal('{{ route('sales.payment-intimation.destroy', $payment_intimation->id) }}', '{{ route('sales.get.payment-intimation.list') }}')" type="button"
                                 class="btn btn-sm btn-danger" title="Delete">
                             <i class="ft-trash-2"></i>
                         </button>
+                        @endif
                     </div>
                 </td>
             </tr>
         @empty
             <tr>
-                <td colspan="5" class="text-center py-5">
+                <td colspan="6" class="text-center py-5">
                     <div class="my-5">
                         <svg width="64" height="41" viewBox="0 0 64 41" xmlns="http://www.w3.org/2000/svg">
                             <g transform="translate(0 1)" fill="none" fill-rule="evenodd">
@@ -78,6 +92,16 @@
         @endforelse
     </tbody>
 </table>
+</div>
+
+{{-- MOBILE: cards (mobile-ui.css section 6 + 23), desktop: table above --}}
+<div class="tkc-list">
+    @forelse ($payment_intimations as $rowCard)
+        @include('management.sales.payment-intimation.partials.mobile-card', ['row' => $rowCard])
+    @empty
+        <div class="tkc-empty"><i class="ft-inbox"></i>No Payment Intimations found</div>
+    @endforelse
+</div>
 
 <div class="row d-flex" id="paginationLinks">
     <div class="col-md-12 text-right">

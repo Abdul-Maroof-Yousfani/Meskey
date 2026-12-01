@@ -1,3 +1,5 @@
+{{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
+<div class="tkf-page sl-page">
 <form action="{{ route('sales.loading-program.store') }}" method="POST" id="ajaxSubmit" autocomplete="off">
     @csrf
     <input type="hidden" id="listRefresh" value="{{ route('sales.get.loading-program') }}" />
@@ -1046,3 +1048,4 @@
         $('*').off('scroll.select2');           // aggressive but often works
     });
 </script>
+</div>

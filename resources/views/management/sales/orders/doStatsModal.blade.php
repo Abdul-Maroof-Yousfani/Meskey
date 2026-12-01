@@ -1,3 +1,5 @@
+{{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
+<div class="tkf-page sl-page tkf-view">
 <style>
     .do-stats-container {
         font-family: inherit;
@@ -295,4 +297,5 @@
             <a type="button" class="btn btn-danger modal-sidebar-close position-relative top-1 closebutton me-2">Close</a>
         </div>
     </div>
+</div>
 </div>

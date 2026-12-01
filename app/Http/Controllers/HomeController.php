@@ -820,7 +820,16 @@ class HomeController extends Controller
             })
             ->get();
 
-        $module = $request->get('module', 'arrival');
+        // Only the dashboards this user is allowed to see
+        $modules = array_filter([
+            'arrival' => canAccess('arrival-stats') ? 'Arrival' : null,
+            'sales' => canAccess('sales-stats') ? 'Sales' : null,
+            'sales_trucks' => canAccess('sales-stats') ? 'Dispatch' : null,
+        ]);
+        $module = $request->get('module');
+        if (!is_string($module) || !isset($modules[$module])) {
+            $module = array_key_first($modules) ?? 'arrival';
+        }
         $fromDate = $request->get('from_date', Carbon::today()->format('Y-m-d'));
         $location_id = $request->get('location_id', null);
         $toDate = $request->get('to_date', Carbon::today()->format('Y-m-d'));
@@ -849,7 +858,7 @@ class HomeController extends Controller
             $salesBoxes = $salesService->boxes($salesGroups);
         }
 
-        return view('management.dashboard.index', compact('data', 'module', 'fromDate', 'toDate', 'companylocations', 'location_id', 'purchasers', 'arrivallocations', 'salesBoxes'));
+        return view('management.dashboard.index', compact('data', 'module', 'modules', 'fromDate', 'toDate', 'companylocations', 'location_id', 'purchasers', 'arrivallocations', 'salesBoxes'));
     }
 
     public function getCitiesByState(Request $request)

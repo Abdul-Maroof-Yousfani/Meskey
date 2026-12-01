@@ -53,6 +53,11 @@ Route::prefix('arrival')->group(function () {
   Route::post('/get-gala-qc', [GalaQcReportController::class, 'getList'])->name('reports.arrival.get.gala-qc');
 });
 
+Route::prefix('sales')->group(function () {
+  Route::get('withhold-amount', [\App\Http\Controllers\Reports\Sales\WithholdAmountReportController::class, 'index'])->name('reports.sales.withhold-amount');
+  Route::post('get-withhold-amount', [\App\Http\Controllers\Reports\Sales\WithholdAmountReportController::class, 'getList'])->name('reports.sales.get.withhold-amount');
+});
+
 // Stock / Inventory Report (Direct route for client)
 Route::get('stock-report', [\App\Http\Controllers\Reports\StockReportController::class, 'index'])->name('reports.stock-report');
 Route::post('get-stock-report', [\App\Http\Controllers\Reports\StockReportController::class, 'getList'])->name('reports.get.stock-report');

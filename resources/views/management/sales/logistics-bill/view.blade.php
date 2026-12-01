@@ -1,3 +1,5 @@
+{{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
+<div class="tkf-page sl-page tkf-view">
 <div>
     <!-- DC Information Section -->
     <div class="row">
@@ -324,4 +326,5 @@
             <a type="button" class="btn btn-danger modal-sidebar-close position-relative top-1 closebutton">Close</a>
         </div>
     </div>
+</div>
 </div>

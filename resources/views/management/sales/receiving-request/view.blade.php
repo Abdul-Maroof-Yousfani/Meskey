@@ -1,3 +1,5 @@
+{{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
+<div class="tkf-page sl-page tkf-view">
 <div>
     @if(in_array(strtolower($receivingRequest->am_approval_status ?? ''), ['approved', 'rejected']))
         @php
@@ -467,4 +469,5 @@
         <div style="height: 60px; width: 100%; clear: both;"></div>
     </div>
 @endif
+</div>
 </div>

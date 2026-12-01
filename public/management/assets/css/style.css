@@ -1564,3 +1564,11 @@ th {
         color: #e4e4e8;
     }
 }
+
+/* Mobile actions sheet (mobile-card-sheet.js): styling sirf mobile me hai, desktop par chhupao */
+@media (min-width: 768px) {
+    .tkc-sheet,
+    .tkc-backdrop {
+        display: none;
+    }
+}

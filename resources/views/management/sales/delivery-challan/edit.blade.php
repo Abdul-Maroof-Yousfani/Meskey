@@ -1,3 +1,5 @@
+{{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
+<div class="tkf-page sl-page">
 <style>
     html,
     body {
@@ -329,7 +331,6 @@
                     <small class="text-muted">Only tickets from the selected Delivery Orders can be added.</small>
                 </div>
             </div> -->
-    </div>
 
     <div class="row mt-4">
         <div class="col-12 d-flex justify-content-between align-items-center mb-2">
@@ -617,7 +618,6 @@
             <a type="button" class="btn btn-danger modal-sidebar-close me-2">Close</a>
             <button type="submit" class="btn btn-primary submitbutton">Update Delivery Challan</button>
         </div>
-    </div>
     </div>
 </form>
 
@@ -1188,3 +1188,4 @@
         }
     }
 </script>
+</div>

@@ -1,3 +1,5 @@
+{{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
+<div class="tkf-page sl-page tkf-view">
 <div class="modal-body p-4 text-center">
     <div class="my-3">
         <span class="badge rounded-circle p-3 mb-3" style="background-color: #fff3cd; color: #856404; font-size: 32px; display: inline-flex; align-items: center; justify-content: center; width: 70px; height: 70px;">
@@ -17,4 +19,5 @@
                 class="btn btn-danger modal-sidebar-close position-relative top-1 closebutton me-2">Close</a>
         </div>
     </div>
+</div>
 </div>

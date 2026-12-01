@@ -1,3 +1,5 @@
+{{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
+<div class="tkf-page sl-page">
 <style>
     html,
     body {
@@ -1183,3 +1185,4 @@
         $('*').off('scroll.select2');           // aggressive but often works
     });
 </script>
+</div>
