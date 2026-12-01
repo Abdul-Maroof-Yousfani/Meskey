@@ -77,7 +77,7 @@
 <script>
 $(document).ready(function() {
     // Initialize Select2
-    $('.select2').select2();
+    $('select.select2:not(.select2-hidden-accessible)').select2();
     
     // Update job order quantity on page load
     updateJobOrderQty();

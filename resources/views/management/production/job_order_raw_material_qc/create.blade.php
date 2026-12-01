@@ -72,7 +72,7 @@
 <script>
     $(document).ready(function () {
         // Initialize Select2 for all multi-selects
-        $('.select2').select2();
+        $('select.select2:not(.select2-hidden-accessible)').select2();
     });
 
     function loadJobOrders(date, selectedJobOrderId = null) {
@@ -140,7 +140,7 @@
                 method: 'POST',
                 onSuccess: function (response, target) {
                     target.html(response);
-                    target.find('.select2').select2();
+                    target.find('select.select2:not(.select2-hidden-accessible)').select2();
                     updateJobOrderQty();
                     fetchQcNumber();
                 }

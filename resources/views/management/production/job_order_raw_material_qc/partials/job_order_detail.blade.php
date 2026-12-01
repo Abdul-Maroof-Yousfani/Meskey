@@ -154,7 +154,7 @@
 
 <script>
     // Initialize Select2
-    $('.select2').select2();
+    $('select.select2:not(.select2-hidden-accessible)').select2();
 
     /*
      * Reload the QC tables for the chosen materials without losing what is already filled in:
@@ -239,7 +239,7 @@
     $(document).ready(function () {
 
         // Initialize Select2
-        $('.select2').select2();
+        $('select.select2:not(.select2-hidden-accessible)').select2();
 
         // let sublocations = [];
 
