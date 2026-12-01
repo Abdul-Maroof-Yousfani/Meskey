@@ -93,7 +93,7 @@
                      (neeche ka script), is liye form ka apna submit band. Desktop layout same. --}}
                 <form id="filterForm" class="form dashboard-filter-form" onsubmit="return false;">
                 <div class="dashboard-filters">
-                    <div class="filter-group d-none">
+                    <div class="filter-group {{ canAccess('sales-stats') ? '' : 'd-none' }}">
                         <label>SELECT MODULE</label>
                         <select id="module_select" class="filter-input">
                             <option value="arrival" {{ $module == 'arrival' ? 'selected' : '' }}>Arrival</option>
