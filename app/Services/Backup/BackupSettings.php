@@ -63,11 +63,23 @@ class BackupSettings
         return $this->ownerId === null || (int) $this->ownerId === (int) $company->id;
     }
 
+    /** Download, connect and backup on the Database Backup page. */
+    public static function canManage(): bool
+    {
+        return canAccess('manage-database-backup');
+    }
+
+    /** See the page and the list. */
+    public static function canView(): bool
+    {
+        return self::canManage() || canAccess('view-database-backup');
+    }
+
     /** True when the row is listed in the company settings (the system's own row never is). */
     public static function isVisible(?string $group, ?string $key): bool
     {
         return !self::isReserved($group, $key)
-            || (in_array(strtoupper((string) $key), self::keys(), true) && canAccess('database-backup'));
+            || in_array(strtoupper((string) $key), self::keys(), true);
     }
 
     public static function isReservedKey(?string $key): bool

@@ -9,17 +9,19 @@
                 <div class="col-md-5">
                     <h2 class="page-title"> Database Backup</h2>
                 </div>
+                @if ($canManage)
                 <div class="col-md-7 text-right">
                     <button type="button" class="btn btn-outline-primary backup-action"
                         data-url="{{ route('database-backup.test') }}">Test Connection</button>
                     <button type="button" class="btn btn-primary backup-action"
                         data-url="{{ route('database-backup.run') }}">Backup Now</button>
                 </div>
+                @endif
             </div>
 
             <div class="row">
                 <div class="col-12">
-                    @if ($missing)
+                    @if ($missing && $canManage)
                         <div class="alert alert-warning">
                             Missing settings: <strong>{{ strtoupper(implode(', ', $missing)) }}</strong>.
                             Add them in Manage Company &gt; Edit &gt; Company Settings, in the group "backup".
@@ -38,8 +40,13 @@
                             @if ($settings->has('dropbox_refresh_token'))
                                 <hr>
                                 Dropbox: <span class="badge badge-success">Connected</span>
+                                @if ($canManage)
                                 <button type="button" id="dropboxDisconnect" class="btn btn-sm btn-outline-danger mb-0 ml-2"
                                     data-url="{{ route('database-backup.disconnect') }}">Disconnect</button>
+                                @endif
+                            @elseif (!$canManage)
+                                <hr>
+                                Dropbox: <span class="badge badge-secondary">Not connected</span>
                             @elseif ($authorizeUrl)
                                 <hr>
                                 <form id="dropboxConnectForm" autocomplete="off">
@@ -82,7 +89,9 @@
                                             <th>Size</th>
                                             <th>Time Taken</th>
                                             <th>Details</th>
-                                            <th>Action</th>
+                                            @if ($canManage)
+                                                <th>Action</th>
+                                            @endif
                                         </tr>
                                     </thead>
                                 </table>

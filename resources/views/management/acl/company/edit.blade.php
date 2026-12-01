@@ -110,13 +110,11 @@
                 <option value="PUSHER_STATUS">Notification Status (1 = Active, 0 = Inactive)</option>
             </datalist>
 
-            @canAccess('database-backup')
             <datalist id="backupSettingKeysList">
                 @foreach (\App\Services\Backup\BackupSettings::keys() as $backupKey)
                     <option value="{{ $backupKey }}"></option>
                 @endforeach
             </datalist>
-            @endcanAccess
 
             <div class="card-body p-3">
                 <!-- Group Filter Navigation Pills -->

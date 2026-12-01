@@ -11,6 +11,16 @@ use App\Http\Requests\Company\{StoreCompanyRequest, UpdateCompanyRequest};
 
 class CompanyController extends Controller
 {
+    public function __construct()
+    {
+        // selectCompany is for every user: it is how they switch company
+        $this->middleware(function ($request, $next) {
+            abort_unless(canAccess('company'), 403, 'You do not have permission to manage companies.');
+
+            return $next($request);
+        })->except('selectCompany');
+    }
+
     /**
      * Display a listing of the resource.
      */
@@ -84,7 +94,6 @@ class CompanyController extends Controller
         $backupRows = array_filter((array) $request->input('settings', []), fn ($row) => trim((string) ($row['key'] ?? '')) !== ''
             && BackupSettings::isReserved($row['group'] ?? null, $row['key']));
         if ($backupRows) {
-            abort_unless(canAccess('database-backup'), 403, 'You do not have permission to change the backup settings.');
             $backup = new BackupSettings();
             abort_unless($backup->belongsTo($company), 422, 'Backup settings belong to another company.');
             $backupData = $backup->fromRows($backupRows);

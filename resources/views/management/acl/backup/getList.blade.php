@@ -12,7 +12,9 @@
             <th>Size</th>
             <th>Time Taken</th>
             <th>Details</th>
-            <th>Action</th>
+            @if ($canManage)
+                <th>Action</th>
+            @endif
         </tr>
     </thead>
     <tbody>
@@ -38,6 +40,7 @@
                         {{ $log->dropbox_path ?? '--' }}
                     @endif
                 </td>
+                @if ($canManage)
                 <td>
                     @if ($log->downloadable())
                         <button type="button" class="btn btn-sm btn-outline-primary mb-0 backup-download" title="Download from Dropbox"
@@ -46,10 +49,11 @@
                         --
                     @endif
                 </td>
+                @endif
             </tr>
         @empty
             <tr>
-                <td colspan="8" class="text-center text-muted py-4">No backups yet.</td>
+                <td colspan="{{ $canManage ? 8 : 7 }}" class="text-center text-muted py-4">No backups yet.</td>
             </tr>
         @endforelse
     </tbody>

@@ -1261,13 +1261,13 @@
                                 Company</span></a>
                     </li>
                     @endcanAccess
-                    @canAccess('database-backup')
+                    @if (\App\Services\Backup\BackupSettings::canView())
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('database-backup.index') }}"
                             onclick="loadPageContent('{{ route('database-backup.index') }}')" data-toggle="dropdown"><i
                                 class="ft-arrow-right submenu-icon"></i><span>Database Backup</span></a>
                     </li>
-                    @endcanAccess
+                    @endif
                     @canAccess('user')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('users-test.index') }}"

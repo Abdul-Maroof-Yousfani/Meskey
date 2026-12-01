@@ -17,7 +17,11 @@ class BackupController extends Controller
     public function __construct()
     {
         $this->middleware(function ($request, $next) {
-            abort_unless(canAccess('database-backup'), 403);
+            // view only: page and list. Every other action needs the manage permission.
+            $allowed = in_array($request->route()->getActionMethod(), ['index', 'getList'], true)
+                ? BackupSettings::canView()
+                : BackupSettings::canManage();
+            abort_unless($allowed, 403, 'You do not have permission to do this.');
             abort_unless(Schema::hasTable('backup_logs'), 503, 'Please run the migrations first.');
 
             return $next($request);
@@ -28,6 +32,7 @@ class BackupController extends Controller
     {
         return view('management.acl.backup.index', [
             'settings' => $settings,
+            'canManage' => BackupSettings::canManage(),
             'missing' => $settings->missing(),
             'authorizeUrl' => $settings->has('dropbox_app_key') ? $dropbox->authorizeUrl() : null,
         ]);
@@ -43,7 +48,7 @@ class BackupController extends Controller
             ->latest('id')
             ->paginate(request('per_page', 25));
 
-        return view('management.acl.backup.getList', compact('logs'));
+        return view('management.acl.backup.getList', ['logs' => $logs, 'canManage' => BackupSettings::canManage()]);
     }
 
     /** Only queues it: the scheduler runs it within a minute, so the browser does not wait. */
