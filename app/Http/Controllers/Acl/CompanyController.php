@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Acl;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Models\Acl\{Company};
+use App\Services\Backup\BackupSettings;
 use Illuminate\Http\{Request, JsonResponse};
 use App\Http\Requests\Company\{StoreCompanyRequest, UpdateCompanyRequest};
 
@@ -78,7 +79,20 @@ class CompanyController extends Controller
      */
     public function update(UpdateCompanyRequest $request, Company $company): JsonResponse
     {
+        // backup settings: validated before anything is saved
+        $backup = null;
+        $backupRows = array_filter((array) $request->input('settings', []), fn ($row) => trim((string) ($row['key'] ?? '')) !== ''
+            && BackupSettings::isReserved($row['group'] ?? null, $row['key']));
+        if ($backupRows) {
+            abort_unless(canAccess('database-backup'), 403, 'You do not have permission to change the backup settings.');
+            $backup = new BackupSettings();
+            abort_unless($backup->belongsTo($company), 422, 'Backup settings belong to another company.');
+            $backupData = $backup->fromRows($backupRows);
+        }
+
         $company->update($request->all());
+
+        $backup?->save($company, $backupData);
 
         if ($request->has('settings')) {
             $this->syncSettings($company, $request->input('settings', []));
@@ -87,11 +101,11 @@ class CompanyController extends Controller
         if ($request->filled('deleted_settings')) {
             $deletedIds = array_filter(explode(',', (string) $request->input('deleted_settings')));
             if (!empty($deletedIds)) {
-                $company->settings()->whereIn('id', $deletedIds)->delete();
+                $company->settings()->whereIn('id', $deletedIds)->where(fn ($q) => $q->where('group', '!=', BackupSettings::GROUP)->orWhereNull('group'))->delete();
             }
         }
 
-        return response()->json(['success' => 'Company updated successfully.', 'data' => $company->load('settings')], 200);
+        return response()->json(['success' => 'Company updated successfully.', 'data' => $company->load(['settings' => fn ($q) => $q->where(fn ($sq) => $sq->where('group', '!=', BackupSettings::GROUP)->orWhereNull('group'))])], 200);
     }
 
     /**
@@ -103,6 +117,9 @@ class CompanyController extends Controller
             if (!isset($item['key']) || trim($item['key']) === '') {
                 continue;
             }
+            if (BackupSettings::isReserved($item['group'] ?? null, $item['key'])) {
+                continue; // saved by BackupSettings (validated, secrets encrypted)
+            }
             $key = trim($item['key']);
             $type = $item['type'] ?? 'string';
             $val = $item['value'] ?? null;
@@ -112,6 +129,9 @@ class CompanyController extends Controller
 
             if (!empty($item['id'])) {
                 $setting = $company->settings()->find($item['id']);
+                if ($setting && BackupSettings::isReserved($setting->group, $setting->key)) {
+                    continue;
+                }
                 if ($setting) {
                     $setting->update([
                         'key' => $key,
@@ -146,6 +166,8 @@ class CompanyController extends Controller
             'group' => 'nullable|string|max:100',
         ]);
 
+        abort_if(BackupSettings::isReserved($request->group, $request->key), 403);
+
         $val = $request->value;
         if ($request->type === 'boolean') {
             $val = filter_var($val, FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
@@ -178,6 +200,8 @@ class CompanyController extends Controller
             'group' => 'nullable|string|max:100',
         ]);
 
+        abort_if(BackupSettings::isReserved($request->group, $request->key) || BackupSettings::isReserved($setting->group, $setting->key), 403);
+
         $val = $request->value;
         if ($request->type === 'boolean') {
             $val = filter_var($val, FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
@@ -201,6 +225,8 @@ class CompanyController extends Controller
      */
     public function destroySetting(Company $company, Setting $setting): JsonResponse
     {
+        abort_if(BackupSettings::isReserved($setting->group, $setting->key), 403);
+
         $setting->delete();
         return response()->json(['success' => 'Setting deleted successfully.']);
     }
