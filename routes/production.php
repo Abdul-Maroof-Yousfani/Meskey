@@ -44,6 +44,7 @@ Route::get("bag-request/getJobOrderItems", [BagRequestController::class, "getJob
 
 Route::get('job-order-rm-qc/get-number', [JobOrderRawMaterialQcController::class, 'getNumber'])->name('job-order-rm-qc.get-number');
 Route::get('job-order-rm-qc/get-job-orders-by-date', [JobOrderRawMaterialQcController::class, 'getJobOrdersByDate'])->name('job-order-rm-qc.get-job-orders-by-date');
+Route::get('job-order-rm-qc/stock', [JobOrderRawMaterialQcController::class, 'getStock'])->name('job-order-rm-qc.stock');
 Route::get('job-order-rm-qc/location-options', [JobOrderRawMaterialQcController::class, 'getLocationOptions'])->name('job-order-rm-qc.location-options');
 Route::resource('job-order-rm-qc', JobOrderRawMaterialQcController::class);
 Route::post('get-job-order-rm-qc', [JobOrderRawMaterialQcController::class, 'getList'])->name('get.job_order_rm_qc');

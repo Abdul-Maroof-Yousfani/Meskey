@@ -229,6 +229,9 @@
                 });
                 $sub.html(subHtml).val(subFound ? subVal : '');
             });
+
+            // Stock depends on the company location too
+            if (typeof window.refreshRmQcStocks === 'function') window.refreshRmQcStocks();
         });
     };
 

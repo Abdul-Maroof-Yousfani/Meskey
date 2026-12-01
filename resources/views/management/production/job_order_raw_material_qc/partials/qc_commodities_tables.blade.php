@@ -14,6 +14,9 @@
             <h6 class="text-primary mb-3">
                 <i class="ft-box mr-1"></i> {{ $commodity->name }}
                 <span class="badge badge-info ml-1 product-qty-percent" title="Share of total Sugg. QTY">0%</span>
+                <span class="badge badge-success ml-1" title="Current stock of this commodity at the selected location">
+                    Current Stock: <span class="commodity-current-stock">{{ number_format($commodityStocks[$commodityId] ?? 0, 2) }}</span> kgs
+                </span>
             </h6>
             
             <!-- QC Table -->
@@ -23,6 +26,7 @@
                         <tr>
                             <th width="20%">Location</th>
                             <th width="20%">Sub Location</th>
+                            <th width="12%">Location Stock (kgs)</th>
                             <th width="15%">Sugg. QTY (kgs)</th>
                             <th width="7%">%</th>
                             @foreach($qcParameters as $parameter)
@@ -61,9 +65,10 @@
                                     @endforeach
                                 </select>
                             </td>
+                            <td class="text-right font-weight-bold"><span class="row-location-stock">-</span></td>
                             <td>
-                                <input type="number" 
-                                       name="qc_data[{{ $commodityId }}][locations][0][suggested_quantity]" 
+                                <input type="number"
+                                       name="qc_data[{{ $commodityId }}][locations][0][suggested_quantity]"
                                        class="form-control form-control-sm suggested-quantity" 
                                        step="0.01" 
                                        min="0"
@@ -102,7 +107,7 @@
                     </tbody>
                     <tfoot class="bg-light">
                         <tr class="weighted-average-row">
-                            <td colspan="2"><strong>Weighted Avg.</strong></td>
+                            <td colspan="3"><strong>Weighted Avg.</strong></td>
                             <td class="total-quantity"><strong>0</strong></td>
                             <td class="text-center total-qty-percent"><strong>0.00%</strong></td>
                             @foreach($qcParameters as $parameter)
@@ -249,3 +254,4 @@ $(document).ready(function() {
 </script>
 
 @include('management.production.job_order_raw_material_qc.partials.qty_percentage_script')
+@include('management.production.job_order_raw_material_qc.partials.stock_script')

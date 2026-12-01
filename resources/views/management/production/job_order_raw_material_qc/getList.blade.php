@@ -51,7 +51,17 @@
                     </td>
                     <td>
                         <div class="btn-group btn-group-sm" role="group">
-                            <button type="button" 
+                            <button type="button"
+                                onclick="openModal(this,'{{ route('job-order-rm-qc.show', $qc->id) }}','View Raw Material QC',true,'90%')"
+                                class="btn btn-outline-info" title="View">
+                                <i class="ft-eye"></i>
+                            </button>
+                            <button type="button"
+                                onclick="openModal(this,'{{ route('job-order-rm-qc.show', $qc->id) }}?print=1','Print Raw Material QC',true,'90%')"
+                                class="btn btn-outline-success" title="Print">
+                                <i class="ft-printer"></i>
+                            </button>
+                            <button type="button"
                                 onclick="openModal(this,'{{ route('job-order-rm-qc.edit', $qc->id) }}','Edit Raw Material QC',false,'90%')"
                                 class="btn btn-outline-primary" title="Edit">
                                 <i class="ft-edit"></i>

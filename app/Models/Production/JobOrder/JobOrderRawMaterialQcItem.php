@@ -16,7 +16,9 @@ class JobOrderRawMaterialQcItem extends Model
         'product_id',
         'arrival_location_id',
         'arrival_sub_location_id',
-        'suggested_quantity'
+        'suggested_quantity',
+        'commodity_stock',
+        'location_stock'
     ];
 
     public function qc()
@@ -31,7 +33,17 @@ class JobOrderRawMaterialQcItem extends Model
 
     public function sublocation()
     {
-        return $this->belongsTo(ArrivalSubLocation::class, 'arrival_sublocation_id');
+        return $this->belongsTo(ArrivalSubLocation::class, 'arrival_sub_location_id');
+    }
+
+    public function arrivalSubLocation()
+    {
+        return $this->belongsTo(ArrivalSubLocation::class, 'arrival_sub_location_id');
+    }
+
+    public function arrivalLocation()
+    {
+        return $this->belongsTo(\App\Models\Master\ArrivalLocation::class, 'arrival_location_id');
     }
 
     public function parameters()

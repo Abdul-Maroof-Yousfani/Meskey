@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Production;
 
 use App\Http\Controllers\Controller;
 use App\Models\Master\ArrivalLocation;
+use App\Models\Master\Account\Stock;
 use App\Models\Production\JobOrder\{
     JobOrder,
     JobOrderRawMaterialQc,
@@ -239,12 +240,15 @@ class JobOrderRawMaterialQcController extends Controller
             }
         }
 
+        $commodityStocks = self::commodityStocks($commodities, $request->company_location_id);
+
         return view('management.production.job_order_raw_material_qc.partials.qc_commodities_tables', compact(
             'commodities',
             'products',
             'sublocations',
             'locations',
-            'commodityParameters'
+            'commodityParameters',
+            'commodityStocks'
         ));
     }
 
@@ -285,14 +289,18 @@ class JobOrderRawMaterialQcController extends Controller
 
             // Create QC items and parameters
             foreach ($request->qc_data as $productId => $productData) {
+                $commodityStock = self::stockBalance($productId, $request->company_location_id);
+
                 foreach ($productData['locations'] as $locationIndex => $locationData) {
-                    // Create QC item
+                    // Create QC item (with the stock as it is right now)
                     $qcItem = JobOrderRawMaterialQcItem::create([
                         'job_order_rm_qc_id' => $qc->id,
                         'product_id' => $productId,
                         'arrival_location_id' => $locationData['location_id'],
                         'arrival_sub_location_id' => $locationData['sublocation_id'],
-                        'suggested_quantity' => $locationData['suggested_quantity']
+                        'suggested_quantity' => $locationData['suggested_quantity'],
+                        'commodity_stock' => $commodityStock,
+                        'location_stock' => self::stockBalance($productId, $request->company_location_id, $locationData['location_id'] ?? null, $locationData['sublocation_id'] ?? null),
                     ]);
 
                     // Create parameters for this item
@@ -353,14 +361,128 @@ class JobOrderRawMaterialQcController extends Controller
         $sublocations = ArrivalSubLocation::where('company_location_id',$qc->location_id)->where('status', 1)->get();
         $locations = ArrivalLocation::where('company_location_id',$qc->location_id)->where('status', 1)->get();
 
+        $commodityStocks = self::commodityStocks($qc->items->pluck('product_id')->unique()->all(), $qc->location_id);
+        $itemStocks = $qc->items->mapWithKeys(fn ($item) => [
+            $item->id => self::stockBalance($item->product_id, $qc->location_id, $item->arrival_location_id, $item->arrival_sub_location_id),
+        ])->all();
+
         return view('management.production.job_order_raw_material_qc.edit', compact(
             'qc',
             'jobOrders',
             'companyLocations',
             'products',
             'locations',
-            'sublocations'
+            'sublocations',
+            'commodityStocks',
+            'itemStocks'
         ));
+    }
+
+    public function show($id)
+    {
+        $qc = JobOrderRawMaterialQc::with([
+            'items.parameters',
+            'items.product',
+            'items.arrivalLocation',
+            'items.arrivalSubLocation',
+            'jobOrder.product',
+            'location',
+        ])->findOrFail($id);
+
+        $commodityGroups = [];
+        foreach ($qc->items->groupBy('product_id') as $productId => $items) {
+            $specs = self::commoditySpecs($productId);
+            $totalQty = (float) $items->sum('suggested_quantity');
+
+            $averages = [];
+            foreach ($specs as $spec) {
+                $weighted = 0;
+                foreach ($items as $item) {
+                    $value = (float) ($item->parameters->where('product_slab_type_id', $spec['id'])->first()->parameter_value ?? 0);
+                    $weighted += $value * (float) $item->suggested_quantity;
+                }
+                $averages[$spec['id']] = $totalQty > 0 ? $weighted / $totalQty : 0;
+            }
+
+            $commodityGroups[] = [
+                'product' => $items->first()->product,
+                'items' => $items,
+                'specs' => $specs,
+                'total_qty' => $totalQty,
+                'averages' => $averages,
+                // Stock saved with the QC; QCs saved before this was added fall back to the live stock
+                'current_stock' => $items->first()->commodity_stock !== null
+                    ? (float) $items->first()->commodity_stock
+                    : self::stockBalance($productId, $qc->location_id),
+                'item_stocks' => $items->mapWithKeys(fn ($item) => [
+                    $item->id => $item->location_stock !== null
+                        ? (float) $item->location_stock
+                        : self::stockBalance($productId, $qc->location_id, $item->arrival_location_id, $item->arrival_sub_location_id),
+                ])->all(),
+            ];
+        }
+
+        $grandTotalQty = (float) $qc->items->sum('suggested_quantity');
+
+        return view('management.production.job_order_raw_material_qc.show', compact('qc', 'commodityGroups', 'grandTotalQty'));
+    }
+
+    /** Current stock (kgs) of the commodity, and of the row's location / sub location when given. */
+    public function getStock(Request $request)
+    {
+        $productId = $request->product_id;
+        $companyLocationId = $request->company_location_id ?: null;
+        $hasRowLocation = $request->location_id || $request->sublocation_id;
+
+        return response()->json([
+            'commodity_stock' => $productId ? self::stockBalance($productId, $companyLocationId) : 0,
+            'location_stock' => ($productId && $hasRowLocation)
+                ? self::stockBalance($productId, $companyLocationId, $request->location_id ?: null, $request->sublocation_id ?: null)
+                : null,
+        ]);
+    }
+
+    /**
+     * Stock-in minus stock-out from the stocks table, optionally narrowed to the
+     * company location, arrival location (arrival_id) and sub location (subarrival_id).
+     */
+    public static function stockBalance($productId, $companyLocationId = null, $arrivalLocationId = null, $subLocationId = null): float
+    {
+        return (float) Stock::where('product_id', $productId)
+            ->when($companyLocationId, fn ($q) => $q->where('company_location_id', $companyLocationId))
+            ->when($arrivalLocationId, fn ($q) => $q->where('arrival_id', $arrivalLocationId))
+            ->when($subLocationId, fn ($q) => $q->where('subarrival_id', $subLocationId))
+            ->selectRaw("COALESCE(SUM(CASE WHEN type = 'stock-in' THEN qty ELSE 0 END), 0) - COALESCE(SUM(CASE WHEN type = 'stock-out' THEN qty ELSE 0 END), 0) AS balance")
+            ->value('balance');
+    }
+
+    /** Current stock of each commodity at the company location, keyed by product id. */
+    private static function commodityStocks(array $productIds, $companyLocationId = null): array
+    {
+        $stocks = [];
+        foreach ($productIds as $productId) {
+            $stocks[$productId] = self::stockBalance($productId, $companyLocationId);
+        }
+        return $stocks;
+    }
+
+    private static function commoditySpecs($productId): array
+    {
+        return ProductSlab::with('slabType')
+            ->where('product_id', $productId)
+            ->where('status', 1)
+            ->get()
+            ->groupBy('product_slab_type_id')
+            ->map(function ($slabs) {
+                $firstSlab = $slabs->first();
+                return [
+                    'id' => $firstSlab->slabType->id,
+                    'spec_name' => $firstSlab->slabType->name ?? '',
+                    'uom' => $firstSlab->slabType->qc_symbol ?? '',
+                ];
+            })
+            ->values()
+            ->all();
     }
 
     public function update(JobOrderRawMaterialQcRequest $request, $id)
@@ -392,16 +514,18 @@ class JobOrderRawMaterialQcController extends Controller
 
         // Create new QC items and parameters
         foreach ($request->qc_data as $productId => $productData) {
-            // dd($productData['locations']);
+            $commodityStock = self::stockBalance($productId, $request->company_location_id);
+
             foreach ($productData['locations'] as $locationIndex => $locationData) {
-                // Create QC item
-                // dd($locationData);
+                // Create QC item (with the stock as it is right now)
                 $qcItem = JobOrderRawMaterialQcItem::create([
                     'job_order_rm_qc_id' => $jobOrderRawMaterialQc->id,
                     'product_id' => $productId,
                     'arrival_location_id' => $locationData['location_id'],
                     'arrival_sub_location_id' => $locationData['sublocation_id'],
-                    'suggested_quantity' => $locationData['suggested_quantity']
+                    'suggested_quantity' => $locationData['suggested_quantity'],
+                    'commodity_stock' => $commodityStock,
+                    'location_stock' => self::stockBalance($productId, $request->company_location_id, $locationData['location_id'] ?? null, $locationData['sublocation_id'] ?? null),
                 ]);
 
                 // Create parameters for this item
