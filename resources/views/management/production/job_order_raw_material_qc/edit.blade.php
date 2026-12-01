@@ -195,8 +195,9 @@ function addLocationRow(commodityId) {
     const $tbody = $table.find('tbody');
     const $lastRow = $tbody.find('tr').last();
     
-    // Clone the last row
+    // Clone the last row (without its Select2 markup; Select2 is started again below)
     const $newRow = $lastRow.clone();
+    if (typeof window.rmQcCleanClonedRow === 'function') window.rmQcCleanClonedRow($newRow);
     
     // Update index in names
     const newIndex = $tbody.find('tr').length;
@@ -219,7 +220,11 @@ function addLocationRow(commodityId) {
     
     // Append to table
     $tbody.append($newRow);
-    
+
+    // Sub Location empty until a Location is picked; Select2 on the new row
+    if (typeof window.rmQcFilterSublocations === 'function') window.rmQcFilterSublocations($newRow, null);
+    if (typeof window.rmQcInitRowSelect2 === 'function') window.rmQcInitRowSelect2($newRow);
+
     // Recalculate averages
     calculateWeightedAverage(commodityId);
     updateCombinedAverage();

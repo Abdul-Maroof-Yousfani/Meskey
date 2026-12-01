@@ -206,5 +206,6 @@
 </div>
 @endif
 
+@include('management.production.job_order_raw_material_qc.partials.row_select_script')
 @include('management.production.job_order_raw_material_qc.partials.qty_percentage_script')
 @include('management.production.job_order_raw_material_qc.partials.stock_script')

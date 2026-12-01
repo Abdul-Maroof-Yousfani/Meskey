@@ -8,7 +8,7 @@
 
                 <div class="form-group">
                     <label>Location:</label>
-                    <select name="company_location_id" class="form-control" id="locationSelect" required>
+                    <select name="company_location_id" class="form-control select2" id="locationSelect" required>
                         @if(count($companyLocations) == 1)
                             @foreach($companyLocations as $location)
                                 <option value="{{ $location->id }}"
@@ -205,11 +205,14 @@
         $.get('{{ route("job-order-rm-qc.location-options") }}', { company_location_id: companyLocationId || '' }, function (res) {
             var esc = function (t) { return $('<div>').text(t == null ? '' : t).html(); };
 
+            // Sub locations of the new company location (used to filter every row's Sub Location)
+            window.rmQcAllSublocations = res.sublocations || [];
+
             $rows.each(function () {
-                var $loc = $(this).find('select[name*="[location_id]"]');
-                var $sub = $(this).find('select[name*="[sublocation_id]"]');
+                var $row = $(this);
+                var $loc = $row.find('select[name*="[location_id]"]');
                 var locVal = String($loc.val() || '');
-                var subVal = String($sub.val() || '');
+                var subVal = String($row.find('select[name*="[sublocation_id]"]').val() || '');
 
                 var locHtml = '<option value="">Select Location</option>';
                 var locFound = false;
@@ -217,17 +220,11 @@
                     if (String(l.id) === locVal) locFound = true;
                     locHtml += '<option value="' + l.id + '">' + esc(l.name) + '</option>';
                 });
-                $loc.html(locHtml).val(locFound ? locVal : '');
-                var currentLoc = String($loc.val() || '');
+                $loc.html(locHtml).val(locFound ? locVal : '').trigger('change.select2');
 
-                var subHtml = '<option value="">Select Sub Location</option>';
-                var subFound = false;
-                (res.sublocations || []).forEach(function (s) {
-                    var match = currentLoc !== '' && String(s.arrival_location_id) === currentLoc;
-                    if (match && String(s.id) === subVal) subFound = true;
-                    subHtml += '<option value="' + s.id + '" data-location-id="' + s.arrival_location_id + '"' + (match ? '' : ' style="display:none"') + '>' + esc(s.name) + '</option>';
-                });
-                $sub.html(subHtml).val(subFound ? subVal : '');
+                if (typeof window.rmQcFilterSublocations === 'function') {
+                    window.rmQcFilterSublocations($row, subVal);
+                }
             });
 
             // Stock depends on the company location too
@@ -326,8 +323,9 @@
             const $tbody = $table.find('tbody');
             const $lastRow = $tbody.find('tr').last();
 
-            // Clone the last row
+            // Clone the last row (without its Select2 markup; Select2 is started again below)
             const $newRow = $lastRow.clone();
+            if (typeof window.rmQcCleanClonedRow === 'function') window.rmQcCleanClonedRow($newRow);
 
             // Update index in names
             const newIndex = $tbody.find('tr').length;
@@ -350,6 +348,10 @@
 
             // Append to table
             $tbody.append($newRow);
+
+            // Sub Location empty until a Location is picked; Select2 on the new row
+            if (typeof window.rmQcFilterSublocations === 'function') window.rmQcFilterSublocations($newRow, null);
+            if (typeof window.rmQcInitRowSelect2 === 'function') window.rmQcInitRowSelect2($newRow);
 
             // Recalculate averages
             calculateWeightedAverage(commodityId);

@@ -217,41 +217,6 @@
 }
 </style>
 
-<script>
-$(document).ready(function() {
-
-    // Filter sublocations based on location select
-    $(document).on('change', '.location-row select[name*="[location_id]"]', function() {
-        let $locationSelect = $(this);
-        let selectedLocationId = $locationSelect.val();
-        
-        // Find the corresponding sublocation select in the same row
-        let $row = $locationSelect.closest('tr');
-        let $sublocationSelect = $row.find('select[name*="[sublocation_id]"]');
-        
-        $sublocationSelect.find('option').each(function() {
-            let $option = $(this);
-            let optionLocationId = $option.data('location-id');
-
-            if (!optionLocationId) {
-                // Keep the placeholder option
-                $option.show();
-                return;
-            }
-
-            if (optionLocationId == selectedLocationId) {
-                $option.show();
-            } else {
-                $option.hide();
-            }
-        });
-
-        // Reset sublocation selection
-        $sublocationSelect.val('');
-    });
-
-});
-</script>
-
+@include('management.production.job_order_raw_material_qc.partials.row_select_script')
 @include('management.production.job_order_raw_material_qc.partials.qty_percentage_script')
 @include('management.production.job_order_raw_material_qc.partials.stock_script')
