@@ -14,7 +14,7 @@
                 <div class="col-12">
                     <div class="card">
                         <div class="card-header">
-                            <form id="filterForm" class="form">
+                            <form id="filterForm" class="form" data-filter-sheet>
                                 <input type="hidden" name="page" value="{{ request('page', 1) }}">
                                 <input type="hidden" name="per_page" value="{{ request('per_page', 25) }}">
                                 <div class="row mx-0">
@@ -68,7 +68,7 @@
                         </div>
                         <div class="card-content">
                             <div class="card-body table-responsive" id="filteredData">
-                                <table class="table m-0">
+                                <table class="table m-0 hide-mobile">
                                     <thead>
                                         <tr>
                                             <th>Dekh #</th>

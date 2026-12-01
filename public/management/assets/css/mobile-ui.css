@@ -27,6 +27,8 @@
    22. Users (acl/users-test): edit page + Assigned Companies cards - sirf mobile
    23. Sales module: list card items + forms (sl-page), item tables -> cards - sirf mobile
    24. Database Backup (acl/database-backup, bk-*) - sirf mobile
+   25. Dekh Confirmation view (sales/dekh-confirmation, dkc-*) - sirf mobile
+   26. Pre Sale Dekh form (sales/pre-sale-inspection, psi-page) - sirf mobile
    ===================================================================== */
 
 /* #####################################################################
@@ -3249,6 +3251,22 @@ body.layout-dark .noti-loadmore-spinner { border-color: rgba(90, 130, 230, .2); 
         color: #27489a;
     }
 
+    /* approval component (components/approval-status) apni <style> se har heading ko flex + neeche
+       2px line deta hai; yahan padding-bottom 0 hai to wo line text se chipakti thi */
+    .tkf-page .header-heading-sepration {
+        display: block;
+        border-bottom: 0;
+    }
+
+    /* signatures (Prepared By / Approved By): upar wale content se gap */
+    .tkf-page .approval-cycle-section {
+        margin-top: 18px;
+    }
+
+    .tkf-page .approval-cycle-section .d-flex:has(> .dash-item) {
+        gap: 12px !important;
+    }
+
     /* First / Second weight 2 columns, Net weight poori line (highlight) */
     .tkf-weights > [class*="col-sm-4"] {
         flex: 0 0 50%;
@@ -6275,6 +6293,11 @@ body.layout-dark .kyc-card .kyc-value.is-na {
         clear: both;
     }
 
+    /* flex heading: upar wala ::after teesra item ban kar button ko beech me rokta hai */
+    .sl-page .header-heading-sepration.d-flex::after {
+        content: none;
+    }
+
     /* SO / DO tabs: side scroll */
     .sl-page .horizontal-scrollable-tabs {
         flex-wrap: nowrap !important;
@@ -6309,6 +6332,19 @@ body.layout-dark .kyc-card .kyc-value.is-na {
         top: 0 !important;
         border-radius: 12px;
         box-shadow: none !important;
+    }
+
+    /* view ke neeche float wale buttons (Print): card ke andar, poori width */
+    .sl-page .sl-foot > .btn:not(.hide-mobile) {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        float: none !important;
+        width: 100%;
+        min-height: 46px;
+        margin: 6px 0 0 !important;
+        border-radius: 12px;
     }
 
     /* JS ka .hide() chalta rahe (d-none / inline display) */
@@ -6381,6 +6417,77 @@ body.layout-dark .kyc-card .kyc-value.is-na {
         flex: 0 0 100%;
         width: 100% !important;
         max-width: 100% !important;
+    }
+
+    /* Sales Inquiry: Brand, Rate per Mond ke barabar (dropdown hai phir bhi aadhi line) */
+    #modal-sidebar .sl-page table.sl-cards > tbody#salesInquiryBody > tr > td:has(> select[name="brand_id[]"]),
+    #modal-sidebar2 .sl-page table.sl-cards > tbody#salesInquiryBody > tr > td:has(> select[name="brand_id[]"]) {
+        flex: 0 0 50%;
+        width: 50% !important;
+        max-width: 50% !important;
+    }
+
+    /* Sales Inquiry: Description aakhri field hai, poori line */
+    #modal-sidebar .sl-page table.sl-cards > tbody#salesInquiryBody > tr > td:has(> input[name="desc[]"]),
+    #modal-sidebar2 .sl-page table.sl-cards > tbody#salesInquiryBody > tr > td:has(> input[name="desc[]"]) {
+        flex: 0 0 100%;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    /* Delivery Order items: No of Bags (4) aur Quantity (5: Used Quantity / Balance ki line) poori line,
+       Description (10) bhi jab us ke baad koi aur dikhne wala cell na ho. Column badle to number bhi badlo. */
+    #modal-sidebar .sl-page table.sl-cards > tbody#soTableBody > tr > td:nth-child(4),
+    #modal-sidebar2 .sl-page table.sl-cards > tbody#soTableBody > tr > td:nth-child(4),
+    #modal-sidebar .sl-page table.sl-cards > tbody#soTableBody > tr > td:nth-child(5),
+    #modal-sidebar2 .sl-page table.sl-cards > tbody#soTableBody > tr > td:nth-child(5),
+    #modal-sidebar .sl-page table.sl-cards > tbody#soTableBody > tr > td:nth-child(10):not(:has(~ td:not([style*="none"]))),
+    #modal-sidebar2 .sl-page table.sl-cards > tbody#soTableBody > tr > td:nth-child(10):not(:has(~ td:not([style*="none"]))) {
+        flex: 0 0 100%;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    .sl-page table.sl-cards > tbody#soTableBody > tr > td:nth-child(5) > span {
+        display: inline-block;
+        margin-top: 6px;
+    }
+
+    /* Loading Program: Sug. Qty aakhri field hai (view), poori line */
+    #modal-sidebar .sl-page table.sl-cards > tbody#itemsList > tr > td[data-label="Sug. Qty"]:last-child,
+    #modal-sidebar2 .sl-page table.sl-cards > tbody#itemsList > tr > td[data-label="Sug. Qty"]:last-child {
+        flex: 0 0 100%;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    /* Loading Program create / edit, aakhri line: [Sug. Qty baqi poori jagah] [delete] */
+    #modal-sidebar .sl-page table.sl-cards > tbody#itemsList > tr > td:has(.qty-input),
+    #modal-sidebar2 .sl-page table.sl-cards > tbody#itemsList > tr > td:has(.qty-input) {
+        flex: 1 1 0;
+        width: auto !important;
+        max-width: none !important;
+    }
+
+    #modal-sidebar .sl-page table.sl-cards > tbody#itemsList > tr > td:has(> .remove-item-btn),
+    #modal-sidebar2 .sl-page table.sl-cards > tbody#itemsList > tr > td:has(> .remove-item-btn) {
+        flex: 0 0 58px;
+        width: 58px !important;
+        max-width: 58px !important;
+    }
+
+    /* Loading Program create / edit: delete button Sug. Qty input ki height (46px) ke barabar */
+    .sl-page table.sl-cards > tbody#itemsList .remove-item-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 46px;
+        height: 46px;
+        margin: 0;
+        padding: 0;
+        border-radius: 10px;
+        font-size: 16px;
+        vertical-align: top;
     }
 
     .sl-page table.sl-cards > * > tr > [data-label]::before {
@@ -6505,5 +6612,160 @@ body.layout-dark .kyc-card .kyc-value.is-na {
     .bk-card .tkc-btn {
         width: 100%;
         height: 40px;
+    }
+}
+
+/* #####################################################################
+   25. Dekh Confirmation view (sales/dekh-confirmation) - sirf mobile
+   ##################################################################### */
+@media (max-width: 767.98px) {
+    .dkc-page .badge {
+        white-space: normal;
+        word-break: break-word;
+        text-align: left;
+        line-height: 1.35;
+    }
+
+    .dkc-page .alert .badge.ml-2 {
+        margin-left: 0 !important;
+    }
+
+    /* Select All: table ka header mobile par chhupa hota hai */
+    .dkc-page .dkc-select-all {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 8px;
+        padding: 10px 12px;
+        border: 1px solid #e3e5ee;
+        border-radius: 12px;
+        font-size: 13px;
+    }
+
+    .dkc-page .dkc-select-all input,
+    .dkc-page .confirm-item-checkbox {
+        width: 22px;
+        height: 22px;
+        margin: 0;
+        flex-shrink: 0;
+    }
+
+    /* item card: [checkbox] [#], phir naam poori line */
+    #modal-sidebar .dkc-page table.sl-cards > tbody > tr > td.dkc-check,
+    #modal-sidebar2 .dkc-page table.sl-cards > tbody > tr > td.dkc-check {
+        flex: 0 0 44px;
+        width: 44px !important;
+        max-width: 44px !important;
+    }
+
+    #modal-sidebar .dkc-page table.sl-cards > tbody > tr > td.dkc-check + td,
+    #modal-sidebar2 .dkc-page table.sl-cards > tbody > tr > td.dkc-check + td {
+        flex: 1 1 auto;
+        width: auto !important;
+        max-width: calc(100% - 44px) !important;
+    }
+
+    #modal-sidebar .dkc-page table.sl-cards > tbody > tr > td.dkc-name,
+    #modal-sidebar2 .dkc-page table.sl-cards > tbody > tr > td.dkc-name {
+        flex: 0 0 100%;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    /* 1. Completion, 2. Approval, 3. Vehicle: alag alag card */
+    .dkc-page .card.dkc-stage {
+        margin-bottom: 12px !important;
+        padding: 12px;
+        border: 1px solid #e3e5ee !important;
+        border-radius: 14px;
+        background: #fafbfe !important;
+    }
+
+    .dkc-page .dkc-stage > .card-header {
+        margin-bottom: 10px;
+    }
+
+    /* modal pehle se safed card hai: form ka apna card nahi */
+    .dkc-page .dkc-stage form {
+        padding: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .dkc-page #btnMarkComplete,
+    .dkc-page #btnSaveVehicle {
+        width: 100%;
+        min-height: 46px;
+        margin: 10px 0 0;
+        padding: 8px 12px;
+        font-size: 14px;
+        border-radius: 12px;
+    }
+
+    body.layout-dark .dkc-page .card.dkc-stage {
+        border-color: #2f2f36 !important;
+        background: #202026 !important;
+    }
+
+    body.layout-dark .dkc-page .dkc-select-all {
+        border-color: #2f2f36;
+    }
+
+    body.layout-dark .dkc-page .info-label {
+        color: #a9a9b5;
+    }
+
+    body.layout-dark .dkc-page .info-value:not([class*="text-"]),
+    body.layout-dark .dkc-page .text-dark:not(.badge):not(.alert *) {
+        color: #e4e4e8 !important;
+    }
+
+    body.layout-dark .dkc-page .dkc-stage .bg-white {
+        background: #26262c !important;
+    }
+}
+
+/* #####################################################################
+   26. Pre Sale Dekh form (sales/pre-sale-inspection) - sirf mobile
+   ##################################################################### */
+@media (max-width: 767.98px) {
+    /* item card ki aakhri line: [weight poori jagah] [delete], dono input ki height ke */
+    #modal-sidebar .psi-page #psiItemsTable.sl-cards > tbody > tr > td:has(> .psi-item-weight),
+    #modal-sidebar2 .psi-page #psiItemsTable.sl-cards > tbody > tr > td:has(> .psi-item-weight) {
+        flex: 1 1 0;
+        width: auto !important;
+        max-width: none !important;
+    }
+
+    #modal-sidebar .psi-page #psiItemsTable.sl-cards > tbody > tr > td:has(> .btn-remove-item),
+    #modal-sidebar2 .psi-page #psiItemsTable.sl-cards > tbody > tr > td:has(> .btn-remove-item) {
+        flex: 0 0 58px;
+        width: 58px !important;
+        max-width: 58px !important;
+    }
+
+    /* "Action" label chhupa, magar jagah rahe: button input ke bilkul barabar */
+    #modal-sidebar .psi-page #psiItemsTable.sl-cards > tbody > tr > td:has(> .btn-remove-item)::before,
+    #modal-sidebar2 .psi-page #psiItemsTable.sl-cards > tbody > tr > td:has(> .btn-remove-item)::before {
+        visibility: hidden;
+    }
+
+    #modal-sidebar .psi-page #psiItemsTable.sl-cards > tbody > tr > td:has(> .psi-item-weight)::before,
+    #modal-sidebar2 .psi-page #psiItemsTable.sl-cards > tbody > tr > td:has(> .psi-item-weight)::before {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .psi-page #psiItemsTable .btn-remove-item {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 46px;
+        height: 46px;
+        margin: 0;
+        padding: 0;
+        border-radius: 10px;
+        font-size: 16px;
     }
 }

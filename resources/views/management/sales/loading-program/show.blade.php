@@ -309,7 +309,7 @@
 </div>
 
 <div>
-    <button type="button" class="btn btn-secondary" style="float: right; margin-bottom: 20px;" data-dismiss="modal">Close</button>
+    <button type="button" class="btn btn-secondary hide-mobile" style="float: right; margin-bottom: 20px;" data-dismiss="modal">Close</button>
 </div>
 
 <script>

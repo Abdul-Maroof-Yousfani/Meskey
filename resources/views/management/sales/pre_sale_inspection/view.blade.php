@@ -1,3 +1,5 @@
+{{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
+<div class="tkf-page sl-page tkf-view">
 <style>
     .info-label {
         font-weight: 600;
@@ -17,7 +19,7 @@
             <div class="card-body">
                 {{-- General Info --}}
                 <div class="row border-bottom pb-2 mb-3">
-                    <div class="col-md-3">
+                    <div class="col-6 col-md-3">
                         <div class="info-label">Company Location:</div>
                         <div class="info-value">
                             <span class="badge badge-light border text-dark font-medium-1">
@@ -25,7 +27,7 @@
                             </span>
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-6 col-md-3">
                         <div class="info-label">Factory Location:</div>
                         <div class="info-value">
                             <span class="badge badge-primary font-medium-1">
@@ -33,11 +35,11 @@
                             </span>
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-6 col-md-3">
                         <div class="info-label">Dekh Number:</div>
                         <div class="info-value font-weight-bold text-primary">#{{ $pre_sale_inspection->inspection_no }}</div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-6 col-md-3">
                         <div class="info-label">Dekh Date:</div>
                         <div class="info-value">{{ $pre_sale_inspection->date ? $pre_sale_inspection->date->format('d M Y') : 'N/A' }}</div>
                     </div>
@@ -45,15 +47,15 @@
 
                 {{-- Party Info --}}
                 <div class="row border-bottom pb-2 mb-3">
-                    <div class="col-md-4">
+                    <div class="col-6 col-md-4">
                         <div class="info-label">Party Name:</div>
                         <div class="info-value font-weight-bold">{{ $pre_sale_inspection->party_name }}</div>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-6 col-md-4">
                         <div class="info-label">Party Contact No:</div>
                         <div class="info-value">{{ $pre_sale_inspection->party_contact_no ?: 'N/A' }}</div>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-6 col-md-4">
                         <div class="info-label">Reference:</div>
                         <div class="info-value font-weight-bold text-dark">{{ $pre_sale_inspection->reference ?: 'N/A' }}</div>
                     </div>
@@ -154,4 +156,5 @@
     <div class="col-12 text-right">
         <button type="button" class="btn btn-danger modal-sidebar-close closebutton">Close</button>
     </div>
+</div>
 </div>
