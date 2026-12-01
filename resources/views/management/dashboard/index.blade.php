@@ -96,13 +96,9 @@
                     <div class="filter-group {{ canAccess('sales-stats') ? '' : 'd-none' }}">
                         <label>SELECT MODULE</label>
                         <select id="module_select" class="filter-input">
-                            <option value="arrival" {{ $module == 'arrival' ? 'selected' : '' }}>Arrival</option>
-                            <option value="purchase_order" {{ $module == 'purchase_order' ? 'selected' : '' }}>Purchase
-                                Contract
-                            </option>
-                            <option value="finance" {{ $module == 'finance' ? 'selected' : '' }}>Finance</option>
-                            <option value="sales" {{ $module == 'sales' ? 'selected' : '' }}>Sales</option>
-                            <option value="sales_trucks" {{ $module == 'sales_trucks' ? 'selected' : '' }}>Dispatch</option>
+                            @foreach ($modules as $moduleKey => $moduleLabel)
+                                <option value="{{ $moduleKey }}" @selected($module == $moduleKey)>{{ $moduleLabel }}</option>
+                            @endforeach
                         </select>
                     </div>
                     <div class="filter-group {{ $module == 'sales' ? '' : 'd-none' }}">
