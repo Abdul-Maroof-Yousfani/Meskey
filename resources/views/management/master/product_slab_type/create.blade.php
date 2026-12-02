@@ -38,7 +38,7 @@
             </div>
         </div>
         <div class="col-xs-12 col-sm-12 col-md-12">
-            @include('management.master.product_slab_type.partials.send_alert_help', ['sendAlert' => false])
+            @include('management.master.product_slab_type.partials.send_alert_help', ['sendAlert' => true]) {{-- new slab types send alerts by default --}}
         </div>
     </div>
 

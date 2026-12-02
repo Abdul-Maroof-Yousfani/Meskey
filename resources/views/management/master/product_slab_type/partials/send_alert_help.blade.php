@@ -13,10 +13,10 @@
         </div>
     </div>
     <ul class="mb-0 pl-3">
-        <li><strong>On:</strong> Production Output Analysis mein agar is slab ka QC Result, Job Order ki specification se
-            <strong>zyada</strong> aaya, to QC Alert banega aur plant ke users ko notification jaayega. Woh remarks denge to re-check request banegi.</li>
-        <li><strong>Off:</strong> Alert nahi jaayega. Form par result sirf <span class="badge badge-warning">yellow</span> dikhega.</li>
-        <li>Spec ke barabar ya kam result <span class="badge badge-success">green</span> hai, us par kabhi alert nahi jaata.</li>
-        <li>Yeh setting sab products par lagti hai (jaise sirf <strong>Moisture</strong> par on rakhein).</li>
+        <li><strong>On:</strong> In Production Output Analysis, if this slab's QC Result is <strong>higher</strong> than the
+            Job Order specification, a QC Alert is raised and the plant's users are notified. Their remarks create a re-check request.</li>
+        <li><strong>Off:</strong> No alert is sent. The result is only shown in <span class="badge badge-warning">yellow</span> on the form.</li>
+        <li>A result equal to or below the spec is <span class="badge badge-success">green</span> and never raises an alert.</li>
+        <li>This setting applies to every product that uses this slab type.</li>
     </ul>
 </div>
