@@ -37,6 +37,9 @@
                 </div>
             </div>
         </div>
+        <div class="col-xs-12 col-sm-12 col-md-12">
+            @include('management.master.product_slab_type.partials.send_alert_help', ['sendAlert' => false])
+        </div>
     </div>
 
     <div class="row bottom-button-bar">

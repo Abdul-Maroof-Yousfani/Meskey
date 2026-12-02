@@ -30,6 +30,12 @@
         <div class="tkc-commodity">{{ $row->jobOrder->product->name ?? '--' }}</div>
 
         <div class="tkc-grid">
+            @if($row->secondaryJobOrder)
+                <div>
+                    <span class="tkc-label">Secondary JO</span>
+                    <span class="tkc-val">{{ $row->secondaryJobOrder->job_order_no }}</span>
+                </div>
+            @endif
             <div>
                 <span class="tkc-label">Plant</span>
                 <span class="tkc-val">{{ $row->plant->name ?? '--' }}</span>

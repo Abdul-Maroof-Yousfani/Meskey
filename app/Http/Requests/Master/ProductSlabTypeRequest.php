@@ -34,9 +34,16 @@ class ProductSlabTypeRequest extends FormRequest
             ],
             'description' => 'nullable|string|max:500',
             'for_general_item' => 'nullable|in:0,1',
+            'send_alert' => 'required|in:0,1',
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'order_by' => 'nullable|integer',
         ];
+    }
+
+    /** Unchecked switch is not posted, so save it as 0 (lets it be turned off on edit) */
+    protected function prepareForValidation(): void
+    {
+        $this->merge(['send_alert' => $this->boolean('send_alert') ? 1 : 0]);
     }
 
     public function messages(): array

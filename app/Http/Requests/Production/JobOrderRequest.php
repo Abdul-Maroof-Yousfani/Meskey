@@ -511,5 +511,35 @@ class JobOrderRequest extends FormRequest
             }
             $this->merge(['packing_items' => $packingItems]);
         }
+
+        // Specifications: frozen to the Job Order Request, or capped by the Export Order (can only be lowered)
+        $this->specLock = \App\Services\Production\JobOrderSpecLock::resolve(
+            $this->input('job_order_request_id'),
+            $this->input('export_order_id')
+        );
+        if ($this->specLock['mode']) {
+            $this->merge([
+                'specifications' => \App\Services\Production\JobOrderSpecLock::apply(
+                    (array) $this->input('specifications', []),
+                    $this->specLock
+                ),
+            ]);
+        }
+    }
+
+    /** Spec lock resolved in prepareForValidation */
+    protected array $specLock = ['mode' => null, 'source' => null, 'specs' => []];
+
+    public function withValidator($validator)
+    {
+        $validator->after(function ($validator) {
+            $errors = \App\Services\Production\JobOrderSpecLock::errors(
+                (array) $this->input('specifications', []),
+                $this->specLock
+            );
+            foreach ($errors as $key => $message) {
+                $validator->errors()->add($key, $message);
+            }
+        });
     }
 }

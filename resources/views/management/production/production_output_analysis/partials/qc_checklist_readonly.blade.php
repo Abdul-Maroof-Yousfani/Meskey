@@ -3,7 +3,21 @@
     Expects: $checklistRows = rows from OutputQcAlertService::checklist() (+ rows without a spec, status 'none')
     Optional: $showSpec (default true) - hide the Job Order column when there are no specs
 --}}
-@php $showSpec = $showSpec ?? true; @endphp
+@php
+    $showSpec = $showSpec ?? true;
+    // Same rule everywhere (also for alerts saved earlier): no Min/Max, result <= spec green, above it yellow
+    $checklistRows = collect($checklistRows)->map(function ($row) {
+        if (!empty($row['spec_text'])) {
+            $row['spec_text'] = preg_replace('/^\s*(min|max)\s+/i', '', $row['spec_text']);
+        }
+        $result = $row['result'] ?? null;
+        $spec = $row['spec_value'] ?? null;
+        if (is_numeric($result) && is_numeric($spec)) {
+            $row['status'] = (float) $result <= (float) $spec ? 'ok' : 'warn';
+        }
+        return $row;
+    });
+@endphp
 <div class="striped-rows qc-checklist-container qc-readonly-checklist">
     <div class="form-group row qc-spec-heading">
         <div class="{{ $showSpec ? 'col-md-4' : 'col-md-6' }}">Slabs</div>

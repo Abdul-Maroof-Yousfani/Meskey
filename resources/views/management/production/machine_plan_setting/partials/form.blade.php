@@ -1,8 +1,10 @@
 {{--
     Machine Plan Setting form (create + edit), same look as Manage Logs:
     one tab per machine (ON/OFF switch, time slot, inner breakdowns) and the Overall Plant Breakdown.
-    Create: several job orders -> one plan per job order with the same machines, times and breakdowns.
-    Edit: one job order.
+    Create: several primary job orders x several plants -> one plan per job order and plant.
+    Each selected plant has its own block (its machines + its overall plant breakdown).
+    Optional secondary job order is saved on every plan.
+    Edit: one primary job order, one plant.
     Expects: $companyLocations, $plants, $breakdownTypes; optional $plan (edit), $selectedLocationId
 --}}
 @php
@@ -32,7 +34,7 @@
         <!-- Plan details -->
         <div class="mpl-section-title">
             <span><i class="ft-file-text mr-1"></i> Plan Details</span>
-            <small>{{ $isEdit ? 'This plan belongs to one job order.' : 'Pick one or more job orders: one plan is saved for each.' }}</small>
+            <small>{{ $isEdit ? 'This plan belongs to one primary job order and one plant.' : 'Pick primary job orders and plants: one plan is saved for each job order on each plant.' }}</small>
         </div>
         <div class="mpl-card mpl-details">
             <div class="row">
@@ -50,53 +52,42 @@
                     </select>
                 </div>
                 <div class="col-md-6">
-                    <label class="mpl-field-label">{{ $isEdit ? 'Job Order' : 'Job Orders' }} <span class="text-danger">*</span></label>
+                    <label class="mpl-field-label">{{ $isEdit ? 'Primary Job Order' : 'Primary Job Orders' }} <span class="text-danger">*</span></label>
                     <select name="{{ $isEdit ? 'job_order_id' : 'job_order_ids[]' }}" id="mps_job_orders" class="form-control" {{ $isEdit ? '' : 'multiple' }} required
                             data-selected='@json($isEdit ? [$plan->job_order_id] : [])'
-                            data-placeholder="{{ $isEdit ? 'Select Job Order' : 'Select one or more Job Orders' }}">
+                            data-placeholder="{{ $isEdit ? 'Select Primary Job Order' : 'Select one or more Primary Job Orders' }}">
                     </select>
                     @unless($isEdit)
                         <div class="mpl-hint" id="mps_job_order_hint">Job orders of the selected location.</div>
                     @endunless
                 </div>
-                <div class="col-md-3 mt-2">
-                    <label class="mpl-field-label">Plant <span class="text-danger">*</span></label>
-                    <select name="plant_id" id="plant_id" class="form-control" required data-selected="{{ $isEdit ? $plan->plant_id : '' }}">
-                        <option value="">Select Plant</option>
+                <div class="col-md-6 mt-2">
+                    <label class="mpl-field-label">Secondary Job Order</label>
+                    <select name="secondary_job_order_id" id="mps_secondary_job_order" class="form-control"
+                            data-selected="{{ $isEdit ? $plan->secondary_job_order_id : '' }}" data-placeholder="Select Secondary Job Order (optional)">
                     </select>
-                    <div class="mpl-hint" id="mps_shift_text"></div>
+                    <div class="mpl-hint">Optional. {{ $isEdit ? 'Saved on this plan.' : 'Saved on every plan created.' }}</div>
                 </div>
-                <div class="col-md-9 mt-2">
+                <div class="col-md-6 mt-2">
+                    <label class="mpl-field-label">{{ $isEdit ? 'Plant' : 'Plants' }} <span class="text-danger">*</span></label>
+                    <select name="{{ $isEdit ? 'plant_id' : 'plant_ids[]' }}" id="plant_id" class="form-control" {{ $isEdit ? '' : 'multiple' }} required
+                            data-selected='@json($isEdit ? [$plan->plant_id] : [])'
+                            data-placeholder="{{ $isEdit ? 'Select Plant' : 'Select one or more Plants' }}">
+                    </select>
+                    @unless($isEdit)
+                        <div class="mpl-hint">One plan is saved for each primary job order on each plant.</div>
+                    @endunless
+                </div>
+                <div class="col-md-12 mt-2">
                     <label class="mpl-field-label">Remarks</label>
                     <input type="text" name="remarks" class="form-control" value="{{ $plan->remarks ?? '' }}" placeholder="Optional remarks">
                 </div>
             </div>
         </div>
 
-        <!-- Machines -->
-        <div class="mpl-section-title mt-4">
-            <span><i class="fa fa-cogs mr-1"></i> Machine Settings</span>
-            <small>Switch on the machines that run, set their time slot and add inner breakdowns.</small>
-        </div>
-        @unless($isEdit)
-            <div class="mpl-hint mb-1" id="mps_machine_source" style="display: none;"></div>
-        @endunless
-        <div id="mps_machines">
-            <div class="mpl-empty-box"><i class="ft-cpu"></i> Select a plant to load its machines</div>
-        </div>
-
-        <!-- Overall plant breakdown -->
-        <div class="mpl-section-title mt-4">
-            <span><i class="ft-zap-off mr-1"></i> Overall Plant Breakdown</span>
-            <small>Whole-plant stops on this date, shared by all job order plans of the plant on this date.</small>
-        </div>
-        <div class="mpl-plant">
-            <div class="mpl-grid mpl-grid-plant mpl-grid-head">
-                <span>Type</span><span>From</span><span>To</span><span>Duration</span><span>Remarks</span><span></span>
-            </div>
-            <div id="mpl_plant_rows"></div>
-            <div class="mpl-none" id="mpl_plant_none">No plant breakdown on this date.</div>
-            <button type="button" class="mpl-add-btn" id="mpl_add_plant"><i class="ft-plus"></i> Add Plant Breakdown</button>
+        <!-- One block per selected plant: its machines and its overall plant breakdown -->
+        <div id="mps_plants">
+            <div class="mpl-empty-box mt-4"><i class="ft-cpu"></i> Select a plant to load its machines</div>
         </div>
     </div>
 
@@ -170,6 +161,11 @@
     .mpl-add-btn:hover { background: #eef4ff; border-color: #3466c2; }
     .mpl-empty-box { text-align: center; color: #94a3b8; border: 1px dashed #d5dde8; border-radius: 10px; padding: 20px; }
     .mpl .is-invalid { border-color: #dc3545 !important; }
+    .mps-plant-block { border-top: 2px solid #e5eaf1; margin-top: 22px; padding-top: 14px; }
+    .mps-plant-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; background: #eef4ff; color: #1f3f7a; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; font-weight: 700; }
+    .mps-plant-head .mpl-hint { margin: 0; font-weight: 400; }
+    .layout-dark .mps-plant-block { border-color: #404040; }
+    .layout-dark .mps-plant-head { background: #13263a; color: #cfe3f7; }
 
     @media (max-width: 991px) {
         .mpl-grid-head { display: none !important; }
@@ -195,7 +191,8 @@
         var originalPlantId = {{ $isEdit ? (int) $plan->plant_id : 'null' }};
         var isLocked = {{ $isLocked ? 'true' : 'false' }};
         var $form = $('#ajaxSubmit');
-        var $location = $('#company_location_id'), $plant = $('#plant_id'), $jo = $('#mps_job_orders'), $machines = $('#mps_machines');
+        var $location = $('#company_location_id'), $plant = $('#plant_id'), $jo = $('#mps_job_orders'),
+            $sec = $('#mps_secondary_job_order'), $plantsBox = $('#mps_plants');
 
         function esc(t) { return $('<div>').text(t == null ? '' : t).html(); }
         function toMin(t) { if (!t) return null; var p = t.split(':'); return +p[0] * 60 + +p[1]; }
@@ -207,15 +204,26 @@
         function fmt(min) { return Math.floor(min / 60) + 'h ' + (min % 60) + 'm'; }
 
         // ---------- Location -> plants + job orders ----------
-        function fillPlants(selectedId) {
+        function selectedPlants() {
+            return [].concat($plant.val() || []).filter(Boolean).map(String);
+        }
+        function plantName(id) {
+            var p = plants.filter(function (x) { return String(x.id) === String(id); })[0];
+            return p ? p.text : ('Plant #' + id);
+        }
+
+        function fillPlants(selectedIds) {
             var locId = $location.val();
-            $plant.empty().append('<option value="">' + (locId ? 'Select Plant' : 'Select Location First') + '</option>');
+            selectedIds = (selectedIds || []).map(String);
+            $plant.empty();
+            if (isEdit) $plant.append('<option value="">' + (locId ? 'Select Plant' : 'Select Location First') + '</option>');
             plants.forEach(function (p) {
                 if (String(p.location_id) === String(locId)) {
-                    $plant.append($('<option>', { value: p.id, text: p.text, selected: String(p.id) === String(selectedId) }));
+                    $plant.append($('<option>', { value: p.id, text: p.text, selected: selectedIds.indexOf(String(p.id)) !== -1 }));
                 }
             });
-            if (!selectedId && $plant.find('option[value!=""]').length === 1) $plant.val($plant.find('option[value!=""]').val());
+            var $opts = $plant.find('option[value!=""]');
+            if (!selectedIds.length && $opts.length === 1) $opts.prop('selected', true);
             $plant.trigger('change.select2');
         }
 
@@ -223,17 +231,30 @@
             var locId = $location.val();
             var keep = [].concat($jo.val() || []).filter(Boolean);
             if (!keep.length) keep = $jo.data('selected') || [];
+            var keepSec = $sec.val() || $sec.data('selected') || '';
             $jo.empty();
-            if (!locId) { $jo.trigger('change'); return; }
+            $sec.empty().append('<option value=""></option>');
+            if (!locId) { $jo.trigger('change'); $sec.trigger('change.select2'); return; }
             $.get('{{ route('machine-plan-setting.job-orders-by-location') }}', { company_location_id: locId }, function (res) {
-                if (isEdit) $jo.append('<option value="">Select Job Order</option>');
+                if (isEdit) $jo.append('<option value="">Select Primary Job Order</option>');
                 (res.jobOrders || []).forEach(function (j) {
                     var cat = j.category_id == null ? '' : String(j.category_id);
                     $jo.append($('<option>', { value: j.id, text: j.text, selected: keep.map(String).indexOf(String(j.id)) !== -1 })
                         .attr('data-category', cat).attr('data-category-name', j.category_name || ''));
+                    $sec.append($('<option>', { value: j.id, text: j.text, selected: String(keepSec) === String(j.id) }));
                 });
+                $sec.trigger('change.select2');
                 $jo.trigger('change');
             });
+        }
+
+        // Secondary job order can't be one of the primary job orders
+        function checkSecondary() {
+            var sec = $sec.val();
+            if (sec && [].concat($jo.val() || []).map(String).indexOf(String(sec)) !== -1) {
+                $sec.val('').trigger('change.select2');
+                if (window.toastr) toastr.warning('Secondary job order cannot be the same as a primary job order.');
+            }
         }
 
         // Category of the first selected job order; only job orders of that category can be added
@@ -265,11 +286,13 @@
         function updateJobOrderHint() {
             if (isEdit) return;
             restrictJobOrdersToCategory();
-            var count = ($jo.val() || []).length;
+            var joCount = ($jo.val() || []).length, plantCount = Math.max(selectedPlants().length, 1);
+            var count = joCount * plantCount;
             var catName = joCategory !== null ? ($jo.find('option:selected').first().attr('data-category-name') || 'No Category') : '';
             var catNote = catName ? ' Only <strong>' + esc(catName) + '</strong> job orders can be added.' : '';
             $('#mps_job_order_hint').html(count > 1
-                ? '<i class="ft-info text-primary"></i> <strong>' + count + ' plans</strong> will be saved, one for each job order, with the same machines, times and breakdowns.' + catNote
+                ? '<i class="ft-info text-primary"></i> <strong>' + count + ' plans</strong> will be saved (' + joCount + ' job order' + (joCount > 1 ? 's' : '') +
+                  ' x ' + plantCount + ' plant' + (plantCount > 1 ? 's' : '') + '), each with its plant\'s machines and times.' + catNote
                 : 'Job orders of the selected location.' + catNote);
         }
 
@@ -309,7 +332,7 @@
             '</div>';
         }
 
-        function renderMachines(list) {
+        function renderMachines($box, list) {
             var tabs = '', panes = '';
             list.forEach(function (m, i) {
                 var slots = (m.slots && m.slots.length) ? m.slots : [{}];
@@ -328,8 +351,67 @@
                     '<div class="mpl-machine-body">' + slots.map(function (s, si) { return slotHtml(m.id, si, s, slots.length); }).join('') + '</div>' +
                 '</div>';
             });
-            $machines.html('<ul class="nav mpl-tabs" role="tablist">' + tabs + '</ul><div class="tab-content">' + panes + '</div>');
-            $machines.find('.tab-pane').each(function () { applyMachineState($(this)); refreshMachine($(this)); });
+            $box.html('<ul class="nav mpl-tabs" role="tablist">' + tabs + '</ul><div class="tab-content">' + panes + '</div>');
+            $box.find('.tab-pane').each(function () { applyMachineState($(this)); refreshMachine($(this)); });
+        }
+
+        // ---------- One block per selected plant ----------
+        var plantState = {}; // plantId -> { source: key of the shown settings, req: latest request no. }
+
+        function plantBlock(plantId) {
+            return $plantsBox.find('.mps-plant-block[data-plant="' + plantId + '"]');
+        }
+
+        function plantBlockHtml(plantId) {
+            return '<div class="mps-plant-block" data-plant="' + plantId + '">' +
+                '<div class="mps-plant-head"><span><i class="ft-home mr-1"></i>' + esc(plantName(plantId)) + '</span><span class="mpl-hint mps-shift-text"></span></div>' +
+                '<div class="mpl-section-title"><span><i class="fa fa-cogs mr-1"></i> Machine Settings</span>' +
+                    '<small>Switch on the machines that run, set their time slot and add inner breakdowns.</small></div>' +
+                (isEdit ? '' : '<div class="mpl-hint mb-1 mps-machine-source" style="display: none;"></div>') +
+                '<div class="mps-machines"><div class="mpl-empty-box"><i class="fa fa-spinner fa-spin"></i> Loading machines...</div></div>' +
+                '<div class="mpl-section-title mt-4"><span><i class="ft-zap-off mr-1"></i> Overall Plant Breakdown</span>' +
+                    '<small>Whole-plant stops on this date, shared by all job order plans of this plant on this date.</small></div>' +
+                '<div class="mpl-plant">' +
+                    '<div class="mpl-grid mpl-grid-plant mpl-grid-head"><span>Type</span><span>From</span><span>To</span><span>Duration</span><span>Remarks</span><span></span></div>' +
+                    '<div class="mpl-plant-rows"></div>' +
+                    '<div class="mpl-none mpl-plant-none">No plant breakdown on this date.</div>' +
+                    '<button type="button" class="mpl-add-btn mpl-add-plant"><i class="ft-plus"></i> Add Plant Breakdown</button>' +
+                '</div>' +
+            '</div>';
+        }
+
+        // Add blocks for newly selected plants, drop blocks of plants no longer selected (others keep their edits)
+        function syncPlantBlocks() {
+            var ids = selectedPlants();
+            $plantsBox.find('.mps-plant-block').each(function () {
+                if (ids.indexOf(String($(this).data('plant'))) === -1) {
+                    delete plantState[$(this).data('plant')];
+                    $(this).remove();
+                }
+            });
+            $plantsBox.find('.mpl-empty-box.mps-no-plant').remove();
+            if (!ids.length) {
+                $plantsBox.html('<div class="mpl-empty-box mt-4 mps-no-plant"><i class="ft-cpu"></i> Select a plant to load its machines</div>');
+                return;
+            }
+            $plantsBox.children(':not(.mps-plant-block)').remove();
+            ids.forEach(function (id) {
+                if (plantBlock(id).length) return;
+                $plantsBox.append(plantBlockHtml(id));
+                plantState[id] = { source: null, req: 0 };
+                loadMachinesFor(id, false);
+                loadPlantBreakdownsFor(id);
+            });
+        }
+
+        function showMachineSource($block, source) {
+            var $hint = $block.find('.mps-machine-source');
+            if (isEdit || !source) { $hint.html('').hide(); return; }
+            if (source.type === 'plan') {
+                $hint.html('<i class="ft-copy text-primary"></i> Settings loaded from the last Machine Plan of <strong>' + esc(source.job_order_no) + '</strong>' + (source.date ? ' (' + esc(source.date) + ')' : '') + ' on this plant.').show();
+            } else {
+                $hint.html('<i class="ft-sliders text-muted"></i> Master settings: required machines on, plant shift time.').show();
+            }
         }
 
         // Create: job orders in the order they were selected. The first one that already has a
@@ -341,32 +423,16 @@
             sel.forEach(function (id) { if (joOrder.indexOf(id) === -1) joOrder.push(id); });
         }
 
-        var machineSource = null; // where the shown settings came from (master / plan-<id> / edit-<id>)
-        var machineReq = 0;       // only the latest request may render
-        function showMachineSource(source) {
-            var $hint = $('#mps_machine_source');
-            if (isEdit || !source) { $hint.html('').hide(); return; }
-            if (source.type === 'plan') {
-                $hint.html('<i class="ft-copy text-primary"></i> Settings loaded from the last Machine Plan of <strong>' + esc(source.job_order_no) + '</strong>' + (source.date ? ' (' + esc(source.date) + ')' : '') + '.').show();
-            } else {
-                $hint.html('<i class="ft-sliders text-muted"></i> Master settings: required machines on, plant shift time.').show();
-            }
-        }
-
+        // Machines of one plant. Create: the first selected job order that already has a plan on this
+        // plant gives the settings (its last plan), otherwise master. Edit: the plan's own settings.
         // onlyIfSourceChanged: called on job order change; keeps the user's edits unless the source changes
-        function loadMachines(onlyIfSourceChanged) {
-            var plantId = $plant.val();
-            if (!plantId) {
-                machineReq++;
-                machineSource = null;
-                $machines.html('<div class="mpl-empty-box"><i class="ft-cpu"></i> Select a plant to load its machines</div>');
-                $('#mps_shift_text').text('');
-                showMachineSource(null);
-                return;
-            }
+        function loadMachinesFor(plantId, onlyIfSourceChanged) {
+            var $block = plantBlock(plantId), state = plantState[plantId];
+            if (!$block.length || !state) return;
+            var $box = $block.find('.mps-machines');
             if (!onlyIfSourceChanged) {
-                machineSource = null;
-                $machines.html('<div class="mpl-empty-box"><i class="fa fa-spinner fa-spin"></i> Loading machines...</div>');
+                state.source = null;
+                $box.html('<div class="mpl-empty-box"><i class="fa fa-spinner fa-spin"></i> Loading machines...</div>');
             }
             var params = { plant_id: plantId };
             if (isEdit) {
@@ -376,22 +442,26 @@
                 if (joOrder.length) params.job_order_ids = joOrder;
             }
 
-            var reqNo = ++machineReq;
+            var reqNo = ++state.req;
             $.get('{{ route('getMachinesByPlant') }}', params, function (res) {
-                if (reqNo !== machineReq) return; // a newer request is on its way
+                if (plantState[plantId] !== state || reqNo !== state.req) return; // block removed or a newer request is on its way
                 var key = res.source ? res.source.key : 'master';
-                if (onlyIfSourceChanged && key === machineSource) return; // same source: keep what is on screen
-                machineSource = key;
+                if (onlyIfSourceChanged && key === state.source) return; // same source: keep what is on screen
+                state.source = key;
 
-                $('#mps_shift_text').html(res.shift ? '<i class="ft-clock"></i> Plant shift: ' + res.shift.start_time + ' - ' + res.shift.end_time : '');
-                showMachineSource(res.source);
+                $block.find('.mps-shift-text').html(res.shift ? '<i class="ft-clock"></i> Plant shift: ' + res.shift.start_time + ' - ' + res.shift.end_time : '');
+                showMachineSource($block, res.source);
                 if (!res.machines || !res.machines.length) {
-                    $machines.html('<div class="mpl-empty-box">No active machines found for this plant</div>');
+                    $box.html('<div class="mpl-empty-box">No active machines found for this plant</div>');
                     return;
                 }
-                renderMachines(res.machines);
+                renderMachines($box, res.machines);
                 if (isLocked) lockForm();
-            }).fail(function () { if (reqNo === machineReq) toastr.error('Error loading machines'); });
+            }).fail(function () { if (plantState[plantId] === state && reqNo === state.req) toastr.error('Error loading machines of ' + plantName(plantId)); });
+        }
+
+        function loadMachines(onlyIfSourceChanged) {
+            selectedPlants().forEach(function (id) { loadMachinesFor(id, onlyIfSourceChanged); });
         }
 
         // OFF machine: its inputs are disabled, so only ON machines send times and breakdowns
@@ -400,6 +470,31 @@
             $pane.find('.mpl-machine-bar').toggleClass('is-on', on).find('.mpl-switch-text').text(on ? 'Running' : 'Off');
             $pane.find('.mpl-machine-body').toggleClass('is-off', !on).find('input, button').prop('disabled', !on);
             $('a[href="#' + $pane.attr('id') + '"] .mpl-dot').toggleClass('is-on', on);
+        }
+
+        /*
+         * Create with several plants: switching a machine ON/OFF on the FIRST plant does the same on the
+         * other plants' machine with the same name (no same-name machine: that plant is not changed).
+         * Changes made on the other plants stay their own.
+         */
+        function machineNameOf($pane) {
+            return $.trim($pane.find('.mpl-machine-name').text()).toLowerCase();
+        }
+        function copyToOtherPlants($pane, on) {
+            if (isEdit) return;
+            var $blocks = $plantsBox.find('.mps-plant-block');
+            var $first = $blocks.first();
+            if ($blocks.length < 2 || !$pane.closest('.mps-plant-block').is($first)) return;
+
+            var name = machineNameOf($pane);
+            if (!name) return;
+            $blocks.slice(1).each(function () {
+                // Only a machine with the same name; a plant without it is left as it is
+                var $target = $(this).find('.tab-pane').filter(function () { return machineNameOf($(this)) === name; }).first();
+                if (!$target.length) return;
+                $target.find('.mpl-toggle').prop('checked', on);
+                applyMachineState($target);
+            });
         }
 
         function refreshSlot($slot) {
@@ -463,36 +558,35 @@
         }
 
         // ---------- Plant breakdown ----------
-        var plantCounter = 0;
-        function plantRow(item) {
+        // Row of a plant's overall breakdown: fields are keyed by the plant (breakdown_type_id[plant][] ...)
+        function plantRow(plantId, item) {
             item = item || {};
             var opts = '<option value="">Select Type</option>' + breakdownTypes.map(function (t) {
                 return '<option value="' + t.id + '"' + (String(item.breakdown_type_id) === String(t.id) ? ' selected' : '') + '>' + esc(t.name) + '</option>';
             }).join('');
-            plantCounter++;
             return '<div class="mpl-grid mpl-grid-plant mpl-row">' +
-                '<select class="form-control" name="breakdown_type_id[]">' + opts + '</select>' +
-                '<input type="time" class="form-control mpl-from" name="from[]" value="' + (item.from ? item.from.substring(0, 5) : '') + '">' +
-                '<input type="time" class="form-control mpl-to" name="to[]" value="' + (item.to ? item.to.substring(0, 5) : '') + '">' +
+                '<select class="form-control" name="breakdown_type_id[' + plantId + '][]">' + opts + '</select>' +
+                '<input type="time" class="form-control mpl-from" name="from[' + plantId + '][]" value="' + (item.from ? item.from.substring(0, 5) : '') + '">' +
+                '<input type="time" class="form-control mpl-to" name="to[' + plantId + '][]" value="' + (item.to ? item.to.substring(0, 5) : '') + '">' +
                 '<span class="mpl-dur"></span>' +
-                '<input type="text" class="form-control" name="breakdown_remarks[]" value="' + esc(item.remarks) + '" placeholder="Remarks">' +
+                '<input type="text" class="form-control" name="breakdown_remarks[' + plantId + '][]" value="' + esc(item.remarks) + '" placeholder="Remarks">' +
                 '<button type="button" class="mpl-remove" title="Remove"><i class="ft-trash-2"></i></button>' +
                 '</div>';
         }
 
-        function refreshPlant() {
-            var $rows = $('#mpl_plant_rows .mpl-row');
+        function refreshPlant($block) {
+            var $rows = $block.find('.mpl-plant-rows .mpl-row');
             $rows.each(function () {
                 var m = minutes($(this).find('.mpl-from').val(), $(this).find('.mpl-to').val());
                 $(this).find('.mpl-dur').text(m ? fmt(m) : '');
             });
-            $('#mpl_plant_none').toggle(!$rows.length);
-            $('.mpl-plant .mpl-grid-head').toggle($rows.length > 0);
+            $block.find('.mpl-plant-none').toggle(!$rows.length);
+            $block.find('.mpl-plant .mpl-grid-head').toggle($rows.length > 0);
         }
 
-        function validatePlant($changed) {
+        function validatePlant($block, $changed) {
             var taken = [];
-            $('#mpl_plant_rows .mpl-row').each(function () {
+            $block.find('.mpl-plant-rows .mpl-row').each(function () {
                 var $f = $(this).find('.mpl-from'), $t = $(this).find('.mpl-to');
                 $f.removeClass('is-invalid'); $t.removeClass('is-invalid');
                 var f = toMin($f.val()), t = toMin($t.val());
@@ -509,16 +603,21 @@
             });
         }
 
-        // The plant's breakdown for the day (shared by all plans of that plant + date)
-        function loadPlantBreakdowns() {
-            var date = $('#date').val(), plantId = $plant.val();
-            var $rows = $('#mpl_plant_rows').empty();
-            if (!date || !plantId) { refreshPlant(); return; }
+        // A plant's breakdown for the day (shared by all plans of that plant + date)
+        function loadPlantBreakdownsFor(plantId) {
+            var $block = plantBlock(plantId), date = $('#date').val();
+            var $rows = $block.find('.mpl-plant-rows').empty();
+            if (!date || !$block.length) { refreshPlant($block); return; }
             $.get('{{ route('getBreakdownsByPlantAndDate') }}', { date: date, plant_id: plantId }, function (res) {
-                $rows.html((res.items || []).map(plantRow).join(''));
-                refreshPlant();
+                if (!plantBlock(plantId).length) return;
+                $rows.html((res.items || []).map(function (item) { return plantRow(plantId, item); }).join(''));
+                refreshPlant($block);
                 if (isLocked) lockForm();
             });
+        }
+
+        function loadPlantBreakdowns() {
+            selectedPlants().forEach(loadPlantBreakdownsFor);
         }
 
         function lockForm() {
@@ -528,7 +627,11 @@
 
         // ---------- Events (namespaced: the drawer is opened many times) ----------
         $form.off('.mpf')
-            .on('change.mpf', '.mpl-toggle', function () { applyMachineState($(this).closest('.tab-pane')); })
+            .on('change.mpf', '.mpl-toggle', function () {
+                var $pane = $(this).closest('.tab-pane');
+                applyMachineState($pane);
+                copyToOtherPlants($pane, $(this).is(':checked'));
+            })
             .on('change.mpf input.mpf', '.mpl-slot .mpl-slot-start, .mpl-slot .mpl-slot-end, .mpl-slot .mpl-from, .mpl-slot .mpl-to', function (e) {
                 var $slot = $(this).closest('.mpl-slot');
                 refreshMachine($slot.closest('.tab-pane'));
@@ -552,32 +655,46 @@
                 reindexSlots($pane);
                 refreshMachine($pane);
             })
-            .on('click.mpf', '#mpl_add_plant', function () {
-                $('#mpl_plant_rows').append(plantRow());
-                refreshPlant();
+            .on('click.mpf', '.mpl-add-plant', function () {
+                var $block = $(this).closest('.mps-plant-block');
+                $block.find('.mpl-plant-rows').append(plantRow($block.data('plant')));
+                refreshPlant($block);
             })
-            .on('click.mpf', '#mpl_plant_rows .mpl-remove', function () {
+            .on('click.mpf', '.mpl-plant-rows .mpl-remove', function () {
+                var $block = $(this).closest('.mps-plant-block');
                 $(this).closest('.mpl-row').remove();
-                validatePlant();
-                refreshPlant();
+                validatePlant($block);
+                refreshPlant($block);
             })
-            .on('change.mpf input.mpf', '#mpl_plant_rows .mpl-from, #mpl_plant_rows .mpl-to', function (e) {
-                refreshPlant();
-                if (e.type === 'change') validatePlant($(this));
+            .on('change.mpf input.mpf', '.mpl-plant-rows .mpl-from, .mpl-plant-rows .mpl-to', function (e) {
+                var $block = $(this).closest('.mps-plant-block');
+                refreshPlant($block);
+                if (e.type === 'change') validatePlant($block, $(this));
             });
 
-        $location.off('.mpf').on('change.mpf', function () { fillPlants(null); loadJobOrders(); loadMachines(); loadPlantBreakdowns(); });
-        $plant.off('.mpf').on('change.mpf', function () { loadMachines(); loadPlantBreakdowns(); });
+        $location.off('.mpf').on('change.mpf', function () {
+            $plantsBox.empty();
+            plantState = {};
+            fillPlants([]);
+            loadJobOrders();
+            syncPlantBlocks();
+            updateJobOrderHint();
+        });
+        // New plants get their block (machines + breakdown); plants already shown keep their edits
+        $plant.off('.mpf').on('change.mpf', function () { syncPlantBlocks(); updateJobOrderHint(); });
         $('#date').off('.mpf').on('change.mpf', loadPlantBreakdowns);
         $jo.off('.mpf').on('change.mpf', function () {
             updateJobOrderHint();
+            checkSecondary();
             // Create: reload machines only if the settings source (old job order's last plan / master) changes
             if (!isEdit) loadMachines(true);
         });
+        $sec.off('.mpf').on('change.mpf', checkSecondary);
 
         // ---------- Init ----------
         $location.select2({ width: '100%' });
-        $plant.select2({ width: '100%' });
+        $plant.select2({ width: '100%', placeholder: $plant.data('placeholder'), closeOnSelect: isEdit });
+        $sec.select2({ width: '100%', placeholder: $sec.data('placeholder'), allowClear: true });
         $jo.select2({ width: '100%', placeholder: $jo.data('placeholder'), closeOnSelect: isEdit, templateResult: joTemplateResult });
         // Block picking a job order of another product category (e.g. Wheat after Irri)
         $jo.off('select2:selecting.mpf').on('select2:selecting.mpf', function (e) {
@@ -595,9 +712,8 @@
             if (s2 && s2.isOpen()) s2.trigger('query', { term: s2.$container.find('.select2-search__field').val() || '' });
         });
 
-        fillPlants($plant.data('selected'));
+        fillPlants($plant.data('selected') || []);
         loadJobOrders();
-        loadMachines();
-        loadPlantBreakdowns();
+        syncPlantBlocks();
     })();
 </script>

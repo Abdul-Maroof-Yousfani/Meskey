@@ -1,7 +1,7 @@
 {{--
     Input / Output tabs, each with its own product and QC Checklist.
     Input product: RM QC products of the request (or all products), changeable.
-    Output product: fixed to the job order product of the request.
+    Output product: chosen by the user (not pre-selected).
     Expects: $units, $tabData (from the controller's tabProductData())
     Optional (edit): $tabItems = ['input' => item|null, 'output' => item|null]
 --}}
@@ -152,29 +152,19 @@
             });
         };
 
-        // Apply the products of a newly selected request (response of check-fixed-product)
+        // Apply the products of a newly selected request (response of check-fixed-product).
+        // No product is auto-selected on either tab: the user picks the Input and Output products.
         window.applyMachineTabProducts = function(res) {
             var $input = $('.machine-tab-product[data-type="input"]');
             window.fillAnalysisProductOptions($input, res.input_products || []);
-            if (!$input.val() && res.suggested_input_product_id) {
-                $input.val(res.suggested_input_product_id).trigger('change.select2');
-            }
             $('.machine-rmqc-badge').toggleClass('d-none', !res.from_rm_qc);
             window.loadMachineTabSlabs('input', $input.val());
 
+            // Output: free choice (not fixed to the job order product)
             var $output = $('.machine-tab-product[data-type="output"]');
-            var $hidden = $('.machine-output-product-hidden');
-            if (res.output_product_id) {
-                window.ensureAnalysisProductOption($output, res.output_product_id, res.output_product_name);
-                $output.val(res.output_product_id).prop('disabled', true).trigger('change.select2');
-                $hidden.val(res.output_product_id).prop('disabled', false);
-                $('.machine-output-fixed-badge').removeClass('d-none');
-                window.loadMachineTabSlabs('output', res.output_product_id);
-            } else {
-                $output.prop('disabled', false).trigger('change.select2');
-                $hidden.val('').prop('disabled', true);
-                $('.machine-output-fixed-badge').addClass('d-none');
-            }
+            $output.prop('disabled', false).trigger('change.select2');
+            $('.machine-output-product-hidden').val('').prop('disabled', true);
+            $('.machine-output-fixed-badge').addClass('d-none');
         };
 
         $(document).off('change.machineTabProduct').on('change.machineTabProduct', '.machine-tab-product', function() {

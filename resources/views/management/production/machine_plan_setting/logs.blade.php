@@ -17,9 +17,12 @@
             <div class="mpl-stat">
                 <span class="mpl-stat-icon"><i class="ft-file-text"></i></span>
                 <div>
-                    <div class="mpl-label">Job Order</div>
+                    <div class="mpl-label">Primary Job Order</div>
                     <div class="mpl-value">{{ $plan->jobOrder->job_order_no ?? '--' }}</div>
                     <div class="mpl-sub">{{ $plan->jobOrder->product->name ?? '' }}</div>
+                    @if($plan->secondaryJobOrder)
+                        <div class="mpl-sub">Secondary: <strong>{{ $plan->secondaryJobOrder->job_order_no }}</strong></div>
+                    @endif
                 </div>
             </div>
             <div class="mpl-stat">

@@ -598,8 +598,10 @@ class JobOrderController extends Controller
             ->get();
         // dd($bagColors);
         $fumigationTypes = getFumigationTypes();
+        $specLock = \App\Services\Production\JobOrderSpecLock::resolve($jobOrder->job_order_request_id, $jobOrder->export_order_id);
 
         return view('management.production.job_orders.edit', compact(
+            'specLock',
             'exportOrders',
             'jobOrderRequests',
             'jobOrder',
@@ -1191,6 +1193,7 @@ class JobOrderController extends Controller
                     'product_slab_type' => $s->productSlabType ? ['name' => $s->productSlabType->name, 'qc_symbol' => $s->productSlabType->qc_symbol] : null,
                 ];
             })->values(),
+            'spec_lock'           => \App\Services\Production\JobOrderSpecLock::resolve(null, $exportOrder->id),
             'packing_items'       => $packingItems,
             'total_eo_mt'         => round($totalEoMt, 3),
             'consumed_mt'         => round($consumedMt, 3),

@@ -777,6 +777,7 @@ class JobOrderRequestController extends Controller
                     'product_slab_type'    => $s->productSlabType ? ['name' => $s->productSlabType->name, 'qc_symbol' => $s->productSlabType->qc_symbol] : null,
                 ];
             })->values(),
+            'spec_lock'              => \App\Services\Production\JobOrderSpecLock::resolve($jobOrderRequest->id, $jobOrderRequest->export_order_id),
             'packing_items'          => $packingItems,
             'container_protection_items' => $containerProtectionItems,
         ]);

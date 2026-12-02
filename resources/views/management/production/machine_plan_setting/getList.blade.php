@@ -18,7 +18,7 @@
     <thead>
         <tr>
             <th>Date</th>
-            <th>Job Order</th>
+            <th>Primary Job Order</th>
             <th>Plant</th>
             <th>Running Machines</th>
             <th>Breakdowns</th>
@@ -41,6 +41,9 @@
                         <div class="text-muted small">{{ $row->jobOrder->product->name ?? '' }}</div>
                     @else
                         <span class="text-muted">--</span>
+                    @endif
+                    @if($row->secondaryJobOrder)
+                        <div class="small mt-1"><span class="text-muted">Secondary:</span> {{ $row->secondaryJobOrder->job_order_no }}</div>
                     @endif
                 </td>
                 <td>

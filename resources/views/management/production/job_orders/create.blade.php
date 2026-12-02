@@ -717,6 +717,7 @@
 
 @section('script')
 @include('management.production.partials.packing_duplicate')
+@include('management.production.job_orders.partials.spec_lock_script')
 <style>
     /* Job Order made from a request: only Location / No. of Bags and the first 4 Master Packing columns are shown */
     #ajaxSubmit.jor-packing-mode .jor-hidden-col,
@@ -752,6 +753,8 @@
         // Product selection change
         $('#mainProductSelect').off('change.jobOrderCreate').on('change.jobOrderCreate', function () {
             var productId = $(this).val();
+            // Specs locked by a Job Order Request / Export Order stay as they are
+            if (window.jobOrderSpecLock && window.jobOrderSpecLock.mode) return;
             if (productId) {
                 $.get('{{ route("get.product_specs", "") }}/' + productId, function (data) {
                     $('#productSpecs').html(data);
@@ -775,6 +778,7 @@
                 $('textarea[name="other_specifications"]').val('');
                 $('#export-order-quantity-info').html('').hide();
 
+                window.setJobOrderSpecLock(null);
                 $('#specificationsSection').hide();
                 $('#productSpecs').html(`
                     <div class="alert bg-light-warning mb-2 alert-light-warning" role="alert">
@@ -798,7 +802,8 @@
                 }
 
                 // Set product and make it readonly
-                $('#mainProductSelect').val(data.product_id).trigger('change');
+                window.setJobOrderSpecLock(data.spec_lock);
+                $('#mainProductSelect').val(data.product_id).trigger('change.select2');
                 $('#mainProductSelect').prop('disabled', true);
                 $('#mainProductSelect').next('.select2-container').css('pointer-events', 'none');
 
@@ -814,10 +819,16 @@
                     $('#hidden_product_id').val(data.product_id);
                 }
 
-                // Wait for product specs AJAX to load then overwrite with export order specs
-                setTimeout(function() {
-                    buildSpecsTable(data.specifications);
-                }, 900);
+                // Export order specs (value can only be lowered); none -> product master specs
+                $('#specificationsSection').show();
+                if (data.spec_lock && data.spec_lock.mode) {
+                    buildSpecsTable(data.spec_lock.specs);
+                    window.applyJobOrderSpecLock();
+                } else if (data.product_id) {
+                    $.get('{{ route("get.product_specs", "") }}/' + data.product_id, function (specsHtml) {
+                        $('#productSpecs').html(specsHtml);
+                    });
+                }
 
                 // Show quantity info
                 let totalMt = data.total_eo_mt;
@@ -903,6 +914,7 @@
                 $('#hidden_product_id').remove();
                 $('#mainProductSelect').val('').trigger('change.select2');
 
+                window.setJobOrderSpecLock(null);
                 $('#specificationsSection').hide();
                 $('#productSpecs').html(`
                     <div class="alert bg-light-warning mb-2 alert-light-warning" role="alert">
@@ -1033,7 +1045,12 @@
                     $('#mainProductSelect').val(data.product_id).trigger('change.select2');
                     $('#specificationsSection').show();
 
-                    if (data.specifications && data.specifications.length > 0) {
+                    // Request specs are frozen; request without specs but with an export order -> export order limits
+                    window.setJobOrderSpecLock(data.spec_lock);
+                    if (data.spec_lock && data.spec_lock.mode) {
+                        buildSpecsTable(data.spec_lock.specs);
+                        window.applyJobOrderSpecLock();
+                    } else if (data.specifications && data.specifications.length > 0) {
                         buildSpecsTable(data.specifications);
                     } else {
                         $.get('{{ route("get.product_specs", "") }}/' + data.product_id, function (specsHtml) {
