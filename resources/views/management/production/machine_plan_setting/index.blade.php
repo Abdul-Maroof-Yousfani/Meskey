@@ -109,8 +109,10 @@
                 var w = $menu.outerWidth(), h = $menu.outerHeight();
                 var top = r.bottom + 6;
                 if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6); // no room below: open above
-                var left = Math.min(Math.max(8, r.right - w), window.innerWidth - w - 8);
-                $menu.css({ position: 'fixed', top: top, left: left, right: 'auto', transform: 'none' });
+                // Placed with "right": the theme forces .dropdown-menu-right { left: auto !important }
+                var vw = document.documentElement.clientWidth;
+                var right = Math.max(8, Math.min(vw - r.right, vw - w - 8));
+                $menu.css({ position: 'fixed', top: top, right: right, left: 'auto', transform: 'none' });
             });
             $(document).on('hidden.bs.dropdown', '.mps-actions', function () {
                 var owner = this;

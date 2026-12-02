@@ -1407,6 +1407,13 @@ class ProductionVoucherController extends Controller
             // Job orders picked on the plan's machine cards, kept when the rows are re-created below
             $planMachineJobOrders = [];
 
+            // No machine inputs on the form: the voucher's machines are its plan's ON machines
+            if (!$request->has('production_machine_id') && $planSetting) {
+                $productionVoucher->productionMachines()->sync(
+                    $planSetting->items()->where('is_enabled', true)->pluck('production_machine_id')->unique()->values()->all()
+                );
+            }
+
             // Sync production machines
             if ($request->has('production_machine_id')) {
                 $productionVoucher->productionMachines()->sync($request->production_machine_id);
@@ -2206,6 +2213,13 @@ class ProductionVoucherController extends Controller
 
             // Job orders picked on the plan's machine cards, kept when the rows are re-created below
             $planMachineJobOrders = [];
+
+            // No machine inputs on the form: the voucher's machines are its plan's ON machines
+            if (!$request->has('production_machine_id') && $planSetting) {
+                $productionVoucher->productionMachines()->sync(
+                    $planSetting->items()->where('is_enabled', true)->pluck('production_machine_id')->unique()->values()->all()
+                );
+            }
 
             // Sync production machines
             if ($request->has('production_machine_id')) {
