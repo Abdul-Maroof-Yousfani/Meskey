@@ -134,7 +134,7 @@
                                             <div class="mpl-cell mpl-c-to" data-label="To"><input type="time" class="form-control mpl-to" name="breakdowns[{{ $slot->id }}][{{ $i }}][to]" value="{{ $hm($bd->to) }}"></div>
                                             <div class="mpl-cell mpl-c-dur" data-label="Duration"><span class="mpl-dur"></span></div>
                                             <div class="mpl-cell mpl-c-type" data-label="Reason">
-                                                <select class="form-control" name="breakdowns[{{ $slot->id }}][{{ $i }}][breakdown_type_id]">
+                                                <select class="form-control mpl-reason" name="breakdowns[{{ $slot->id }}][{{ $i }}][breakdown_type_id]">
                                                     <option value="">Select Reason</option>
                                                     @foreach($breakdownTypes as $type)
                                                         <option value="{{ $type->id }}" @selected($bd->breakdown_type_id == $type->id)>{{ $type->name }}</option>
@@ -221,7 +221,7 @@
         <div class="mpl-cell mpl-c-to" data-label="To"><input type="time" class="form-control mpl-to" name="breakdowns[__item__][__i__][to]"></div>
         <div class="mpl-cell mpl-c-dur" data-label="Duration"><span class="mpl-dur"></span></div>
         <div class="mpl-cell mpl-c-type" data-label="Reason">
-            <select class="form-control" name="breakdowns[__item__][__i__][breakdown_type_id]">
+            <select class="form-control mpl-reason" name="breakdowns[__item__][__i__][breakdown_type_id]">
                 <option value="">Select Reason</option>
                 @foreach($breakdownTypes as $type)
                     <option value="{{ $type->id }}">{{ $type->name }}</option>
@@ -274,6 +274,13 @@
             $('a[href="#' + $pane.attr('id') + '"] .mpl-tab-count').text(count).toggleClass('d-none', !count);
         }
 
+        // Reason dropdowns as select2 (rows are added on the fly)
+        function initReasons($scope) {
+            $scope.find('select.mpl-reason').each(function () {
+                if (!$(this).data('select2')) $(this).select2({ width: '100%', placeholder: 'Select Reason', allowClear: true });
+            });
+        }
+
         function machineRow(itemId, i) {
             return $('#mpl_machine_template').html().replace(/__item__/g, itemId).replace(/__i__/g, i);
         }
@@ -282,6 +289,7 @@
             .on('click.mpl', '.mpl-add', function () {
                 var $slot = $(this).closest('.mpl-slot');
                 $slot.find('.mpl-rows').append(machineRow($slot.data('item'), counter++));
+                initReasons($slot);
                 toggleEmpty($slot);
                 refreshTabCount($slot.closest('.tab-pane'));
                 $slot.find('.mpl-rows .mpl-row:last .mpl-from').focus();
@@ -309,6 +317,7 @@
 
         $form.find('.mpl-row').each(function () { refreshRow($(this)); });
         $form.find('.mpl-slot').each(function () { refreshSlot($(this)); toggleEmpty($(this)); });
+        initReasons($form);
         toggleEmpty($('.mpl-plant'));
     })();
 </script>

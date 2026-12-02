@@ -13,7 +13,8 @@
 @endphp
 
 <div id="voucherPlanPicker" class="pv-plan-picker" style="{{ count($planOptions) > 1 ? '' : 'display: none !important;' }}">
-    <label for="machine_plan_setting_id" class="pv-plan-label"><i class="ft-layers mr-1"></i> Machine Plan</label>
+    {{-- no for="": it would open the hidden native select; a click opens select2 instead (script below) --}}
+    <label class="pv-plan-label"><i class="ft-layers mr-1"></i> Machine Plan</label>
     <select name="machine_plan_setting_id" id="machine_plan_setting_id" class="form-control">
         @foreach($planOptions as $planOption)
             <option value="{{ $planOption['id'] }}" data-plan="{{ json_encode($planOption) }}" {{ $planOption['available'] ? '' : 'disabled' }}
@@ -30,7 +31,7 @@
 <style>
     /* Picker: full width, select2 with search */
     .pv-plan-picker { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
-    .pv-plan-label { margin: 0; font-size: 12.5px; font-weight: 600; color: #475569; }
+    .pv-plan-label { margin: 0; font-size: 12.5px; font-weight: 600; color: #475569; cursor: pointer; }
     .pv-plan-picker .select2-container .select2-selection--single { height: 40px; border-radius: 8px; }
     .pv-plan-picker .select2-container .select2-selection__rendered { line-height: 38px; font-weight: 600; }
     .pv-plan-picker .select2-container .select2-selection__arrow { height: 38px; }
@@ -67,7 +68,9 @@
 
 <script>
     (function () {
-        function esc(t) { return $('<div>').text(t == null ? '' : t).html(); }
+        // Always the jQuery that select2 is on: the footer loads jQuery a second time (with select2)
+        function jq() { return window.jQuery; }
+        function esc(t) { return jq()('<div>').text(t == null ? '' : t).html(); }
 
         function jobOrderList(list) {
             if (!list || !list.length) return '<span class="pv-plan-muted">—</span>';
@@ -76,11 +79,38 @@
             }).join('');
         }
 
+        // Plan data of an option: set on render (AJAX) or the data-plan attribute (server-rendered)
+        function planOf(opt) {
+            if (!opt) return null;
+            if (opt._pvPlan) return opt._pvPlan;
+            try { return JSON.parse(opt.getAttribute('data-plan') || 'null'); } catch (e) { return null; }
+        }
+
+        // select2 rebuilt from the select's current options (with search)
+        // The page runs $('.select2').select2() on ready, which also hits select2's own box (class "select2")
+        // and draws a second, empty dropdown: drop any select2 put on those boxes
+        function dropStraySelect2() {
+            var $ = jq();
+            $('#voucherPlanPicker span.select2-hidden-accessible').each(function () {
+                try { $(this).select2('destroy'); } catch (e) { /* not a select2 */ }
+                $(this).removeClass('select2-hidden-accessible').removeAttr('data-select2-id aria-hidden tabindex');
+            });
+        }
+
+        function buildSelect2() {
+            var $ = jq(), $sel = $('#machine_plan_setting_id');
+            if (!$sel.length || !$.fn.select2) return;
+            dropStraySelect2();
+            if ($sel.hasClass('select2-hidden-accessible')) $sel.select2('destroy');
+            $('#voucherPlanPicker .select2-container').remove(); // leftovers of an earlier box
+            $sel.select2({ width: '100%', placeholder: 'Select Machine Plan' });
+        }
+
         // Card of the selected plan
         window.pvRenderPlanCard = function () {
-            var $card = $('#voucherPlanCard');
-            var $opt = $('#machine_plan_setting_id option:selected');
-            var plan = $opt.length ? $opt.data('plan') : null;
+            var $ = jq(), $card = $('#voucherPlanCard');
+            var sel = document.getElementById('machine_plan_setting_id');
+            var plan = sel && sel.selectedIndex >= 0 && sel.value ? planOf(sel.options[sel.selectedIndex]) : null;
             if (!plan || typeof plan !== 'object') { $card.hide().empty(); return; }
 
             var status = !plan.available
@@ -93,7 +123,7 @@
                 '<div class="pv-plan-head">' +
                     '<div class="pv-plan-title"><i class="ft-layers text-primary"></i> Machine Plan #' + esc(plan.id) + ' ' + status +
                         (plan.times ? '<span class="pv-plan-time"><i class="ft-clock"></i> ' + esc(plan.times) + '</span>' : '') + '</div>' +
-                    '<button type="button" class="btn btn-sm btn-primary pv-plan-logs-btn"><i class="ft-clipboard mr-1"></i> View Plan Logs</button>' +
+                    '<button type="button" class="btn btn-sm btn-primary pv-plan-logs-btn" data-url="' + esc(plan.logs_url || '') + '" data-title="Machine Plan #' + esc(plan.id) + ' – Logs"><i class="ft-clipboard mr-1"></i> View Plan Logs</button>' +
                 '</div>' +
                 '<div class="pv-plan-grid">' +
                     '<div><div class="pv-plan-field-label">Primary Job Orders</div>' + jobOrderList(plan.primary_job_orders) + '</div>' +
@@ -103,38 +133,59 @@
                         (plan.remarks ? '<div class="pv-plan-field-label mt-1">Remarks</div><div class="pv-plan-muted">' + esc(plan.remarks) + '</div>' : '') + '</div>' +
                 '</div>'
             ).show();
-            $card.find('.pv-plan-logs-btn').data('url', plan.logs_url).data('title', 'Machine Plan #' + plan.id + ' – Logs');
         };
 
         // Fill the picker from the get-machines-by-plant response; the picker shows only for several plans
         window.pvRenderPlanPicker = function (response) {
+            var $ = jq();
             var plans = (response && response.plans) || [];
-            var $sel = $('#machine_plan_setting_id');
-            $sel.empty();
-            $.each(plans, function (i, p) {
-                $sel.append($('<option></option>').val(p.id).text(p.label).prop('disabled', !p.available).data('plan', p));
-            });
-            if (response && response.machine_plan_setting) {
-                $sel.val(response.machine_plan_setting.id);
-            } else if (plans.length > 1) {
+            var sel = document.getElementById('machine_plan_setting_id');
+            if (!sel) return;
+            if ($(sel).hasClass('select2-hidden-accessible') && $.fn.select2) $(sel).select2('destroy');
+
+            sel.innerHTML = '';
+            var picked = response && response.machine_plan_setting ? String(response.machine_plan_setting.id) : '';
+            if (plans.length > 1 && !picked) {
                 // several plans and none chosen yet: ask for one instead of showing the first as picked
-                $sel.prepend($('<option value="">Select Machine Plan</option>')).val('');
+                sel.appendChild(new Option('Select Machine Plan', ''));
             }
-            $sel.trigger('change.select2');
+            plans.forEach(function (p) {
+                var opt = new Option(p.label, p.id);
+                opt.disabled = !p.available;
+                opt._pvPlan = p;
+                sel.appendChild(opt);
+            });
+            sel.value = picked;
+            if (sel.selectedIndex < 0 && sel.options.length) sel.selectedIndex = 0;
+
             $('#voucherPlanPicker').attr('style', plans.length > 1 ? '' : 'display: none !important;');
+            buildSelect2();
             window.pvRenderPlanCard();
         };
 
-        // Logs of the plan, view only (opened over the voucher)
-        $(document).off('click.pvPlanLogs').on('click.pvPlanLogs', '.pv-plan-logs-btn', function () {
-            var url = $(this).data('url');
-            if (url) openModal(this, url, $(this).data('title') || 'Machine Plan Logs', true, '95%');
-        });
+        // On DOM ready the footer's jQuery + select2 are loaded
+        document.addEventListener('DOMContentLoaded', function () {
+            var $ = jq();
 
-        $(document).off('change.pvPlanCard', '#machine_plan_setting_id').on('change.pvPlanCard', '#machine_plan_setting_id', function () { window.pvRenderPlanCard(); });
-        $(function () {
-            $('#machine_plan_setting_id').select2({ width: '100%' });
-            window.pvRenderPlanCard();
+            // Logs of the plan, view only (opened over the voucher)
+            $(document).off('click.pvPlanLabel').on('click.pvPlanLabel', '#voucherPlanPicker .pv-plan-label', function () {
+                var $sel = $('#machine_plan_setting_id');
+                if ($sel.hasClass('select2-hidden-accessible')) $sel.select2('open');
+            });
+
+            $(document).off('click.pvPlanLogs').on('click.pvPlanLogs', '.pv-plan-logs-btn', function () {
+                var url = $(this).attr('data-url');
+                if (url) openModal(this, url, $(this).attr('data-title') || 'Machine Plan Logs', true, '95%');
+            });
+
+            $(document).off('change.pvPlanCard', '#machine_plan_setting_id').on('change.pvPlanCard', '#machine_plan_setting_id', function () { window.pvRenderPlanCard(); });
+            // after the page's own ready code (its $('.select2').select2() call)
+            $(function () {
+                setTimeout(function () {
+                    buildSelect2();
+                    window.pvRenderPlanCard();
+                }, 0);
+            });
         });
     })();
 </script>

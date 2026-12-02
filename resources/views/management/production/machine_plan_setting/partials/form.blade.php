@@ -227,6 +227,13 @@
         }
 
         // ---------- Machines (one tab each) ----------
+        // Reason dropdowns as select2 (rows are added on the fly)
+        function initReasons($scope) {
+            $scope.find('select.mpl-reason').each(function () {
+                if (!$(this).data('select2')) $(this).select2({ width: '100%', placeholder: 'Select Reason', allowClear: true });
+            });
+        }
+
         function cell(cls, label, html) {
             return '<div class="mpl-cell ' + cls + '" data-label="' + label + '">' + html + '</div>';
         }
@@ -297,6 +304,7 @@
                 '</div>';
             });
             $box.html('<ul class="nav mpl-tabs" role="tablist">' + tabs + '</ul><div class="tab-content">' + panes + '</div>');
+            initReasons($box);
             $box.find('.tab-pane').each(function () { applyMachineState($(this)); refreshMachine($(this)); });
         }
 
@@ -584,6 +592,7 @@
             .on('click.mpf', '.mpl-slot .mpl-add', function () {
                 var $slot = $(this).closest('.mpl-slot'), $pane = $slot.closest('.tab-pane');
                 $slot.find('.mpl-rows').append(breakdownRow($pane.data('machine'), $pane.find('.mpl-slot').index($slot), {}));
+                initReasons($slot);
                 refreshMachine($pane);
                 $slot.find('.mpl-rows .mpl-row:last .mpl-from').focus();
             })

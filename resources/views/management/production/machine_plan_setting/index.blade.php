@@ -6,7 +6,7 @@
     <style>
         /* List actions menu (opened on <body>) */
         .mps-actions-btn { width: 34px; height: 34px; padding: 0; border-radius: 8px; }
-        .mps-actions.show .mps-actions-btn { background: #eef4ff; color: #3466c2; }
+        .mps-actions.is-open .mps-actions-btn { background: #eef4ff; color: #3466c2; }
         .mps-actions-menu { z-index: 1060; min-width: 200px; padding: 6px; border: 1px solid #e6ebf2; border-radius: 12px; background: #fff; box-shadow: 0 10px 30px rgba(16, 24, 40, .14); }
         .mps-actions-menu .mps-menu-title { padding: 6px 10px 8px; color: #94a3b8; font-size: 10.5px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
         .mps-actions-menu .dropdown-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: #334155; font-size: 13px; font-weight: 600; }
@@ -101,34 +101,53 @@
         $(document).ready(function() {
             filterationCommon(`{{ route('get.machine-plan-setting') }}`)
 
-            // Actions menu: a transformed / scrolling parent cuts a fixed menu, so it moves to <body> while open
-            $(document).on('shown.bs.dropdown', '.mps-actions', function () {
-                var $menu = $(this).children('.dropdown-menu');
-                $menu.data('mpsOwner', this).appendTo('body');
-                var r = $(this).children('.mps-actions-btn')[0].getBoundingClientRect();
+            // Actions menu: opens on click only. No .dropdown / Bootstrap: the theme (app-menu.js) opens every
+            // .dropdown on hover. While open the menu sits on <body>, so a scrolling / transformed parent can't cut it.
+            function mpsClose() {
+                $('body > .mps-actions-menu').each(function () {
+                    var owner = $(this).data('mpsOwner');
+                    $(this).removeClass('show').removeAttr('style');
+                    if (owner && document.body.contains(owner)) $(this).appendTo(owner);
+                    else $(this).remove(); // the list reloaded
+                });
+                $('.mps-actions.is-open').removeClass('is-open');
+            }
+
+            $(document).on('click', '.mps-actions-btn', function (e) {
+                e.preventDefault();
+                var owner = this.parentNode, wasOpen = $(owner).hasClass('is-open');
+                mpsClose();
+                if (wasOpen) return;
+
+                var $menu = $(owner).children('.mps-actions-menu');
+                $(owner).addClass('is-open');
+                $menu.data('mpsOwner', owner).appendTo('body').addClass('show');
+                var r = this.getBoundingClientRect();
                 var w = $menu.outerWidth(), h = $menu.outerHeight();
                 var top = r.bottom + 6;
                 if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6); // no room below: open above
-                // Placed with "right": the theme forces .dropdown-menu-right { left: auto !important }
                 var vw = document.documentElement.clientWidth;
-                var right = Math.max(8, Math.min(vw - r.right, vw - w - 8));
-                $menu.css({ position: 'fixed', top: top, right: right, left: 'auto', transform: 'none' });
+                var left = Math.max(8, Math.min(r.right - w, vw - w - 8));
+                $menu.css({ position: 'fixed', top: top, left: left, right: 'auto', transform: 'none' });
             });
-            $(document).on('hidden.bs.dropdown', '.mps-actions', function () {
-                var owner = this;
-                $('body > .mps-actions-menu').each(function () {
-                    if ($(this).data('mpsOwner') === owner) $(this).removeAttr('style').appendTo(owner);
-                });
+
+            // Outside click closes; an option closes after its own click ran (capture phase: nothing can stop it)
+            document.addEventListener('click', function (e) {
+                if (!$('.mps-actions.is-open').length || $(e.target).closest('.mps-actions-btn').length) return;
+                var $menu = $('body > .mps-actions-menu');
+                if ($menu.length && $menu[0].contains(e.target)) {
+                    if ($(e.target).closest('.dropdown-item').length) setTimeout(mpsClose, 0);
+                    return;
+                }
+                mpsClose();
+            }, true);
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') mpsClose();
             });
-            // The list reloads by AJAX: drop a menu left open on <body>
+            $(window).on('scroll resize', mpsClose);
+            $('#filteredData').on('scroll', mpsClose);
             $(document).ajaxComplete(function () {
-                $('body > .mps-actions-menu').filter(function () { return !$.contains(document, $(this).data('mpsOwner')); }).remove();
-            });
-            $(window).on('scroll resize', function () {
-                $('.mps-actions.show > .mps-actions-btn').dropdown('hide');
-            });
-            $('#filteredData').on('scroll', function () {
-                $('.mps-actions.show > .mps-actions-btn').dropdown('hide');
+                $('body > .mps-actions-menu').filter(function () { return !document.body.contains($(this).data('mpsOwner')); }).remove();
             });
         });
     </script>

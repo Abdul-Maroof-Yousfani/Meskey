@@ -45,8 +45,8 @@
     .mpl-dot.is-on { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .18); }
     .mpl-tabs .nav-link.is-machine-on { color: #15803d; }
     .mpl-tabs .nav-link.is-machine-off { color: #dc2626; }
-    .mpl-tabs .nav-link.is-machine-on.active { background: #f0fdf4; color: #15803d; }
-    .mpl-tabs .nav-link.is-machine-off.active { background: #fef2f2; color: #dc2626; }
+    .mpl-tabs .nav-link.is-machine-on.active { color: #15803d; }
+    .mpl-tabs .nav-link.is-machine-off.active { color: #dc2626; }
     .mpl-state-badge { padding: 1px 7px; border-radius: 10px; background: #fee2e2; color: #b91c1c; font-size: 10px; font-weight: 700; letter-spacing: .4px; }
     .mpl-state-badge.is-on { background: #dcfce7; color: #15803d; }
     .mpl-off-box { padding: 18px; border: 1px dashed #fecaca; border-radius: 12px; background: #fef2f2; color: #b91c1c; text-align: center; }
@@ -99,11 +99,12 @@
     .mpl-grid.mpl-grid-bd { grid-template-columns: 118px 118px 72px minmax(150px, 1.1fr) minmax(150px, 1.6fr) 36px; }
     .mpl-row { margin-bottom: 8px; padding: 8px 10px; border: 1px solid #eef2f7; border-radius: 10px; background: #f8fafc; }
     .mpl-cell { min-width: 0; }
+    .mpl-row .select2-container { width: 100% !important; }
     .mpl-cell::before { display: none; }
-    .mpl-row .form-control { width: 100%; height: 36px; border-radius: 8px; background-color: #fff; }
+    .mpl-row .form-control { width: 100%; height: 40px; border-radius: 8px; background-color: #fff; }
     .mpl-dur { font-size: 12.5px; font-weight: 700; color: #b45309; }
     .mpl-dur:empty::after { content: "--"; color: #cbd5e1; }
-    .mpl-remove { width: 34px; height: 34px; border: 1px solid #fde2e2; border-radius: 8px; background: #fff5f5; color: #dc3545; display: inline-flex; align-items: center; justify-content: center; }
+    .mpl-remove { width: 38px; height: 38px; border: 1px solid #fde2e2; border-radius: 8px; background: #fff5f5; color: #dc3545; display: inline-flex; align-items: center; justify-content: center; }
     .mpl-remove:hover { background: #dc3545; color: #fff; }
     .mpl-none { padding: 4px 2px 10px; color: #94a3b8; font-size: 12.5px; font-style: italic; }
     .mpl-add-btn { width: 100%; padding: 9px; border: 1px dashed #b6c8e6; border-radius: 10px; background: #f7faff; color: #3466c2; font-size: 13px; font-weight: 600; }

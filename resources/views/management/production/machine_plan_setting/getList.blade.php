@@ -86,12 +86,11 @@
                 </td>
                 <td class="text-right text-nowrap">
                     {{-- Actions menu: moved to <body> while open (index.blade.php script) so it is never cut --}}
-                    <div class="dropdown mps-actions d-inline-block">
-                        <button type="button" class="btn btn-sm btn-light mps-actions-btn" data-toggle="dropdown" data-display="static"
-                                aria-haspopup="true" aria-expanded="false" title="Actions">
+                    <div class="mps-actions d-inline-block">
+                        <button type="button" class="btn btn-sm btn-light mps-actions-btn" aria-haspopup="true" title="Actions">
                             <i class="ft-more-vertical"></i>
                         </button>
-                        <div class="dropdown-menu dropdown-menu-right mps-actions-menu">
+                        <div class="dropdown-menu mps-actions-menu">
                             <div class="mps-menu-title">Plan #{{ $row->id }}</div>
                             <a class="dropdown-item" href="javascript:;"
                                onclick="openModal(this,'{{ route('machine-plan-setting.logs', $row->id) }}','Manage Logs - {{ $row->plant->name ?? 'Plan #' . $row->id }} ({{ $row->date->format('d-m-Y') }})',false,'95%')">

@@ -960,7 +960,15 @@
 
         // Fill the Machine Plan picker; shown only when the plant has more than one plan that day
         function renderVoucherPlanPicker(response) {
-            // Picker + plan card live in partials/plan_picker.blade.php
+            // Picker + plan card live in partials/plan_picker.blade.php.
+            // Several plans: nothing is pre-picked (the server sends its first one), so the card shows only
+            // after the user picks; a plan already picked stays picked.
+            var plans = (response && response.plans) || [];
+            if (plans.length > 1) {
+                var picked = $('#machine_plan_setting_id').val();
+                var keep = picked && plans.some(function (p) { return String(p.id) === String(picked) && p.available; });
+                response = $.extend({}, response, { machine_plan_setting: keep ? { id: picked } : null });
+            }
             window.pvRenderPlanPicker(response);
         }
 
