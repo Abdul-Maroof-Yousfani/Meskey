@@ -29,6 +29,7 @@
    24. Database Backup (acl/database-backup, bk-*) - sirf mobile
    25. Dekh Confirmation view (sales/dekh-confirmation, dkc-*) - sirf mobile
    26. Pre Sale Dekh form (sales/pre-sale-inspection, psi-page) - sirf mobile
+   27. Company create / edit (acl/company, co-page) - mobile only
    ===================================================================== */
 
 /* #####################################################################
@@ -6784,5 +6785,187 @@ body.layout-dark .kyc-card .kyc-value.is-na {
         padding: 0;
         border-radius: 10px;
         font-size: 16px;
+    }
+}
+
+/* #####################################################################
+   27. Company create / edit (acl/company) - mobile only
+   ##################################################################### */
+@media (max-width: 767.98px) {
+    .co-page .co-settings-actions {
+        display: flex;
+        gap: 8px;
+        width: 100%;
+    }
+
+    .co-page .co-settings-actions .btn {
+        flex: 1 1 0;
+        min-height: 40px;
+        margin: 0 !important;
+    }
+
+    .co-page .btn-add-setting-to-group {
+        min-height: 36px;
+    }
+
+    /* Settings row: [Key] / [Type][delete] / [Value] */
+    #modal-sidebar .co-page table.sl-cards > tbody > tr > td.setting-value-cell,
+    #modal-sidebar2 .co-page table.sl-cards > tbody > tr > td.setting-value-cell {
+        order: 1;
+        flex: 0 0 100%;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    #modal-sidebar .co-page table.sl-cards > tbody > tr > td:has(.setting-type-input, .setting-type-select),
+    #modal-sidebar2 .co-page table.sl-cards > tbody > tr > td:has(.setting-type-input, .setting-type-select) {
+        flex: 1 1 0;
+        width: auto !important;
+        max-width: none !important;
+    }
+
+    #modal-sidebar .co-page table.sl-cards > tbody > tr > td:last-child:not(.setting-value-cell):not([colspan]):not(:has(button)),
+    #modal-sidebar2 .co-page table.sl-cards > tbody > tr > td:last-child:not(.setting-value-cell):not([colspan]):not(:has(button)) {
+        display: none;
+    }
+
+    #modal-sidebar .co-page table.sl-cards > tbody > tr > td:last-child:has(> .btn-delete-setting),
+    #modal-sidebar2 .co-page table.sl-cards > tbody > tr > td:last-child:has(> .btn-delete-setting) {
+        flex: 0 0 58px;
+        width: 58px !important;
+        max-width: 58px !important;
+    }
+
+    .co-page .btn-delete-setting {
+        width: 46px;
+        height: 38px;
+    }
+}
+
+/* Company Settings section (edit) */
+@media (max-width: 767.98px) {
+    .co-page .co-settings {
+        margin-top: 8px;
+    }
+
+    .co-page .co-settings > .co-settings-head {
+        padding: 0 0 12px !important;
+        border: 0 !important;
+        background: transparent !important;
+    }
+
+    .co-page .co-settings > .card-body {
+        padding: 0 !important;
+    }
+
+    /* Group pills: one scrollable row */
+    .co-page #settingGroupPills {
+        flex-wrap: nowrap;
+        width: 100%;
+        gap: 6px !important;
+        padding: 0 0 4px !important;
+        overflow-x: auto;
+        border: 0 !important;
+        background: transparent !important;
+        scrollbar-width: none;
+    }
+
+    .co-page #settingGroupPills::-webkit-scrollbar {
+        display: none;
+    }
+
+    .co-page #settingGroupPills .nav-link {
+        white-space: nowrap;
+        padding: 7px 14px !important;
+        border: 1px solid #e3e5ee;
+        border-radius: 20px !important;
+        background: #fff;
+        font-size: 12.5px !important;
+    }
+
+    .co-page #settingGroupPills .nav-link.active {
+        border-color: #7367f0;
+    }
+
+    /* Group card */
+    .co-page .setting-group-card.card {
+        margin-bottom: 14px !important;
+        padding: 12px 10px 4px;
+        border: 1px solid #e3e5ee !important;
+        border-radius: 14px !important;
+        background: #f6f7fb !important;
+    }
+
+    .co-page .setting-group-card > .card-header {
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 0 2px 10px !important;
+        border: 0 !important;
+        background: transparent !important;
+    }
+
+    .co-page .setting-group-card > .card-header > div:first-child {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .co-page .setting-group-card > .card-header > div:last-child,
+    .co-page .setting-group-card .btn-add-setting-to-group {
+        width: 100%;
+    }
+
+    .co-page .setting-group-card .btn-add-setting-to-group {
+        border-style: dashed;
+        border-radius: 10px;
+        background: #fff;
+    }
+
+    .co-page .setting-group-card .group-badge-count {
+        margin-left: auto !important;
+        border: 0 !important;
+        border-radius: 20px;
+    }
+
+    .co-page .setting-group-card .table-responsive {
+        overflow: visible;
+    }
+
+    /* Setting rows: white cards inside the grey group */
+    .co-page .setting-group-card table.sl-cards > tbody > tr {
+        border-color: #e8e9f0;
+        background: #fff !important;
+    }
+
+    /* Delete button: no "Action" label, sits next to Type */
+    .co-page table.sl-cards > tbody > tr > td:last-child:has(> .btn-delete-setting) {
+        display: flex !important;
+        align-items: flex-end;
+        justify-content: flex-end;
+    }
+
+    .co-page table.sl-cards > tbody > tr > td:last-child:has(> .btn-delete-setting)::before {
+        content: none !important;
+    }
+
+    .co-page .no-group-settings-row td {
+        padding: 14px 8px !important;
+        text-align: center !important;
+        font-size: 12.5px;
+    }
+
+    body.layout-dark .co-page #settingGroupPills .nav-link:not(.active),
+    body.layout-dark .co-page .setting-group-card .btn-add-setting-to-group,
+    body.layout-dark .co-page .setting-group-card table.sl-cards > tbody > tr {
+        border-color: #2f2f36;
+        background: #26262c !important;
+    }
+
+    body.layout-dark .co-page .setting-group-card.card {
+        border-color: #2f2f36 !important;
+        background: #202026 !important;
+    }
+
+    body.layout-dark .co-page .setting-group-card h6 {
+        color: #e4e4e8 !important;
     }
 }

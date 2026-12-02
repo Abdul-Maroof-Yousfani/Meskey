@@ -1,3 +1,4 @@
+<div class="tk-table-wrap">
 <table class="table m-0">
     <thead>
         <tr>
@@ -81,6 +82,16 @@
         @endif
     </tbody>
 </table>
+</div>
+
+{{-- Mobile cards --}}
+<div class="tkc-list">
+    @forelse ($companies as $row)
+        @include('management.acl.company.partials.mobile-card', ['row' => $row])
+    @empty
+        <div class="tkc-empty"><i class="ft-inbox"></i>No companies found</div>
+    @endforelse
+</div>
 {{-- <div id="paginationLinks">
     {{ $roles->links() }}
 </div> --}}

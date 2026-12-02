@@ -1,3 +1,5 @@
+{{-- Mobile form UI: mobile-ui.css sections 7, 23, 27 --}}
+<div class="tkf-page sl-page co-page">
 <form action="{{ route('company.store') }}" method="POST" id="ajaxSubmit" autocomplete="off">
   @csrf
   <input type="hidden" id="listRefresh" value="{{ route('get.company') }}" />
@@ -90,3 +92,4 @@
         $(this).parents('.custom-accordion').siblings('.sub-permissions').toggle('slow');
     })
 </script>
+</div>

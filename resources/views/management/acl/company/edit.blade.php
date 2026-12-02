@@ -1,3 +1,5 @@
+{{-- Mobile form UI: mobile-ui.css sections 7, 23, 27 --}}
+<div class="tkf-page sl-page co-page">
 <form method="POST" action="{{ route('company.update', $company->id) }}" id="ajaxSubmit" enctype="multipart/form-data" novalidate> 
 @method('PUT')
 <input type="hidden" id="listRefresh" value="{{ route('get.company') }}" />
@@ -84,15 +86,15 @@
     @endphp
 
     <div class="col-12 mt-2">
-        <div class="card border mb-3" style="border-radius: 8px; border-color: #d1d5db; box-shadow: 0 2px 6px rgba(0,0,0,0.06);">
-            <div class="card-header d-flex justify-content-between align-items-center py-2 px-3" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+        <div class="card border mb-3 co-settings" style="border-radius: 8px; border-color: #d1d5db; box-shadow: 0 2px 6px rgba(0,0,0,0.06);">
+            <div class="card-header co-settings-head d-flex justify-content-between align-items-center py-2 px-3" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
                 <div>
                     <h5 class="mb-0 font-weight-bold text-primary" style="font-size: 1rem;">
                         <i class="ft-sliders mr-1"></i> Company Settings
                     </h5>
                     <small class="text-muted">Manage company-specific feature flags and configuration keys groupwise</small>
                 </div>
-                <div>
+                <div class="co-settings-actions">
                     <button type="button" class="btn btn-sm btn-outline-primary" id="btnAddNewGroup" title="Add a new group category">
                         <i class="ft-folder-plus mr-1"></i> Add Group
                     </button>
@@ -787,4 +789,4 @@ $(document).ready(function() {
     updateGroupCounts();
 });
 </script>
-
+</div>
