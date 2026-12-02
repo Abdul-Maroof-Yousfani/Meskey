@@ -1,3 +1,5 @@
+{{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
+<div class="tkf-page sl-page tkf-view">
 <style>
     html,
     body {
@@ -206,7 +208,7 @@
                             <th>Truck No</th>
                         </tr>
                     </thead>
-                    <tbody id="siTableBody">
+                    <tbody id="siTableBody" class="si-view">
                         @php
                             $rowIndex = 0;
                         @endphp
@@ -758,3 +760,4 @@
         }
     }
 </script>
+</div>

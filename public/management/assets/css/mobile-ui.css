@@ -6490,6 +6490,23 @@ body.layout-dark .kyc-card .kyc-value.is-na {
         vertical-align: top;
     }
 
+    /* Sales Invoice view items: Packing (2), No of Bags (3) apni apni line; aakhir me Net Amount (12),
+       Line Desc (13), Truck No (14) poori line, khali aadhi jagah na rahe. Column badle to number bhi badlo. */
+    #modal-sidebar .sl-page table.sl-cards > tbody.si-view > tr > td:nth-child(2),
+    #modal-sidebar2 .sl-page table.sl-cards > tbody.si-view > tr > td:nth-child(2),
+    #modal-sidebar .sl-page table.sl-cards > tbody.si-view > tr > td:nth-child(3),
+    #modal-sidebar2 .sl-page table.sl-cards > tbody.si-view > tr > td:nth-child(3),
+    #modal-sidebar .sl-page table.sl-cards > tbody.si-view > tr > td:nth-child(12),
+    #modal-sidebar2 .sl-page table.sl-cards > tbody.si-view > tr > td:nth-child(12),
+    #modal-sidebar .sl-page table.sl-cards > tbody.si-view > tr > td:nth-child(13),
+    #modal-sidebar2 .sl-page table.sl-cards > tbody.si-view > tr > td:nth-child(13),
+    #modal-sidebar .sl-page table.sl-cards > tbody.si-view > tr > td:nth-child(14),
+    #modal-sidebar2 .sl-page table.sl-cards > tbody.si-view > tr > td:nth-child(14) {
+        flex: 0 0 100%;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
     .sl-page table.sl-cards > * > tr > [data-label]::before {
         content: attr(data-label);
         display: block;

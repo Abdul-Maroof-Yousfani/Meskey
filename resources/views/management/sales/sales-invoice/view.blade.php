@@ -158,7 +158,7 @@
                         <th>Truck No</th>
                     </tr>
                 </thead>
-                <tbody id="siTableBody">
+                <tbody id="siTableBody" class="si-view">
                     @forelse($sales_invoice->sales_invoice_data as $index => $data)
                     <tr id="row_{{ $index }}">
                         <td style="min-width: 200px;">
