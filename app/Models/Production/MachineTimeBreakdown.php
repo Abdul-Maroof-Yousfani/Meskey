@@ -14,6 +14,7 @@ class MachineTimeBreakdown extends Model
     protected $fillable = [
         'company_id',
         'production_voucher_machine_time_id',
+        'breakdown_type_id',
         'from',
         'to',
         'hours',
@@ -27,5 +28,10 @@ class MachineTimeBreakdown extends Model
     public function machineTime()
     {
         return $this->belongsTo(ProductionVoucherMachineTime::class, 'production_voucher_machine_time_id');
+    }
+
+    public function breakdownType()
+    {
+        return $this->belongsTo(\App\Models\Master\PlantBreakdownType::class, 'breakdown_type_id');
     }
 }

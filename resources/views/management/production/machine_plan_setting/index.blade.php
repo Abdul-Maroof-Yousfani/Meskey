@@ -3,6 +3,26 @@
     Machine Plan Setting List
 @endsection
 @section('content')
+    <style>
+        /* List actions menu (opened on <body>) */
+        .mps-actions-btn { width: 34px; height: 34px; padding: 0; border-radius: 8px; }
+        .mps-actions.show .mps-actions-btn { background: #eef4ff; color: #3466c2; }
+        .mps-actions-menu { z-index: 1060; min-width: 200px; padding: 6px; border: 1px solid #e6ebf2; border-radius: 12px; background: #fff; box-shadow: 0 10px 30px rgba(16, 24, 40, .14); }
+        .mps-actions-menu .mps-menu-title { padding: 6px 10px 8px; color: #94a3b8; font-size: 10.5px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
+        .mps-actions-menu .dropdown-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: #334155; font-size: 13px; font-weight: 600; }
+        .mps-actions-menu .dropdown-item:hover, .mps-actions-menu .dropdown-item:focus { background: #f1f5f9; color: #1e293b; }
+        .mps-actions-menu .dropdown-item.is-danger { color: #dc2626; }
+        .mps-actions-menu .dropdown-item.is-danger:hover { background: #fef2f2; color: #b91c1c; }
+        .mps-actions-menu .dropdown-divider { margin: 6px 4px; border-color: #eef2f7; }
+        .mps-menu-icon { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 14px; }
+        .mps-menu-icon.is-logs { background: #fff4e5; color: #b45309; }
+        .mps-menu-icon.is-edit { background: #eef4ff; color: #3466c2; }
+        .mps-menu-icon.is-delete { background: #fee2e2; color: #dc2626; }
+        .layout-dark .mps-actions-menu { background: #1e1e24; border-color: #33343d; }
+        .layout-dark .mps-actions-menu .dropdown-item { color: #cbd5e1; }
+        .layout-dark .mps-actions-menu .dropdown-item:hover { background: #26272e; color: #fff; }
+        .layout-dark .mps-actions-menu .dropdown-divider { border-color: #33343d; }
+    </style>
     <div class="content-wrapper">
         <section id="extended">
             @include('management.layouts.partials.mobile-page-head')
@@ -81,15 +101,26 @@
         $(document).ready(function() {
             filterationCommon(`{{ route('get.machine-plan-setting') }}`)
 
-            // List ka ⋯ actions menu: table scroll box (table-responsive) me kat-ta tha,
-            // is liye khulte waqt screen ke hisaab se position:fixed. Scroll/resize par band.
+            // Actions menu: a transformed / scrolling parent cuts a fixed menu, so it moves to <body> while open
             $(document).on('shown.bs.dropdown', '.mps-actions', function () {
                 var $menu = $(this).children('.dropdown-menu');
+                $menu.data('mpsOwner', this).appendTo('body');
                 var r = $(this).children('.mps-actions-btn')[0].getBoundingClientRect();
                 var w = $menu.outerWidth(), h = $menu.outerHeight();
-                var top = r.bottom + 4;
-                if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4); // neeche jagah nahi -> upar
-                $menu.css({ position: 'fixed', top: top, left: Math.max(8, r.right - w), right: 'auto', transform: 'none' });
+                var top = r.bottom + 6;
+                if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6); // no room below: open above
+                var left = Math.min(Math.max(8, r.right - w), window.innerWidth - w - 8);
+                $menu.css({ position: 'fixed', top: top, left: left, right: 'auto', transform: 'none' });
+            });
+            $(document).on('hidden.bs.dropdown', '.mps-actions', function () {
+                var owner = this;
+                $('body > .mps-actions-menu').each(function () {
+                    if ($(this).data('mpsOwner') === owner) $(this).removeAttr('style').appendTo(owner);
+                });
+            });
+            // The list reloads by AJAX: drop a menu left open on <body>
+            $(document).ajaxComplete(function () {
+                $('body > .mps-actions-menu').filter(function () { return !$.contains(document, $(this).data('mpsOwner')); }).remove();
             });
             $(window).on('scroll resize', function () {
                 $('.mps-actions.show > .mps-actions-btn').dropdown('hide');

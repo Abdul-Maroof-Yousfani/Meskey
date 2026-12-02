@@ -1275,6 +1275,7 @@ class ProductionVoucherController extends Controller
                                 'to' => $bd->to ? substr($bd->to, 0, 5) : '',
                                 'hours' => $bd->hours,
                                 'remarks' => $bd->remarks ?? '',
+                                'breakdown_type_id' => $bd->breakdown_type_id,
                             ];
                         }
                     }
@@ -1300,6 +1301,7 @@ class ProductionVoucherController extends Controller
                                 'to' => $bd->to ? substr($bd->to, 0, 5) : '',
                                 'hours' => $bd->hours,
                                 'remarks' => $bd->remarks ?? '',
+                                'breakdown_type_id' => $bd->breakdown_type_id,
                             ];
                         }
                     }
@@ -1456,6 +1458,7 @@ class ProductionVoucherController extends Controller
                                 $slotBreakdownTos = $request->input("slot_breakdown_to.{$machineId}.{$index}", []);
                                 $slotBreakdownHours = $request->input("slot_breakdown_hours.{$machineId}.{$index}", []);
                                 $slotBreakdownRemarks = $request->input("slot_breakdown_remarks.{$machineId}.{$index}", []);
+                                $slotBreakdownTypes = $request->input("slot_breakdown_type.{$machineId}.{$index}", []);
 
                                 if (is_array($slotBreakdownFroms) && !empty($slotBreakdownFroms)) {
                                     foreach ($slotBreakdownFroms as $bIdx => $bFrom) {
@@ -1479,6 +1482,7 @@ class ProductionVoucherController extends Controller
                                                 'to' => $bTo,
                                                 'hours' => $bHours,
                                                 'remarks' => $slotBreakdownRemarks[$bIdx] ?? null,
+                                                'breakdown_type_id' => ($slotBreakdownTypes[$bIdx] ?? null) ?: null,
                                             ]);
                                         }
                                     }
@@ -2255,6 +2259,7 @@ class ProductionVoucherController extends Controller
                                 $slotBreakdownTos = $request->input("slot_breakdown_to.{$machineId}.{$index}", []);
                                 $slotBreakdownHours = $request->input("slot_breakdown_hours.{$machineId}.{$index}", []);
                                 $slotBreakdownRemarks = $request->input("slot_breakdown_remarks.{$machineId}.{$index}", []);
+                                $slotBreakdownTypes = $request->input("slot_breakdown_type.{$machineId}.{$index}", []);
 
                                 if (is_array($slotBreakdownFroms) && !empty($slotBreakdownFroms)) {
                                     foreach ($slotBreakdownFroms as $bIdx => $bFrom) {
@@ -2278,6 +2283,7 @@ class ProductionVoucherController extends Controller
                                                 'to' => $bTo,
                                                 'hours' => $bHours,
                                                 'remarks' => $slotBreakdownRemarks[$bIdx] ?? null,
+                                                'breakdown_type_id' => ($slotBreakdownTypes[$bIdx] ?? null) ?: null,
                                             ]);
                                         }
                                     }

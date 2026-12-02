@@ -265,7 +265,7 @@ class MachinePlanSettingController extends Controller
         $items = $plan->items->keyBy('id');
 
         $rows = collect((array) $request->input('breakdowns', []))
-            ->map(fn ($list, $itemId) => collect((array) $list)->filter(fn ($r) => !empty($r['from']) || !empty($r['to']))->values())
+            ->map(fn ($list, $itemId) => collect((array) $list)->filter(fn ($r) => !empty($r['from']) || !empty($r['to']) || !empty($r['breakdown_type_id']))->values())
             ->filter(fn ($list, $itemId) => $items->has($itemId));
         $plantRows = collect((array) $request->input('plant_breakdowns', []))
             ->filter(fn ($r) => !empty($r['breakdown_type_id']) || !empty($r['from']) || !empty($r['to']))
@@ -354,6 +354,7 @@ class MachinePlanSettingController extends Controller
                     MachineTimeBreakdown::create([
                         'company_id' => $plan->company_id,
                         'production_voucher_machine_time_id' => $itemId,
+                        'breakdown_type_id' => $this->breakdownTypeId($row['breakdown_type_id'] ?? null),
                         'from' => $row['from'],
                         'to' => $row['to'],
                         'hours' => self::hoursBetween($row['from'], $row['to']),
@@ -467,6 +468,7 @@ class MachinePlanSettingController extends Controller
                                 'to' => $b->to ? substr($b->to, 0, 5) : '',
                                 'hours' => $b->hours,
                                 'remarks' => $b->remarks,
+                                'breakdown_type_id' => $b->breakdown_type_id,
                             ])->values()->all()
                             : [],
                     ])
@@ -609,6 +611,7 @@ class MachinePlanSettingController extends Controller
         $froms = (array) $request->input("slot_breakdown_from.{$machineId}.{$slotIndex}", []);
         $tos = (array) $request->input("slot_breakdown_to.{$machineId}.{$slotIndex}", []);
         $remarks = (array) $request->input("slot_breakdown_remarks.{$machineId}.{$slotIndex}", []);
+        $types = (array) $request->input("slot_breakdown_type.{$machineId}.{$slotIndex}", []);
 
         foreach ($froms as $b => $from) {
             $to = $tos[$b] ?? null;
@@ -618,6 +621,7 @@ class MachinePlanSettingController extends Controller
             MachineTimeBreakdown::create([
                 'company_id' => $plan->company_id,
                 'production_voucher_machine_time_id' => $itemId,
+                'breakdown_type_id' => $this->breakdownTypeId($types[$b] ?? null),
                 'from' => $from,
                 'to' => $to ?: null,
                 'hours' => $to ? self::hoursBetween($from, $to) : null,
@@ -671,6 +675,15 @@ class MachinePlanSettingController extends Controller
     }
 
     /** Minutes from start to end; an end before the start runs past midnight. */
+    /** Breakdown reason id if it exists, otherwise null */
+    private function breakdownTypeId($id): ?int
+    {
+        static $ids = null;
+        $ids ??= array_map('intval', PlantBreakdownType::pluck('id')->all());
+
+        return $id && in_array((int) $id, $ids, true) ? (int) $id : null;
+    }
+
     private static function minutesBetween($start, $end): int
     {
         [$from, $to] = self::range($start, $end);

@@ -85,27 +85,29 @@
                     @endif
                 </td>
                 <td class="text-right text-nowrap">
-                    {{-- Saare actions ⋯ menu me (menu position:fixed - index.blade.php script, table scroll me kat-ta nahi) --}}
+                    {{-- Actions menu: moved to <body> while open (index.blade.php script) so it is never cut --}}
                     <div class="dropdown mps-actions d-inline-block">
                         <button type="button" class="btn btn-sm btn-light mps-actions-btn" data-toggle="dropdown" data-display="static"
                                 aria-haspopup="true" aria-expanded="false" title="Actions">
                             <i class="ft-more-vertical"></i>
                         </button>
-                        <div class="dropdown-menu dropdown-menu-right">
+                        <div class="dropdown-menu dropdown-menu-right mps-actions-menu">
+                            <div class="mps-menu-title">Plan #{{ $row->id }}</div>
                             <a class="dropdown-item" href="javascript:;"
                                onclick="openModal(this,'{{ route('machine-plan-setting.logs', $row->id) }}','Manage Logs - {{ $row->plant->name ?? 'Plan #' . $row->id }} ({{ $row->date->format('d-m-Y') }})',false,'95%')">
-                                <i class="ft-clipboard mr-1 text-warning"></i> Manage Logs
+                                <span class="mps-menu-icon is-logs"><i class="ft-clipboard"></i></span> Manage Logs
                             </a>
                             @canAccess('machine-plan-setting-edit')
                                 <a class="dropdown-item" href="javascript:;"
                                    onclick="openModal(this,'{{ route('machine-plan-setting.edit', $row->id) }}','Edit Machine Plan',false,'95%')">
-                                    <i class="ft-edit mr-1 text-info"></i> Edit
+                                    <span class="mps-menu-icon is-edit"><i class="ft-edit"></i></span> Edit
                                 </a>
                             @endcanAccess
                             @canAccess('machine-plan-setting-delete')
-                                <a class="dropdown-item text-danger" href="javascript:;"
+                                <div class="dropdown-divider"></div>
+                                <a class="dropdown-item is-danger" href="javascript:;"
                                    onclick="deletemodal('{{ route('machine-plan-setting.destroy', $row->id) }}','{{ route('get.machine-plan-setting') }}')">
-                                    <i class="ft-trash-2 mr-1"></i> Delete
+                                    <span class="mps-menu-icon is-delete"><i class="ft-trash-2"></i></span> Delete
                                 </a>
                             @endcanAccess
                         </div>

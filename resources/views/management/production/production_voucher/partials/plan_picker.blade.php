@@ -28,27 +28,40 @@
 <div id="voucherPlanCard" class="pv-plan-card" style="display: none;"></div>
 
 <style>
-    .pv-plan-picker { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
-    .pv-plan-label { margin: 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: #475569; }
-    .pv-plan-picker select { height: 38px; font-weight: 600; }
+    /* Picker: full width, select2 with search */
+    .pv-plan-picker { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .pv-plan-label { margin: 0; font-size: 12.5px; font-weight: 600; color: #475569; }
+    .pv-plan-picker .select2-container .select2-selection--single { height: 40px; border-radius: 8px; }
+    .pv-plan-picker .select2-container .select2-selection__rendered { line-height: 38px; font-weight: 600; }
+    .pv-plan-picker .select2-container .select2-selection__arrow { height: 38px; }
     .pv-plan-note { color: #64748b; font-size: 12px; }
-    .pv-plan-card { border: 1px solid #dbe4f0; border-left: 4px solid #3466c2; border-radius: 10px; background: #f8fbff; padding: 12px 14px; margin-bottom: 12px; }
-    .pv-plan-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-    .pv-plan-title { font-weight: 700; font-size: 14px; color: #1f2d3d; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-    .pv-plan-time { font-size: 12px; font-weight: 600; color: #3466c2; background: #eef4ff; border-radius: 12px; padding: 2px 10px; }
-    .pv-plan-status { font-size: 11px; font-weight: 700; border-radius: 12px; padding: 2px 9px; }
+
+    /* Card of the selected plan */
+    .pv-plan-card { margin-bottom: 16px; border: 1px solid #dbe4f0; border-radius: 12px; background: #fff; box-shadow: 0 1px 3px rgba(16, 24, 40, .05); overflow: hidden; }
+    .pv-plan-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #e3ebf7; background: linear-gradient(90deg, #eef4ff 0%, #f8fbff 100%); }
+    .pv-plan-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 14.5px; font-weight: 700; color: #1f3f7a; }
+    .pv-plan-title > i { width: 30px; height: 30px; border-radius: 8px; background: #fff; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(16, 24, 40, .08); }
+    .pv-plan-time { padding: 3px 10px; border-radius: 12px; background: #fff; color: #3466c2; font-size: 12px; font-weight: 600; }
+    .pv-plan-status { padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; }
     .pv-plan-status.is-open { background: #dcfce7; color: #15803d; }
     .pv-plan-status.is-linked { background: #e0e7ff; color: #3730a3; }
     .pv-plan-status.is-done { background: #fee2e2; color: #b91c1c; }
-    .pv-plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 16px; }
-    .pv-plan-field-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: #7b8794; margin-bottom: 3px; }
+    .pv-plan-logs-btn { border-radius: 8px; font-weight: 600; }
+    .pv-plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; padding: 14px 16px; }
+    .pv-plan-grid > div { padding: 10px 12px; border: 1px solid #eef2f7; border-radius: 10px; background: #f8fafc; }
+    .pv-plan-field-label { margin-bottom: 6px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: #7b8794; }
     .pv-plan-jo { font-size: 13px; font-weight: 600; color: #1f2d3d; line-height: 1.35; }
+    .pv-plan-jo + .pv-plan-jo { margin-top: 6px; }
     .pv-plan-jo small { display: block; font-weight: 400; color: #64748b; }
-    .pv-plan-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; border-radius: 12px; padding: 2px 9px; margin: 0 4px 4px 0; }
+    .pv-plan-chip { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px 4px 0; padding: 3px 9px; border-radius: 12px; font-size: 12px; font-weight: 600; }
     .pv-plan-chip.is-on { background: #dcfce7; color: #15803d; }
     .pv-plan-chip.is-off { background: #fee2e2; color: #b91c1c; }
     .pv-plan-muted { color: #94a3b8; font-size: 12px; }
-    .layout-dark .pv-plan-card { background: #1a1a1a; border-color: #404040; border-left-color: #3466c2; }
+
+    .layout-dark .pv-plan-card { background: #1e1e24; border-color: #33343d; }
+    .layout-dark .pv-plan-head { background: #1b2433; border-color: #2c4a6b; }
+    .layout-dark .pv-plan-title > i, .layout-dark .pv-plan-time { background: #26272e; }
+    .layout-dark .pv-plan-grid > div { background: #26272e; border-color: #33343d; }
     .layout-dark .pv-plan-title, .layout-dark .pv-plan-jo { color: #e2e8f0; }
 </style>
 
@@ -107,6 +120,7 @@
                 // several plans and none chosen yet: ask for one instead of showing the first as picked
                 $sel.prepend($('<option value="">Select Machine Plan</option>')).val('');
             }
+            $sel.trigger('change.select2');
             $('#voucherPlanPicker').attr('style', plans.length > 1 ? '' : 'display: none !important;');
             window.pvRenderPlanCard();
         };
@@ -118,6 +132,9 @@
         });
 
         $(document).off('change.pvPlanCard', '#machine_plan_setting_id').on('change.pvPlanCard', '#machine_plan_setting_id', function () { window.pvRenderPlanCard(); });
-        $(function () { window.pvRenderPlanCard(); });
+        $(function () {
+            $('#machine_plan_setting_id').select2({ width: '100%' });
+            window.pvRenderPlanCard();
+        });
     })();
 </script>

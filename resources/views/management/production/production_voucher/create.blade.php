@@ -2851,6 +2851,7 @@
                     <div class="col-md-3 px-1">
                         <label style="font-size:11px; color:#666; margin-bottom:2px;">Remarks</label>
                         <input type="text" name="slot_breakdown_remarks[${machineId}][${slotIdx}][]" class="form-control form-control-sm slot-breakdown-remarks" value="${remarksVal}" placeholder="Remarks...">
+                        <input type="hidden" name="slot_breakdown_type[${machineId}][${slotIdx}][]" class="slot-breakdown-type" value="${bd.breakdown_type_id || ''}">
                     </div>
                     <div class="col-md-1 px-1 text-center pt-3">
                         <button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeSlotBreakdownRow(this, ${machineId})" title="Delete Breakdown"><i class="fa fa-trash"></i></button>
@@ -2916,6 +2917,7 @@
                     `slot_breakdown_hours[${machineId}][${slotIdx}][]`);
                 $(this).find('.slot-breakdown-remarks').attr('name',
                     `slot_breakdown_remarks[${machineId}][${slotIdx}][]`);
+                $(this).find('.slot-breakdown-type').attr('name', `slot_breakdown_type[${machineId}][${slotIdx}][]`);
             });
         }
 

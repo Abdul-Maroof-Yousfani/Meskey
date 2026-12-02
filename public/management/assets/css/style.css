@@ -1572,3 +1572,106 @@ th {
         display: none;
     }
 }
+
+/* =====================================================================
+   Universal tabs (every Bootstrap .nav-tabs): segmented pill look.
+   Low specificity on purpose: page-specific tab styles still win.
+   Skipped: vertical tabs (.nav-left / .nav-right) and the notification panel.
+   ===================================================================== */
+.nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  max-width: 100%;
+  margin-bottom: 16px;
+  padding: 5px;
+  overflow-x: auto;
+  border: 1px solid #e8ecf3;
+  border-radius: 14px;
+  background: #f4f6fa;
+  scrollbar-width: thin;
+}
+
+.nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)).nav-justified,
+.nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)).w-100 {
+  display: flex;
+}
+
+.nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-item {
+  flex-shrink: 0;
+  margin-bottom: 0;
+}
+
+.nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #6b7280;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+
+.nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-link:hover {
+  background: rgba(255, 255, 255, .65);
+  color: #111827;
+}
+
+.nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-link.active,
+.nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-item.show .nav-link {
+  border: 0;
+  background: #fff;
+  color: #111827;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, .1), 0 1px 2px rgba(16, 24, 40, .04);
+}
+
+.nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-link.disabled {
+  color: #b6bdc8;
+}
+
+/* Count badges inside a tab: soft colours */
+.nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-link .badge {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #e5e7eb;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-link.active .badge { background: #ffedd5; color: #c2410c; }
+.nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-link .badge-success { background: #dcfce7; color: #15803d; }
+.nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-link .badge-danger { background: #fee2e2; color: #b91c1c; }
+.nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-link .badge-info,
+.nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-link .badge-primary { background: #e0e7ff; color: #3730a3; }
+
+.layout-dark .nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) {
+  border-color: #33343d;
+  background: #1e1e24;
+}
+
+.layout-dark .nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-link { color: #a1a1aa; }
+
+.layout-dark .nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-link:hover {
+  background: rgba(255, 255, 255, .05);
+  color: #f4f4f5;
+}
+
+.layout-dark .nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-link.active,
+.layout-dark .nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-item.show .nav-link {
+  background: #2c2d35;
+  color: #fff;
+  box-shadow: none;
+}
+
+.layout-dark .nav-tabs:where(:not(.nav-left, .nav-right, .notification-nav-tabs .nav-tabs)) .nav-link .badge {
+  background: #3a3b44;
+  color: #e4e4e7;
+}
