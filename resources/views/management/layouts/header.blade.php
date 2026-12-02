@@ -651,6 +651,14 @@
                         
                         // Check if we have a new notification to show on Desktop
                         if (res.latest && res.latest.id !== previousLatestId) {
+                            // New Output QC Alert (when Pusher is off, this is how it arrives): loud alarm
+                            if (window.meskeyAlarm && /^\s*QC Alert\b/.test(res.latest.message || '')) {
+                                window.meskeyAlarm.ring({
+                                    title: 'Output QC Alert',
+                                    clean_text: res.latest.message,
+                                    url: "{{ \Illuminate\Support\Facades\Route::has('production-output-alert.index') ? route('production-output-alert.index') : '' }}"
+                                });
+                            }
                             if ("Notification" in window && Notification.permission === "granted") {
                                 let desktopNoti = new Notification("Meskey", {
                                     body: res.latest.message
@@ -864,6 +872,9 @@
                 var isRecipient = !data.user_ids || data.user_ids.length === 0 || data.user_ids.map(Number).includes(currentUserId);
 
                 if (isRecipient) {
+                    // Loud alarm for important alerts (e.g. Output QC Alert): partials/notification_alarm.blade.php
+                    if (window.meskeyAlarm) window.meskeyAlarm.handle(data);
+
                     var count = parseInt($('#notification-badge-count').text()) || 0;
                     $('#notification-badge-count').text(count + 1).show();
 
@@ -931,3 +942,6 @@
         }, 1000);
     });
 </script>
+
+{{-- Loud alarm for important real-time notifications (Output QC Alert) --}}
+@include('management.layouts.partials.notification_alarm')
