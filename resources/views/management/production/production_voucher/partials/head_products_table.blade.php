@@ -53,15 +53,16 @@
 <table class="table table-bordered mb-0" style="table-layout: fixed; width: 100%;">
     <thead>
         <tr>
-            <th style="width: 18%; min-width: 150px;">Commodity</th>
+            <th style="width: 14%; min-width: 140px;">Commodity</th>
             <th style="width: 8%; min-width: 75px;">No of Bags</th>
             <th style="width: 8%; min-width: 80px;">Packed in (KG)</th>
+            <th style="width: 7%; min-width: 75px;" title="Packed in (KG) as per the Job Order (read-only, saved)">JO Packed in (KG)</th>
             <th style="width: 9%; min-width: 80px;">Qty (kg)</th>
             <th style="width: 8%; min-width: 80px;">Avg Weight/Bag</th>
             <th style="width: 7%; min-width: 65px;">Yield %</th>
-            <th style="width: 11%; min-width: 105px;">Storage</th>
-            <th style="width: 10%; min-width: 95px;">Brand</th>
-            <th style="width: 11%; min-width: 105px;">Job Order</th>
+            <th style="width: 10%; min-width: 100px;">Storage</th>
+            <th style="width: 9%; min-width: 90px;">Brand</th>
+            <th style="width: 10%; min-width: 100px;">Job Order</th>
             <th style="width: 5%; min-width: 65px;">Remarks</th>
             <th style="width: 5%; min-width: 65px; text-align: center;">Actions</th>
         </tr>
@@ -105,10 +106,12 @@
                     $optSize = $joPacking->bag_size ?? '';
                     $optQty = $joPacking->total_kgs ?? (($optBags && $optSize) ? ($optBags * $optSize) : '');
                     $optBrand = $joPacking->brand_id ?? '';
+                    // All brands of the job order (its packing items): the row brand must be one of them
+                    $optBrandIds = $jobOrder->relationLoaded('packingItems') ? $jobOrder->packingItems->pluck('brand_id')->filter()->unique()->implode(',') : '';
                     $isSelected = ($selectedJobOrderId == $jobOrder->id) ? 'selected' : '';
                     $pName = $jobOrder->product->name ?? '';
                     $displayText = $jobOrder->job_order_no . ($jobOrder->ref_no ? ' (' . $jobOrder->ref_no . ')' : '') . ($pName ? ' - ' . $pName : '');
-                    $html .= '<option value="' . e($jobOrder->id) . '" data-no-of-bags="' . e($optBags) . '" data-bag-size="' . e($optSize) . '" data-qty="' . e($optQty) . '" data-brand-id="' . e($optBrand) . '" ' . $isSelected . '>' . e($displayText) . '</option>';
+                    $html .= '<option value="' . e($jobOrder->id) . '" data-no-of-bags="' . e($optBags) . '" data-bag-size="' . e($optSize) . '" data-qty="' . e($optQty) . '" data-brand-id="' . e($optBrand) . '" data-brand-ids="' . e($optBrandIds) . '" ' . $isSelected . '>' . e($displayText) . '</option>';
                 }
                 return $html;
             };
@@ -157,8 +160,9 @@
                         <input type="number" name="output_bag_size[]" class="form-control" step="0.01" min="0.01"
                             value="{{ $output->bag_size ?? '' }}">
                     </td>
+                    <td><input type="number" name="output_actual_bag_size[]" class="form-control output-packed-display" readonly tabindex="-1" value="{{ $output->actual_bag_size ?? '' }}" title="Packed in (KG) as per the Job Order"></td>
                     <td>
-                        <input type="number" name="output_qty[]" class="form-control" step="0.01" min="0.01"
+                        <input type="number" name="output_qty[]" class="form-control" step="0.01" min="0"
                             value="{{ $output->qty ?? '' }}">
                     </td>
                     <td>
@@ -232,9 +236,10 @@
                             $renderedHeadJobOrderIds[] = $jo->id;
                         }
                         $targetProdId = $prod ? $prod->id : ($jo->product_id ?? '');
-                        $bags = $jobOrderPacking->no_of_bags ?? '';
+                        // No. of bags and qty start at 0 (not the job order's planned values); packing size and brand come from the job order
+                        $bags = 0;
                         $size = $jobOrderPacking->bag_size ?? '';
-                        $qty = $jobOrderPacking->total_kgs ?? (($bags && $size) ? ($bags * $size) : '');
+                        $qty = 0;
                         $brandId = $jobOrderPacking->brand_id ?? '';
                     @endphp
                     <tr>
@@ -250,8 +255,9 @@
                             <input type="number" name="output_bag_size[]" class="form-control" step="0.01" min="0.01"
                                 value="{{ $size }}">
                         </td>
+                    <td><input type="number" name="output_actual_bag_size[]" class="form-control output-packed-display" readonly tabindex="-1" value="{{ $size }}" title="Packed in (KG) as per the Job Order"></td>
                         <td>
-                            <input type="number" name="output_qty[]" class="form-control" step="0.01" min="0.01"
+                            <input type="number" name="output_qty[]" class="form-control" step="0.01" min="0"
                                 value="{{ $qty }}">
                         </td>
                         <td>
@@ -314,13 +320,14 @@
                             <input type="hidden" name="job_order_packing_item_id[]" value="">
                         </td>
                         <td>
-                            <input type="number" name="output_no_of_bags[]" class="form-control" step="1" min="0" value="">
+                            <input type="number" name="output_no_of_bags[]" class="form-control" step="1" min="0" value="0">
                         </td>
                         <td>
                             <input type="number" name="output_bag_size[]" class="form-control" step="0.01" min="0.01" value="">
                         </td>
+                    <td><input type="number" name="output_actual_bag_size[]" class="form-control output-packed-display" readonly tabindex="-1" value="" title="Packed in (KG) as per the Job Order"></td>
                         <td>
-                            <input type="number" name="output_qty[]" class="form-control" step="0.01" min="0.01" value="">
+                            <input type="number" name="output_qty[]" class="form-control" step="0.01" min="0" value="0">
                         </td>
                         <td>
                             <input type="number" name="output_avg_weight_per_bag[]" class="form-control" step="0.01" min="0.01" readonly value="">
@@ -390,8 +397,9 @@
                 <td>
                     <input type="number" name="output_bag_size[]" class="form-control" step="0.01" min="0.01" value="">
                 </td>
+                    <td><input type="number" name="output_actual_bag_size[]" class="form-control output-packed-display" readonly tabindex="-1" value="" title="Packed in (KG) as per the Job Order"></td>
                 <td>
-                    <input type="number" name="output_qty[]" class="form-control" step="0.01" min="0.01" value="">
+                    <input type="number" name="output_qty[]" class="form-control" step="0.01" min="0" value="">
                 </td>
                 <td>
                     <input type="number" name="output_avg_weight_per_bag[]" class="form-control" step="0.01" min="0.01" readonly value="">
@@ -439,6 +447,7 @@
                 <input type="number" name="commodity_total_no_of_bags[]" class="form-control" step="1" min="0" readonly>
             </td>
             <td></td>
+            <td></td>
             <td>
                 <input type="number" name="commodity_total_qty[]" class="form-control" step="0.01" min="0.01" readonly>
             </td>
@@ -449,7 +458,7 @@
             <td colspan="5"></td>
         </tr>
         <tr class="ant-table-placeholder {{ $renderedRowCount > 0 ? 'd-none' : '' }}">
-            <td colspan="11" class="ant-table-cell text-center py-4">
+            <td colspan="12" class="ant-table-cell text-center py-4">
                 <div class="my-1">
                     <svg width="64" height="41" viewBox="0 0 64 41" xmlns="http://www.w3.org/2000/svg">
                         <g transform="translate(0 1)" fill="none" fill-rule="evenodd">
@@ -479,8 +488,9 @@
         <td>
             <input type="number" name="output_bag_size[]" class="form-control" step="0.01" min="0.01" value="">
         </td>
+                    <td><input type="number" name="output_actual_bag_size[]" class="form-control output-packed-display" readonly tabindex="-1" value="" title="Packed in (KG) as per the Job Order"></td>
         <td>
-            <input type="number" name="output_qty[]" class="form-control" step="0.01" min="0.01" value="">
+            <input type="number" name="output_qty[]" class="form-control" step="0.01" min="0" value="">
         </td>
         <td>
             <input type="number" name="output_avg_weight_per_bag[]" class="form-control" step="0.01" min="0.01" readonly value="">

@@ -118,6 +118,14 @@
                                 <th class="text-uppercase bg-light">Total Output Qty</th>
                                 <td class="font-weight-bold text-success">{{ number_format($productionVoucher->produced_qty_kg ?? 0, 2) }} KG</td>
                             </tr>
+                            @php
+                                $netDifference = $productionVoucher->net_difference
+                                    ?? round((float) $productionVoucher->net_total_input - (float) $productionVoucher->net_total_output, 2);
+                            @endphp
+                            <tr>
+                                <th class="text-uppercase bg-light">Difference (Input - Output)</th>
+                                <td class="font-weight-bold {{ $netDifference > 0 ? 'text-danger' : 'text-success' }}">{{ number_format($netDifference, 2) }} KG</td>
+                            </tr>
                             <tr>
                                 <th class="text-uppercase bg-light">Status</th>
                                 <td>
@@ -176,14 +184,16 @@
                     <table class="table table-bordered pv-info-table mb-0">
                         <thead>
                             <tr class="section-header">
-                                <th colspan="5" class="text-center py-1">PRODUCTION OUTPUTS</th>
+                                <th colspan="7" class="text-center py-1">PRODUCTION OUTPUTS</th>
                             </tr>
                             <tr class="bg-light text-center">
-                                <th width="30%">Product</th>
-                                <th width="20%">Storage Location</th>
-                                <th width="20%">Brand</th>
-                                <th width="15%">Quantity (KG)</th>
-                                <th width="15%">Remarks</th>
+                                <th width="24%">Product</th>
+                                <th width="16%">Storage Location</th>
+                                <th width="14%">Brand</th>
+                                <th width="10%">Packed in (KG)</th>
+                                <th width="10%" title="Packed in (KG) as per the Job Order">JO Packed in (KG)</th>
+                                <th width="12%">Quantity (KG)</th>
+                                <th width="14%">Remarks</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -194,12 +204,14 @@
                                     <td>{{ $out->product->name ?? 'N/A' }}</td>
                                     <td>{{ $out->storageLocation->name ?? 'N/A' }}</td>
                                     <td>{{ $out->brand->name ?? '-' }}</td>
+                                    <td class="text-right">{{ is_numeric($out->bag_size) ? number_format((float) $out->bag_size, 2) : ($out->bag_size ?: '-') }}</td>
+                                    <td class="text-right">{{ $out->actual_bag_size !== null ? number_format((float) $out->actual_bag_size, 2) : '-' }}</td>
                                     <td class="text-right font-weight-bold">{{ number_format($out->qty ?? 0, 2) }}</td>
                                     <td>{{ $out->remarks ?? '-' }}</td>
                                 </tr>
                             @endforeach
                             <tr class="bg-light font-weight-bold">
-                                <td colspan="3" class="text-right"><strong>Total Output:</strong></td>
+                                <td colspan="5" class="text-right"><strong>Total Output:</strong></td>
                                 <td class="text-right font-weight-bold text-success">{{ number_format($totalOutput, 2) }} KG</td>
                                 <td></td>
                             </tr>

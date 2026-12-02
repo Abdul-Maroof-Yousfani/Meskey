@@ -481,6 +481,8 @@ class ProductionVoucherController extends Controller
                 'bag_size' => $optSize,
                 'qty' => $optQty,
                 'brand_id' => $optBrand,
+                // All brands of the job order (its packing items): the row brand must be one of them
+                'brand_ids' => $jo->packingItems->pluck('brand_id')->filter()->unique()->values()->all(),
             ];
         })->values();
 
@@ -1525,6 +1527,7 @@ class ProductionVoucherController extends Controller
                 $outputProductIds = $request->input('output_product_id', []);
                 $outputNoOfBags = $request->input('output_no_of_bags', []);
                 $outputBagSizes = $request->input('output_bag_size', []);
+                $outputActualBagSizes = $request->input('output_actual_bag_size', []); // JO's Packed in (KG), read-only on the form
                 $outputAvgWeights = $request->input('output_avg_weight_per_bag', []);
                 $outputStorageLocations = $request->input('output_arrival_sub_location_id', []);
                 $outputBrandIds = $request->input('output_brand_id', []);
@@ -1567,6 +1570,7 @@ class ProductionVoucherController extends Controller
                             'qty' => $actualQty,
                             'no_of_bags' => !empty($outputNoOfBags[$index]) ? (int) $outputNoOfBags[$index] : null,
                             'bag_size' => !empty($outputBagSizes[$index]) ? $outputBagSizes[$index] : null,
+                            'actual_bag_size' => isset($outputActualBagSizes[$index]) && is_numeric($outputActualBagSizes[$index]) ? $outputActualBagSizes[$index] : null,
                             'avg_weight_per_bag' => !empty($outputAvgWeights[$index]) ? $outputAvgWeights[$index] : null,
                             'arrival_sub_location_id' => !empty($outputStorageLocations[$index]) ? $outputStorageLocations[$index] : null,
                             'brand_id' => !empty($outputBrandIds[$index]) ? $outputBrandIds[$index] : null,
@@ -1645,6 +1649,8 @@ class ProductionVoucherController extends Controller
 
             // Link the day's plan, breakdown, analyses and analysis requests of this plant to this voucher
             $this->linkSameDayRecords($productionVoucher);
+
+            $this->saveNetDifference($productionVoucher);
 
             DB::commit();
 
@@ -2330,6 +2336,7 @@ class ProductionVoucherController extends Controller
                 $outputProductIds = $request->input('output_product_id', []);
                 $outputNoOfBags = $request->input('output_no_of_bags', []);
                 $outputBagSizes = $request->input('output_bag_size', []);
+                $outputActualBagSizes = $request->input('output_actual_bag_size', []); // JO's Packed in (KG), read-only on the form
                 $outputAvgWeights = $request->input('output_avg_weight_per_bag', []);
                 $outputStorageLocations = $request->input('output_arrival_sub_location_id', []);
                 $outputBrandIds = $request->input('output_brand_id', []);
@@ -2370,6 +2377,7 @@ class ProductionVoucherController extends Controller
                             'qty' => $actualQty,
                             'no_of_bags' => !empty($outputNoOfBags[$index]) ? (int) $outputNoOfBags[$index] : null,
                             'bag_size' => !empty($outputBagSizes[$index]) ? $outputBagSizes[$index] : null,
+                            'actual_bag_size' => isset($outputActualBagSizes[$index]) && is_numeric($outputActualBagSizes[$index]) ? $outputActualBagSizes[$index] : null,
                             'avg_weight_per_bag' => !empty($outputAvgWeights[$index]) ? $outputAvgWeights[$index] : null,
                             'arrival_sub_location_id' => !empty($outputStorageLocations[$index]) ? $outputStorageLocations[$index] : null,
                             'brand_id' => !empty($outputBrandIds[$index]) ? $outputBrandIds[$index] : null,
@@ -2457,6 +2465,8 @@ class ProductionVoucherController extends Controller
             // Records of an old plant / date leave this voucher; the day's free records are linked by time
             $dayPlans->relinkMismatchedRecords($productionVoucher);
             $this->linkSameDayRecords($productionVoucher);
+
+            $this->saveNetDifference($productionVoucher);
 
             DB::commit();
 
@@ -3269,6 +3279,15 @@ class ProductionVoucherController extends Controller
             'productionVoucher',
             'qcGroups'
         ));
+    }
+
+    /** Difference = Total Input - Total Output (KG), from the voucher's saved totals (not from the browser). */
+    private function saveNetDifference(ProductionVoucher $productionVoucher): void
+    {
+        $productionVoucher->refresh();
+        $productionVoucher->update([
+            'net_difference' => round((float) $productionVoucher->net_total_input - (float) $productionVoucher->net_total_output, 2),
+        ]);
     }
 
     public function show($id)

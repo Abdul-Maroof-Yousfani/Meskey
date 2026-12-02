@@ -622,7 +622,7 @@
 
 
              <div class="row my-2">
-                                    <div class="col-md-6">
+                                    <div class="col-md-4">
                                         <div class="row header-heading-sepration w-100 mx-auto mb-1 align-items-center"
                                             style="background-color: #93c3f2;">
                                             <div class="col-md-12">
@@ -633,7 +633,7 @@
                                             <input type="text" name="net_total_input" value="{{ $productionVoucher->net_total_input }}" class="form-control" readonly>
                                         </div>
                                     </div>
-                                    <div class="col-md-6">
+                                    <div class="col-md-4">
                                         <div class="row header-heading-sepration w-100 mx-auto mb-1 align-items-center"
                                             style="background-color: #93c3f2;">
                                             <div class="col-md-12">
@@ -642,6 +642,18 @@
                                         </div>
                                         <div id="productionTotalOutputTable">
                                             <input type="text" name="net_total_output" value="{{ $productionVoucher->net_total_output }}" class="form-control" readonly>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="row header-heading-sepration w-100 mx-auto mb-1 align-items-center"
+                                            style="background-color: #93c3f2;">
+                                            <div class="col-md-12">
+                                                <h6 class="m-0">Difference (Input - Output)</h6>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <input type="text" name="net_difference" id="net_difference" class="form-control" readonly
+                                                value="{{ $productionVoucher->net_difference ?? round((float) $productionVoucher->net_total_input - (float) $productionVoucher->net_total_output, 2) }}">
                                         </div>
                                     </div>
                                 </div>
@@ -1918,10 +1930,16 @@
 
         var clone = $originalRow.clone();
         
-        // Clear input values in cloned row (but keep readonly fields empty)
-        clone.find('input[type="number"]:not([readonly]), input[type="text"]:not([readonly])').val('');
-        clone.find('textarea').val('');
-        clone.find('input[readonly]').val(''); // Clear readonly fields too
+        if (isOutputRow) {
+            // Duplicate an output row: everything is copied except No. of Bags, Qty, Avg Weight/Bag and Yield
+            clone.find('input[name="output_no_of_bags[]"], input[name="output_qty[]"], input[name="output_avg_weight_per_bag[]"], input[name="output_yield[]"]').val('');
+        } else {
+            // Clear input values in cloned row (but keep readonly fields empty)
+            clone.find('input[type="number"]:not([readonly]), input[type="text"]:not([readonly])').val('');
+            clone.find('textarea').val('');
+            clone.find('input[readonly]').val(''); // Clear readonly fields too
+        }
+        var origPackingItemId = $originalRow.find('input[name="job_order_packing_item_id[]"]').val() || '';
         clone.find('input[name="output_qty[]"]').removeData('manual-change'); // Reset manual change flag
 
         if (isOutputRow) {
@@ -1946,7 +1964,7 @@
                     $newSelect.val(origOutputProductId);
                 }
                 $firstTd.empty().append($newSelect);
-                $firstTd.append('<input type="hidden" name="job_order_packing_item_id[]" value="">');
+                $firstTd.append($('<input type="hidden" name="job_order_packing_item_id[]">').val(origPackingItemId));
             }
         }
 
@@ -2377,7 +2395,8 @@
         if (tbody.length === 0) return;
         
         let totalQty = 0;
-        const dataRows = tbody.find('tr').not('#inputTotalRow').not(':last');
+        // Every input row counts (only the Total row is left out; ':last' used to drop the last input row too)
+            const dataRows = tbody.find('tr').not('#inputTotalRow');
 
         if (dataRows.length === 0) {
             const totalRow = tbody.find('#inputTotalRow, tr:last');
@@ -2482,7 +2501,9 @@
                     const calculatedQty = noOfBags * bagSize;
                     qtyInput.val(roundToTwo(calculatedQty));
                 } else if (noOfBags === 0 || bagSize === 0) {
-                    qtyInput.val('');
+                    // No. of Bags empty (new or copied row) -> Qty empty; Bags 0 (e.g. a JO row) -> Qty 0
+                    var $qRow = qtyInput.closest('tr');
+                    qtyInput.val($qRow.find('input[name="output_no_of_bags[]"]').val() === '' ? '' : 0);
                 }
             }
             
@@ -2565,7 +2586,9 @@
                     const calculatedQty = noOfBags * bagSize;
                     qtyInput.val(roundToTwo(calculatedQty));
                 } else if (noOfBags === 0 || bagSize === 0) {
-                    qtyInput.val('');
+                    // No. of Bags empty (new or copied row) -> Qty empty; Bags 0 (e.g. a JO row) -> Qty 0
+                    var $qRow = qtyInput.closest('tr');
+                    qtyInput.val($qRow.find('input[name="output_no_of_bags[]"]').val() === '' ? '' : 0);
                 }
             }
 
@@ -2691,7 +2714,9 @@
                         const calculatedQty = noOfBags * bagSize;
                         qtyInput.val(roundToTwo(calculatedQty));
                     } else if (noOfBags === 0 || bagSize === 0) {
-                        qtyInput.val('');
+                        // No. of Bags empty (new or copied row) -> Qty empty; Bags 0 (e.g. a JO row) -> Qty 0
+                        var $qRow = qtyInput.closest('tr');
+                        qtyInput.val($qRow.find('input[name="output_no_of_bags[]"]').val() === '' ? '' : 0);
                     }
                 }
                 
@@ -2757,6 +2782,8 @@
         // Total Output is from total sum of by product Qty (kg) and Head Products Qty (kg)
         const totalOutput = roundToTwo(getTotalOutputs());
         $('input[name="net_total_output"]').val(totalOutput);
+        // Difference = Total Input - Total Output
+        $('#net_difference').val(roundToTwo((parseFloat($('input[name="net_total_input"]').val()) || 0) - totalOutput));
 
         const labourRate = parseFloat($('#production_labour_charges_per_kg').val()) || 0;
         const calcLabour = roundToTwo(totalOutput * labourRate);
@@ -2880,16 +2907,13 @@
             const qty = selectedOption.data('qty');
             const brandId = selectedOption.data('brand-id');
 
-            if (noOfBags !== undefined && noOfBags !== '') {
-                $row.find('input[name="output_no_of_bags[]"]').val(noOfBags);
-            }
             if (bagSize !== undefined && bagSize !== '') {
                 $row.find('input[name="output_bag_size[]"]').val(bagSize);
             }
-            if (qty !== undefined && qty !== '') {
-                $row.find('input[name="output_qty[]"]').val(qty).removeData('manual-change');
-            } else if (noOfBags && bagSize) {
-                $row.find('input[name="output_qty[]"]').val(roundToTwo(parseFloat(noOfBags) * parseFloat(bagSize))).removeData('manual-change');
+            // Head / B2 / By Products: picking a JO sets No. of Bags and Qty to 0 (not the job order's planned values)
+            if ($(this).val()) {
+                $row.find('input[name="output_no_of_bags[]"]').val(0);
+                $row.find('input[name="output_qty[]"]').val(0).removeData('manual-change');
             }
             if (brandId) {
                 const $brandSelect = $row.find('select[name="output_brand_id[]"]');
@@ -2950,7 +2974,8 @@
                             .attr('data-no-of-bags', jo.no_of_bags !== null && jo.no_of_bags !== undefined ? jo.no_of_bags : '')
                             .attr('data-bag-size', jo.bag_size !== null && jo.bag_size !== undefined ? jo.bag_size : '')
                             .attr('data-qty', jo.qty !== null && jo.qty !== undefined ? jo.qty : '')
-                            .attr('data-brand-id', jo.brand_id !== null && jo.brand_id !== undefined ? jo.brand_id : '');
+                            .attr('data-brand-id', jo.brand_id !== null && jo.brand_id !== undefined ? jo.brand_id : '')
+                            .attr('data-brand-ids', Array.isArray(jo.brand_ids) ? jo.brand_ids.join(',') : '');
                         if (isSelected) {
                             $opt.prop('selected', true);
                         }
@@ -3019,7 +3044,7 @@
 
         if (hasAny) {
             let valid = true;
-            if (noOfBagsVal === '' || noOfBags <= 0) {
+            if (noOfBagsVal === '' || noOfBags < 0) { // 0 is allowed
                 noOfBagsInput.addClass('is-invalid');
                 valid = false;
             } else {
@@ -3033,7 +3058,7 @@
                 bagSizeInput.removeClass('is-invalid');
             }
 
-            if (qtyVal === '' || qty <= 0) {
+            if (qtyVal === '' || qty < 0) { // 0 is allowed
                 qtyInput.addClass('is-invalid');
                 valid = false;
             } else {
@@ -3078,7 +3103,7 @@
 
             if (hasAny) {
                 let missing = [];
-                if (noOfBagsVal === '' || noOfBags <= 0) {
+                if (noOfBagsVal === '' || noOfBags < 0) { // 0 is allowed
                     noOfBagsInput.addClass('is-invalid');
                     missing.push('No of Bags');
                     if (!firstInvalid) firstInvalid = noOfBagsInput;
@@ -3094,7 +3119,7 @@
                     bagSizeInput.removeClass('is-invalid');
                 }
 
-                if (qtyVal === '' || qty <= 0) {
+                if (qtyVal === '' || qty < 0) { // 0 is allowed
                     qtyInput.addClass('is-invalid');
                     missing.push('Qty (kg)');
                     if (!firstInvalid) firstInvalid = qtyInput;
@@ -3932,4 +3957,6 @@
     });
 </script>
     @include('management.production.production_voucher.partials.rm_qc_inputs_script')
+    @include('management.production.production_voucher.partials.job_order_unique_script')
+    @include('management.production.production_voucher.partials.confirm_save_script')
 @endsection

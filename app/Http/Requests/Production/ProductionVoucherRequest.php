@@ -129,11 +129,16 @@ class ProductionVoucherRequest extends FormRequest
             'output_qty.*' => [
                 'nullable',
                 'numeric',
-                'min:0.01'
+                'min:0' // 0 allowed (head products start at 0); a 0 row is not saved as an output
             ],
             'output_no_of_bags.*' => [
                 'nullable',
                 'integer',
+                'min:0'
+            ],
+            'output_actual_bag_size.*' => [ // JO's Packed in (KG), read-only on the form
+                'nullable',
+                'numeric',
                 'min:0'
             ],
             'output_bag_size.*' => [
@@ -238,6 +243,9 @@ class ProductionVoucherRequest extends FormRequest
                 $hasQty = (!is_null($qty) && $qty !== '' && (float)$qty > 0);
 
                 if ($hasBags || $hasSize || $hasQty) {
+                    // No. of Bags and Qty may be 0; they are missing only when left empty
+                    $hasBags = !is_null($bags) && $bags !== '' && (float)$bags >= 0;
+                    $hasQty = !is_null($qty) && $qty !== '' && (float)$qty >= 0;
                     $prodName = 'Row ' . ($index + 1);
                     if (!empty($outputProductIds[$index])) {
                         $prod = \App\Models\Product::find($outputProductIds[$index]);

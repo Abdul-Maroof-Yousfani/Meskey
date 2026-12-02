@@ -25,6 +25,7 @@ class ProductionOutput extends Model
         'cost_type',
         'no_of_bags',
         'bag_size',
+        'actual_bag_size',
         'avg_weight_per_bag',
         'arrival_sub_location_id',
         'brand_id',

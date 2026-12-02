@@ -26,6 +26,7 @@ class ProductionVoucher extends Model
         'sub_location_id',
         'net_total_input',
         'net_total_output',
+        'net_difference',
         'labour_charges_per_kg',
         'total_labour_charges',
         'labour_deduction',
