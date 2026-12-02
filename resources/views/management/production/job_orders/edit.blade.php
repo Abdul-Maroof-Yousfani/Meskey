@@ -897,6 +897,7 @@
 </table>
 
 @include('management.production.partials.packing_duplicate')
+@include('management.production.job_orders.partials.spec_lock_script')
 <script>
     $(document).ready(function () {
         // Remove all existing event handlers to prevent multiple bindings when modal is loaded multiple times
@@ -934,6 +935,27 @@
         let isInitialJorLoad = true;
         let isInitialEoLoad = true;
 
+        // Saved job order: apply its request / export order spec lock.
+        // Request -> its specs (frozen). Export order -> its specs, keeping saved values (capped on save).
+        (function () {
+            var lock = @json($specLock ?? null);
+            if (!lock || !lock.mode) return;
+            var saved = {};
+            $('#productSpecs tbody tr').each(function () {
+                saved[String($(this).find('input[name$="[product_slab_type_id]"]').val())] = $(this).find('.spec-value-input').val();
+            });
+            var specs = lock.specs.map(function (s) {
+                var copy = $.extend({}, s);
+                if (lock.mode === 'eo' && saved.hasOwnProperty(String(s.product_slab_type_id))) {
+                    copy.spec_value = saved[String(s.product_slab_type_id)];
+                }
+                return copy;
+            });
+            $('#specificationsSection').show();
+            buildSpecsTable(specs);
+            window.setJobOrderSpecLock(lock);
+        })();
+
         // Job Order Request selection change
         $('#jobOrderRequestSelect').off('change.jobOrderEdit').on('change.jobOrderEdit', function() {
             let id = $(this).val();
@@ -945,6 +967,7 @@
                 if (!isInitialJorLoad) {
                     $('#exportOrderSelect').val('').trigger('change.select2');
                     $('#export-order-quantity-info').html('').hide();
+                    window.setJobOrderSpecLock(null);
                 }
                 isInitialJorLoad = false;
                 updateFumigationRequirement();
@@ -1017,10 +1040,13 @@
                     if (data.product_id) {
                         $('#mainProductSelect').val(data.product_id).trigger('change.select2');
                         $('#specificationsSection').show();
-                        if (data.specifications && data.specifications.length > 0) {
+                        if (data.spec_lock && data.spec_lock.mode) {
+                            buildSpecsTable(data.spec_lock.specs);
+                        } else if (data.specifications && data.specifications.length > 0) {
                             buildSpecsTable(data.specifications);
                         }
                     }
+                    window.setJobOrderSpecLock(data.spec_lock);
                     if (data.packing_items && data.packing_items.length > 0) {
                         addPackingRowsFromJobOrderRequest(data.packing_items);
                     }
@@ -1044,6 +1070,9 @@
                 $('#mainProductSelect').prop('disabled', false);
                 $('#mainProductSelect').next('.select2-container').css('pointer-events', '');
                 $('#hidden_product_id').remove();
+                if (!$('#jobOrderRequestSelect').val()) {
+                    window.setJobOrderSpecLock(null);
+                }
                 updateFumigationRequirement();
                 return;
             }
@@ -1074,6 +1103,7 @@
                 if (!isInitialEoLoad) {
                     // Set and lock product
                     if (data.product_id) {
+                        window.setJobOrderSpecLock(data.spec_lock);
                         $('#mainProductSelect').val(data.product_id).trigger('change');
                         $('#mainProductSelect').prop('disabled', true);
                         $('#mainProductSelect').next('.select2-container').css('pointer-events', 'none');
@@ -1090,9 +1120,13 @@
                         $('#hidden_product_id').val(data.product_id);
                     }
 
-                    setTimeout(function() {
-                        buildSpecsTable(data.specifications);
-                    }, 900);
+                    // Export order specs (value can only be lowered); none -> product specs loaded by the change above
+                    window.setJobOrderSpecLock(data.spec_lock);
+                    if (data.spec_lock && data.spec_lock.mode) {
+                        $('#specificationsSection').show();
+                        buildSpecsTable(data.spec_lock.specs);
+                        window.applyJobOrderSpecLock();
+                    }
 
                     // Inspection By from Export Order
                     if (Array.isArray(data.inspection_company_id) && data.inspection_company_id.length > 0) {
@@ -1592,6 +1626,8 @@
         // Product selection change
         $('#mainProductSelect').off('change.jobOrderEdit').on('change.jobOrderEdit', function () {
             var productId = $(this).val();
+            // Specs locked by a Job Order Request / Export Order stay as they are
+            if (window.jobOrderSpecLock && window.jobOrderSpecLock.mode) return;
             if (productId) {
                 $.get('{{ route("get.product_specs", "") }}/' + productId, function (data) {
                     $('#productSpecs').html(data);

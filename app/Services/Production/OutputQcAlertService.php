@@ -34,7 +34,13 @@ class OutputQcAlertService
         $analysis->loadMissing(['jobOrders', 'items.slabs', 'plant', 'analysisRequest']);
         $jobOrderId = $analysis->jobOrders->first()?->id ?? $analysis->analysisRequest?->job_order_id;
         $checklist = $this->checklist($analysis, $jobOrderId);
-        $differences = collect($checklist)->where('status', 'warn')->count();
+
+        // Only slab types with "Send Alert" checked (Product Slab Type master, e.g. Moisture) raise an alert
+        $alertSlabTypeIds = $this->alertSlabTypeIds();
+        $differences = collect($checklist)
+            ->where('status', 'warn')
+            ->filter(fn($row) => in_array((int) $row['slab_type_id'], $alertSlabTypeIds, true))
+            ->count();
 
         $alert = ProductionOutputAlert::where('production_analysis_id', $analysis->id)->latest('id')->first();
 
@@ -86,7 +92,7 @@ class OutputQcAlertService
 
     /**
      * QC Checklist of the analysis against the job order specs.
-     * Max (or no type): result <= spec is ok; Min: result >= spec is ok. Otherwise a difference.
+     * result <= spec is ok (green), result > spec is a difference (yellow); min/max type is not used.
      */
     public function checklist(ProductionAnalysis $analysis, $jobOrderId): array
     {
@@ -117,17 +123,23 @@ class OutputQcAlertService
             ->all();
     }
 
+    /** Slab types that have "Send Alert" checked (Product Slab Type master). */
+    private function alertSlabTypeIds(): array
+    {
+        return \App\Models\Master\ProductSlabType::where('send_alert', true)
+            ->pluck('id')
+            ->map(fn($id) => (int) $id)
+            ->all();
+    }
+
     private function status($result, $specValue, $valueType): string
     {
         if (!is_numeric($result) || !is_numeric($specValue)) {
             return 'none';
         }
 
-        $ok = strtolower((string) $valueType) === 'min'
-            ? (float) $result >= (float) $specValue
-            : (float) $result <= (float) $specValue;
-
-        return $ok ? 'ok' : 'warn';
+        // Same rule for every spec (min/max not used): up to the spec value is ok, above it is a difference
+        return (float) $result <= (float) $specValue ? 'ok' : 'warn';
     }
 
     private function specText($spec): string
@@ -136,9 +148,7 @@ class OutputQcAlertService
             return 'No spec';
         }
 
-        $type = $spec->value_type ? ucfirst($spec->value_type) . ' ' : '';
-
-        return $type . $spec->spec_value . ($spec->uom ? ' ' . $spec->uom : '');
+        return $spec->spec_value . ($spec->uom ? ' ' . $spec->uom : '');
     }
 
     /** Active users of the alert's company who have its plant assigned. */

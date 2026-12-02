@@ -115,9 +115,11 @@ class ProductionMachineAnalysisController extends Controller
             // The request's own voucher for now; once the readings are saved the analysis is linked to the voucher that fits it
             $matchingVoucherId = $analysisReq?->production_voucher_id;
 
-            // Output tab is fixed to the job order product; the analysis keeps that product (else the input tab product)
-            $outputProductId = $analysisReq?->outputProductId();
-            $finalProductId = $outputProductId ?: ($request->input('items.0.product_id') ?: $request->product_id);
+            // Output product is chosen by the user (not fixed to the job order product).
+            // The analysis keeps the Output tab product if one is chosen, else the Input tab product.
+            $outputProductId = null;
+            $finalProductId = $this->outputTabProductId($request->items ?? [])
+                ?: ($request->input('items.0.product_id') ?: $request->product_id);
 
             // Create Parent Record
             $analysis = ProductionMachineAnalysis::create([
@@ -301,9 +303,11 @@ class ProductionMachineAnalysisController extends Controller
                 $analysisReq = \App\Models\Production\ProductionAnalysisRequest::find($request->analysis_request_id);
             }
 
-            // Output tab is fixed to the job order product; the analysis keeps that product (else the input tab product)
-            $outputProductId = $analysisReq?->outputProductId();
-            $finalProductId = $outputProductId ?: ($request->input('items.0.product_id') ?: $request->product_id);
+            // Output product is chosen by the user (not fixed to the job order product).
+            // The analysis keeps the Output tab product if one is chosen, else the Input tab product.
+            $outputProductId = null;
+            $finalProductId = $this->outputTabProductId($request->items ?? [])
+                ?: ($request->input('items.0.product_id') ?: $request->product_id);
 
             // Update Parent Record
             $analysis->update([
@@ -399,6 +403,18 @@ class ProductionMachineAnalysisController extends Controller
      * Save one item per tab (input / output) with its QC values.
      * An output tab left empty is not saved.
      */
+    /** Product chosen on the Output tab of the form (null if none). */
+    private function outputTabProductId(array $rows): ?int
+    {
+        foreach ($rows as $row) {
+            if (($row['analysis_type'] ?? null) === 'output' && !empty($row['product_id'])) {
+                return (int) $row['product_id'];
+            }
+        }
+
+        return null;
+    }
+
     private function saveItems(ProductionMachineAnalysis $analysis, array $rows, ?int $outputProductId = null): void
     {
         foreach ($rows as $row) {
@@ -433,7 +449,7 @@ class ProductionMachineAnalysisController extends Controller
     /**
      * Products and QC slabs of the Input / Output tabs.
      * Input: RM QC products of the request (or all products), chosen freely.
-     * Output: fixed to the job order product of the request.
+     * Output: chosen by the user (not fixed to the job order product); nothing pre-selected on create.
      */
     private function tabProductData($analysisRequest, ?ProductionMachineAnalysis $analysis = null): array
     {
@@ -442,19 +458,17 @@ class ProductionMachineAnalysisController extends Controller
 
         $rmQcIds = $analysisRequest ? $analysisRequest->rmQcProductIds() : [];
 
+        // Create: nothing pre-selected. Edit: the products saved on the analysis.
         $inputProductId = $inputItem?->product_id ?: $analysis?->product_id;
-        if (!$analysis && count($rmQcIds) === 1) {
-            $inputProductId = $rmQcIds[0];
-        }
 
-        $outputFixedId = $analysisRequest?->outputProductId();
-        $outputProductId = $outputFixedId ?: $outputItem?->product_id;
+        // Output product is chosen by the user (no longer fixed to the job order product)
+        $outputProductId = $outputItem?->product_id;
 
         return [
             'inputProducts' => \App\Models\Production\ProductionAnalysisRequest::inputProductOptions($analysisRequest, $inputProductId),
             'outputProducts' => getFinishGoodProducts($outputProductId),
             'fromRmQc' => !empty($rmQcIds),
-            'outputFixed' => (bool) $outputFixedId,
+            'outputFixed' => false,
             'productIds' => ['input' => $inputProductId, 'output' => $outputProductId],
             'slabTypes' => [
                 'input' => $this->slabTypesFor($inputProductId, $inputItem),

@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\Validator;
 
 /**
  * Machine Plan Setting: which machines of a plant run, and when, for a job order on a date.
- * Saving with several job orders creates one plan per job order (same machines and times).
+ * Saving with several (primary) job orders and plants creates one plan per job order and plant,
+ * each with its own plant's machines and times. An optional secondary job order is stored on each plan.
  * Plans may share the same time slots. Breakdowns are added afterwards from "Manage Logs".
  */
 class MachinePlanSettingController extends Controller
@@ -38,12 +39,13 @@ class MachinePlanSettingController extends Controller
     {
         $plans = MachinePlanSetting::with([
             'plant.arrivalLocation', 'plant.companyLocation', 'companyLocation', 'productionVoucher', 'user',
-            'jobOrder.product', 'items.machine', 'items.breakdowns',
+            'jobOrder.product', 'secondaryJobOrder.product', 'items.machine', 'items.breakdowns',
         ])
             ->when($request->filled('search'), function ($q) use ($request) {
                 $term = '%' . $request->search . '%';
                 $q->where(function ($sq) use ($term) {
                     $sq->whereHas('jobOrder', fn ($j) => $j->where('job_order_no', 'like', $term))
+                        ->orWhereHas('secondaryJobOrder', fn ($j) => $j->where('job_order_no', 'like', $term))
                         ->orWhereHas('plant', fn ($p) => $p->where('name', 'like', $term))
                         ->orWhereHas('productionVoucher', fn ($v) => $v->where('prod_no', 'like', $term));
                 });
@@ -78,29 +80,37 @@ class MachinePlanSettingController extends Controller
         return view('management.production.machine_plan_setting.create', compact('companyLocations', 'plants', 'breakdownTypes'));
     }
 
-    /** One plan per selected job order, each with the same machines and time slots. */
+    /**
+     * One plan per selected (primary) job order and plant: 2 job orders x 2 plants = 4 plans.
+     * Each plan gets its own plant's machines and time slots; the secondary job order goes on every plan.
+     */
     public function store(MachinePlanSettingRequest $request)
     {
         $jobOrderIds = array_values(array_unique(array_filter(array_map('intval', (array) $request->job_order_ids))));
+        $plantIds = $request->plantIds();
 
         DB::beginTransaction();
         try {
-            foreach ($jobOrderIds as $jobOrderId) {
-                $plan = MachinePlanSetting::create([
-                    'company_id' => $request->company_id,
-                    'company_location_id' => $request->company_location_id,
-                    'date' => $request->date,
-                    'plant_id' => $request->plant_id,
-                    'job_order_id' => $jobOrderId,
-                    'remarks' => $request->remarks,
-                    'user_id' => auth()->user()->id,
-                ]);
+            foreach ($plantIds as $plantId) {
+                $plan = null;
+                foreach ($jobOrderIds as $jobOrderId) {
+                    $plan = MachinePlanSetting::create([
+                        'company_id' => $request->company_id,
+                        'company_location_id' => $request->company_location_id,
+                        'date' => $request->date,
+                        'plant_id' => $plantId,
+                        'job_order_id' => $jobOrderId,
+                        'secondary_job_order_id' => $request->secondary_job_order_id ?: null,
+                        'remarks' => $request->remarks,
+                        'user_id' => auth()->user()->id,
+                    ]);
 
-                $this->saveMachineSlots($plan, $request);
+                    $this->saveMachineSlots($plan, $request);
+                }
+
+                // Overall plant breakdown: one per plant and day, shared by the day's plans
+                $this->savePlantBreakdown($plan, $request);
             }
-
-            // Overall plant breakdown: one per plant and day, shared by the day's plans
-            $this->savePlantBreakdown($plan, $request);
 
             DB::commit();
         } catch (\Throwable $e) {
@@ -110,10 +120,10 @@ class MachinePlanSettingController extends Controller
 
         $this->refreshAutoAnalysis();
 
-        $count = count($jobOrderIds);
+        $count = count($jobOrderIds) * count($plantIds);
         return response()->json([
             'success' => $count > 1
-                ? "{$count} Machine Plans created (one for each job order)."
+                ? "{$count} Machine Plans created (one for each job order and plant)."
                 : 'Machine Plan created successfully.',
         ], 201);
     }
@@ -144,6 +154,7 @@ class MachinePlanSettingController extends Controller
                 'date' => $request->date,
                 'plant_id' => $request->plant_id,
                 'job_order_id' => $request->job_order_id,
+                'secondary_job_order_id' => $request->secondary_job_order_id ?: null,
                 'remarks' => $request->remarks,
             ]);
 
@@ -207,7 +218,7 @@ class MachinePlanSettingController extends Controller
     public function logs($id)
     {
         $plan = MachinePlanSetting::with([
-            'plant.arrivalLocation', 'companyLocation', 'jobOrder.product', 'productionVoucher', 'user',
+            'plant.arrivalLocation', 'companyLocation', 'jobOrder.product', 'secondaryJobOrder.product', 'productionVoucher', 'user',
             'items' => fn ($q) => $q->orderBy('production_machine_id')->orderBy('start_time'),
             'items.machine', 'items.breakdowns' => fn ($q) => $q->orderBy('from'),
         ])->findOrFail($id);
@@ -502,7 +513,12 @@ class MachinePlanSettingController extends Controller
      */
     private function saveMachineSlots(MachinePlanSetting $plan, Request $request): void
     {
-        $allIds = array_values(array_unique(array_filter(array_map('intval', (array) $request->input('all_machine_ids', [])))));
+        // The form can hold machines of several plants: only this plan's plant machines belong to it
+        $plantMachineIds = ProductionMachine::where('plant_id', $plan->plant_id)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $allIds = array_values(array_intersect(
+            array_unique(array_filter(array_map('intval', (array) $request->input('all_machine_ids', [])))),
+            $plantMachineIds
+        ));
         $enabledIds = array_map('intval', (array) $request->input('production_machine_id', []));
 
         $existing = ProductionVoucherMachineTime::where('machine_plan_setting_id', $plan->id)->orderBy('id')->get()->groupBy('production_machine_id');
@@ -584,20 +600,24 @@ class MachinePlanSettingController extends Controller
         }
     }
 
-    /** Overall plant breakdown rows of the form (breakdown_type_id[], from[], to[], breakdown_remarks[]). */
+    /**
+     * Overall plant breakdown rows of the form, per plant:
+     * breakdown_type_id[plant][], from[plant][], to[plant][], breakdown_remarks[plant][].
+     */
     private function savePlantBreakdown(MachinePlanSetting $plan, Request $request): void
     {
+        $p = (int) $plan->plant_id;
         $rows = [];
-        foreach ((array) $request->input('breakdown_type_id', []) as $i => $typeId) {
-            $from = $request->input("from.{$i}");
+        foreach ((array) $request->input("breakdown_type_id.{$p}", []) as $i => $typeId) {
+            $from = $request->input("from.{$p}.{$i}");
             if ($typeId && $from) {
-                $to = $request->input("to.{$i}") ?: null;
+                $to = $request->input("to.{$p}.{$i}") ?: null;
                 $rows[] = [
                     'breakdown_type_id' => $typeId,
                     'from' => $from,
                     'to' => $to,
                     'hours' => $to ? self::hoursBetween($from, $to) : null,
-                    'remarks' => $request->input("breakdown_remarks.{$i}"),
+                    'remarks' => $request->input("breakdown_remarks.{$p}.{$i}"),
                 ];
             }
         }

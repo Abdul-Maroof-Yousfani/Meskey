@@ -1,3 +1,5 @@
+{{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23), dkc-*: section 25. Desktop same. --}}
+<div class="tkf-page sl-page tkf-view dkc-page">
 <style>
     .info-label {
         font-weight: 600;
@@ -63,7 +65,7 @@
 
                 {{-- General Info --}}
                 <div class="row border-bottom pb-2 mb-3">
-                    <div class="col-md-4">
+                    <div class="col-6 col-md-4">
                         <div class="info-label">Company Location:</div>
                         <div class="info-value">
                             <span class="badge badge-light border text-dark font-medium-1">
@@ -71,11 +73,11 @@
                             </span>
                         </div>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-6 col-md-4">
                         <div class="info-label">Dekh Number:</div>
                         <div class="info-value font-weight-bold text-primary">#{{ $inspection->inspection_no }}</div>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-6 col-md-4">
                         <div class="info-label">Dekh Date:</div>
                         <div class="info-value">{{ $inspection->date ? $inspection->date->format('d M Y') : 'N/A' }}</div>
                     </div>
@@ -83,15 +85,15 @@
 
                 {{-- Party Info --}}
                 <div class="row border-bottom pb-2 mb-3">
-                    <div class="col-md-4">
+                    <div class="col-6 col-md-4">
                         <div class="info-label">Party Name:</div>
                         <div class="info-value font-weight-bold">{{ $inspection->party_name }}</div>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-6 col-md-4">
                         <div class="info-label">Party Contact No:</div>
                         <div class="info-value">{{ $inspection->party_contact_no ?: 'N/A' }}</div>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-6 col-md-4">
                         <div class="info-label">Reference:</div>
                         <div class="info-value font-weight-bold text-dark">{{ $inspection->reference ?: 'N/A' }}</div>
                     </div>
@@ -106,13 +108,18 @@
                                 <small class="text-muted"><i class="ft-info"></i> Check item(s) to confirm (at least 1 required)</small>
                             @endif
                         </div>
+                        @if(!$isCompleted)
+                            <label class="show-mobile dkc-select-all">
+                                <input type="checkbox" class="select-all-items"> Select All
+                            </label>
+                        @endif
                         <div class="table-responsive">
                             <table class="table table-bordered table-sm m-0">
                                 <thead class="bg-light">
                                     <tr>
                                         @if(!$isCompleted)
                                             <th style="width: 4%;" class="text-center">
-                                                <input type="checkbox" id="selectAllItems" checked title="Select All / Deselect All">
+                                                <input type="checkbox" id="selectAllItems" class="select-all-items" checked title="Select All / Deselect All">
                                             </th>
                                         @endif
                                         <th style="width: 5%;">#</th>
@@ -131,13 +138,13 @@
                                         @php $totalWeight += (float)$pi->weight; @endphp
                                         <tr class="{{ !$isCompleted ? 'clickable-row' : '' }}">
                                             @if(!$isCompleted)
-                                                <td class="text-center align-middle">
+                                                <td class="text-center align-middle dkc-check">
                                                     <input type="checkbox" class="confirm-item-checkbox" value="{{ $pi->id }}"
                                                         {{ ($isReverted ? (bool)$pi->is_confirmed : ($pi->is_confirmed !== null ? (bool)$pi->is_confirmed : true)) ? 'checked' : '' }}>
                                                 </td>
                                             @endif
                                             <td class="align-middle">{{ $idx + 1 }}</td>
-                                            <td class="font-weight-bold text-dark align-middle">{{ $pi->item?->name ?? 'N/A' }}</td>
+                                            <td class="font-weight-bold text-dark align-middle dkc-name">{{ $pi->item?->name ?? 'N/A' }}</td>
                                             <td class="align-middle">{{ $pi->factory?->name ?? '-' }}</td>
                                             <td class="align-middle">{{ $pi->section?->name ?? '-' }}</td>
                                             <td class="text-right font-weight-bold align-middle">{{ number_format($pi->weight, 2) }}</td>
@@ -186,7 +193,7 @@
                 {{-- ================================================================= --}}
                 {{-- STAGE 2: MARK AS COMPLETE SECTION (Controlled by Permission)      --}}
                 {{-- ================================================================= --}}
-                <div class="card border mb-3" style="background-color: #fcfdfe;">
+                <div class="card border mb-3 dkc-stage" style="background-color: #fcfdfe;">
                     <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center">
                         <strong class="text-dark">
                             1. Dekh Completion Status
@@ -245,7 +252,7 @@
                 {{-- STAGE 3: CONFIRMATION APPROVAL FLOW (Only after Mark as Complete) --}}
                 {{-- ================================================================= --}}
                 @if($isCompleted && $conf)
-                    <div class="card border mb-3">
+                    <div class="card border mb-3 dkc-stage">
                         <div class="card-header bg-light py-2">
                             <strong class="text-dark">
                                 2. Dekh Confirmation Approval Workflow
@@ -269,7 +276,7 @@
                 {{-- ================================================================= --}}
                 {{-- STAGE 4: VEHICLE NUMBER ASSIGNMENT (Only after Confirmation Approved)--}}
                 {{-- ================================================================= --}}
-                <div class="card border mb-0" style="background-color: #f8fbff;">
+                <div class="card border mb-0 dkc-stage" style="background-color: #f8fbff;">
                     <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center">
                         <strong class="text-dark">
                             3. Vehicle Assignment
@@ -350,15 +357,20 @@
 
 <script>
     $(document).ready(function() {
-        $('#selectAllItems').on('change', function() {
-            $('.confirm-item-checkbox').prop('checked', $(this).is(':checked'));
-        });
-
-        $('.confirm-item-checkbox').on('change', function() {
+        // two "select all" boxes: table header (desktop) and above the cards (mobile)
+        function syncSelectAll() {
             let total = $('.confirm-item-checkbox').length;
             let checked = $('.confirm-item-checkbox:checked').length;
-            $('#selectAllItems').prop('checked', total === checked);
+            $('.select-all-items').prop('checked', total > 0 && total === checked);
+        }
+
+        $('.select-all-items').on('change', function() {
+            $('.confirm-item-checkbox').prop('checked', $(this).is(':checked'));
+            syncSelectAll();
         });
+
+        $('.confirm-item-checkbox').on('change', syncSelectAll);
+        syncSelectAll();
     });
 
     function markDekhComplete(inspectionId) {
@@ -407,8 +419,9 @@
                             confirmButtonColor: '#3085d6',
                             confirmButtonText: 'OK'
                         }).then(() => {
-                            if (typeof getAjaxRequests === 'function') {
-                                getAjaxRequests();
+                            // refresh the list with the current filters and page (only when it is behind this modal)
+                            if ($('#filteredData').length && $('#filterForm').length) {
+                                filterationCommon("{{ route('sales.get.dekh-confirmation.list') }}");
                             }
                             $('.modal-sidebar-close').click();
                             if ($('#general_bootstrap_ajax_modal').length) {
@@ -462,3 +475,4 @@
         });
     }
 </script>
+</div>

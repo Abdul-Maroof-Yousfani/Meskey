@@ -8,7 +8,8 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * Machine Plan Setting form: date, location, plant, job order(s) and the machines' time slots.
- * Create takes several job orders (one plan is saved per job order); edit takes one.
+ * Create takes several primary job orders and plants (one plan per job order and plant); edit takes one of each.
+ * An optional secondary job order is stored on every plan.
  * Machine time slots may overlap other plans (several job orders run on the same slots).
  * Breakdowns are not entered here: they are added from "Manage Logs" on the list.
  */
@@ -27,10 +28,14 @@ class MachinePlanSettingRequest extends FormRequest
             'company_id' => 'required|exists:companies,id',
             'date' => 'required|date',
             'company_location_id' => 'required|exists:company_locations,id',
-            'plant_id' => 'required|exists:plants,id',
+            // Create: several plants (one plan per job order and plant); edit: the plan's one plant
+            'plant_id' => $isEdit ? 'required|exists:plants,id' : 'nullable',
+            'plant_ids' => $isEdit ? 'nullable|array' : 'required|array|min:1',
+            'plant_ids.*' => 'nullable|exists:plants,id',
             'job_order_ids' => $isEdit ? 'nullable|array' : 'required|array|min:1',
             'job_order_ids.*' => 'nullable|exists:job_orders,id',
             'job_order_id' => $isEdit ? 'required|exists:job_orders,id' : 'nullable',
+            'secondary_job_order_id' => 'nullable|exists:job_orders,id',
             'remarks' => 'nullable|string|max:1000',
             'all_machine_ids' => 'nullable|array',
             'all_machine_ids.*' => 'nullable|exists:production_machines,id',
@@ -43,13 +48,16 @@ class MachinePlanSettingRequest extends FormRequest
             'slot_breakdown_to' => 'nullable|array',
             'slot_breakdown_hours' => 'nullable|array',
             'slot_breakdown_remarks' => 'nullable|array',
+            // Overall plant breakdown, per plant: breakdown_type_id[plant][], from[plant][], to[plant][]
             'breakdown_type_id' => 'nullable|array',
-            'breakdown_type_id.*' => 'nullable|exists:plant_breakdown_types,id',
+            'breakdown_type_id.*' => 'nullable|array',
+            'breakdown_type_id.*.*' => 'nullable|exists:plant_breakdown_types,id',
             'from' => 'nullable|array',
             'to' => 'nullable|array',
             'hours' => 'nullable|array',
             'breakdown_remarks' => 'nullable|array',
-            'breakdown_remarks.*' => 'nullable|string|max:1000',
+            'breakdown_remarks.*' => 'nullable|array',
+            'breakdown_remarks.*.*' => 'nullable|string|max:1000',
         ];
     }
 
@@ -58,21 +66,45 @@ class MachinePlanSettingRequest extends FormRequest
         return [
             'company_location_id.required' => 'Please select a location.',
             'plant_id.required' => 'Please select a plant.',
-            'job_order_ids.required' => 'Please select at least one job order.',
-            'job_order_ids.min' => 'Please select at least one job order.',
-            'job_order_id.required' => 'Please select the job order.',
+            'plant_ids.required' => 'Please select at least one plant.',
+            'plant_ids.min' => 'Please select at least one plant.',
+            'job_order_ids.required' => 'Please select at least one primary job order.',
+            'job_order_ids.min' => 'Please select at least one primary job order.',
+            'job_order_id.required' => 'Please select the primary job order.',
         ];
+    }
+
+    /** Plants the plans are saved for: plant_ids[] on create, plant_id on edit. */
+    public function plantIds(): array
+    {
+        $ids = $this->route('machine_plan_setting')
+            ? [$this->input('plant_id')]
+            : (array) $this->input('plant_ids', []);
+
+        return array_values(array_unique(array_filter(array_map('intval', $ids))));
     }
 
     public function withValidator($validator)
     {
         $validator->after(function ($validator) {
-            // Plant must belong to the selected location
-            if ($this->filled('plant_id') && $this->filled('company_location_id')) {
-                $plant = \App\Models\Master\Plant::find($this->plant_id);
-                if ($plant && $plant->company_location_id && $plant->company_location_id != $this->company_location_id) {
-                    $validator->errors()->add('plant_id', 'Selected plant does not belong to the selected location.');
+            $plantIds = $this->plantIds();
+            $plants = \App\Models\Master\Plant::whereIn('id', $plantIds)->get()->keyBy('id');
+
+            // Plants must belong to the selected location
+            if ($this->filled('company_location_id')) {
+                foreach ($plants as $plant) {
+                    if ($plant->company_location_id && $plant->company_location_id != $this->company_location_id) {
+                        $validator->errors()->add('plant_id', "Plant {$plant->name} does not belong to the selected location.");
+                    }
                 }
+            }
+
+            // Secondary job order must differ from the primary one(s)
+            $primaryIds = array_map('intval', array_filter(
+                $this->route('machine_plan_setting') ? [$this->input('job_order_id')] : (array) $this->input('job_order_ids', [])
+            ));
+            if ($this->filled('secondary_job_order_id') && in_array((int) $this->input('secondary_job_order_id'), $primaryIds, true)) {
+                $validator->errors()->add('secondary_job_order_id', 'Secondary job order cannot be the same as a primary job order.');
             }
 
             // Several job orders in one plan must all be of the same main product category
@@ -92,10 +124,14 @@ class MachinePlanSettingRequest extends FormRequest
                 }
             }
 
-            // At least one machine switched on, and each ON machine needs a start and end time
+            // Each plant needs at least one machine switched on, and each ON machine needs a start and end time
             $enabled = array_filter((array) $this->input('production_machine_id', []));
-            if ($this->filled('plant_id') && empty($enabled)) {
-                $validator->errors()->add('production_machine_id', 'Please switch on at least one machine.');
+            $enabledPlants = \App\Models\Master\ProductionMachine::whereIn('id', $enabled)->pluck('plant_id')->map(fn ($id) => (int) $id)->all();
+            foreach ($plantIds as $plantId) {
+                if (!in_array($plantId, $enabledPlants, true)) {
+                    $name = $plants[$plantId]->name ?? "#{$plantId}";
+                    $validator->errors()->add('production_machine_id', "Plant {$name}: please switch on at least one machine.");
+                }
             }
 
             $names = \App\Models\Master\ProductionMachine::whereIn('id', $enabled)->pluck('name', 'id');
@@ -120,7 +156,9 @@ class MachinePlanSettingRequest extends FormRequest
                 }
             }
 
-            $this->validatePlantBreakdowns($validator);
+            foreach ($plantIds as $plantId) {
+                $this->validatePlantBreakdowns($validator, $plantId, $plants[$plantId]->name ?? "#{$plantId}");
+            }
             $this->validateSlotBreakdowns($validator);
 
             // A plan whose voucher is completed holds the voucher's actual times
@@ -131,13 +169,16 @@ class MachinePlanSettingRequest extends FormRequest
         });
     }
 
-    /** Overall plant breakdown rows: To after From, and rows must not overlap each other. */
-    private function validatePlantBreakdowns($validator): void
+    /**
+     * Overall plant breakdown rows of one plant (breakdown_type_id[plant][], from[plant][], to[plant][]):
+     * To after From, and rows must not overlap each other.
+     */
+    private function validatePlantBreakdowns($validator, int $plantId, string $plantName): void
     {
         $taken = [];
-        foreach ((array) $this->input('breakdown_type_id', []) as $i => $typeId) {
-            $from = $this->input("from.{$i}");
-            $to = $this->input("to.{$i}");
+        foreach ((array) $this->input("breakdown_type_id.{$plantId}", []) as $i => $typeId) {
+            $from = $this->input("from.{$plantId}.{$i}");
+            $to = $this->input("to.{$plantId}.{$i}");
             if (!$typeId || !$from || !$to) {
                 continue;
             }
@@ -145,12 +186,12 @@ class MachinePlanSettingRequest extends FormRequest
             $fromSec = strtotime($from);
             $toSec = strtotime($to);
             if ($fromSec >= $toSec) {
-                $validator->errors()->add("to.{$i}", "Plant breakdown row {$n}: End time ({$to}) must be after start time ({$from}).");
+                $validator->errors()->add("to.{$plantId}.{$i}", "{$plantName} - plant breakdown row {$n}: End time ({$to}) must be after start time ({$from}).");
                 continue;
             }
             foreach ($taken as [$tFrom, $tTo, $tn, $tLabel]) {
                 if (max($fromSec, $tFrom) < min($toSec, $tTo)) {
-                    $validator->errors()->add("from.{$i}", "Plant breakdown ({$from} - {$to}) in row {$n} overlaps with ({$tLabel}) in row {$tn}.");
+                    $validator->errors()->add("from.{$plantId}.{$i}", "{$plantName} - plant breakdown ({$from} - {$to}) in row {$n} overlaps with ({$tLabel}) in row {$tn}.");
                 }
             }
             $taken[] = [$fromSec, $toSec, $n, "{$from} - {$to}"];

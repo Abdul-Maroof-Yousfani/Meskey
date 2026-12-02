@@ -100,8 +100,7 @@
 
         function specText(spec) {
             if (spec.spec_value === null || spec.spec_value === '') return 'No spec';
-            const type = spec.value_type ? spec.value_type.charAt(0).toUpperCase() + spec.value_type.slice(1) + ' ' : '';
-            return type + spec.spec_value + (spec.uom ? ' ' + spec.uom : '');
+            return spec.spec_value + (spec.uom ? ' ' + spec.uom : '');
         }
 
         function lockProduct(productId, productName) {
@@ -167,8 +166,7 @@
 
         /*
          * Colors a QC Result against its Job Order spec:
-         *  Max (or no type): result <= spec -> green, result > spec -> yellow
-         *  Min: result >= spec -> green, result < spec -> yellow
+         *  result <= spec -> green, result > spec -> yellow (same for every spec, min/max is not used)
          * Empty result or no spec value -> no color.
          */
         function colorResult($input) {
@@ -176,11 +174,10 @@
 
             const raw = $input.val();
             const specValue = parseFloat($input.data('spec-value'));
-            const type = String($input.data('value-type') || '').toLowerCase();
             if (raw === '' || isNaN(parseFloat(raw)) || isNaN(specValue)) return;
 
             const result = parseFloat(raw);
-            const ok = type === 'min' ? result >= specValue : result <= specValue;
+            const ok = result <= specValue;
             $input.addClass(ok ? 'qc-result-ok' : 'qc-result-warn');
         }
 

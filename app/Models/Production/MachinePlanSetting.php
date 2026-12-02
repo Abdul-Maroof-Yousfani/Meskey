@@ -21,6 +21,7 @@ class MachinePlanSetting extends Model
         'date',
         'plant_id',
         'job_order_id',
+        'secondary_job_order_id',
         'production_voucher_id',
         'user_id',
         'remarks'
@@ -40,10 +41,16 @@ class MachinePlanSetting extends Model
         return $this->belongsTo(\App\Models\Master\CompanyLocation::class, 'company_location_id');
     }
 
-    /** Each plan is made for one job order. */
+    /** Each plan is made for one (primary) job order. */
     public function jobOrder()
     {
         return $this->belongsTo(\App\Models\Production\JobOrder\JobOrder::class, 'job_order_id');
+    }
+
+    /** Optional secondary job order of the plan. */
+    public function secondaryJobOrder()
+    {
+        return $this->belongsTo(\App\Models\Production\JobOrder\JobOrder::class, 'secondary_job_order_id');
     }
 
     public function productionVoucher()

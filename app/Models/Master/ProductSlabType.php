@@ -19,7 +19,12 @@ class ProductSlabType extends Model
         'qc_symbol',
         'status',
         'for_general_item',
+        'send_alert',
         'order_by',
+    ];
+
+    protected $casts = [
+        'send_alert' => 'boolean',
     ];
 
     protected static function booted()

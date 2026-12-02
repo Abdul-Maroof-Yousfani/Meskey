@@ -2,6 +2,20 @@
     $typeBadges = ['daily' => 'primary', 'weekly' => 'info', 'monthly' => 'success', 'manual' => 'secondary'];
     $badges = ['success' => 'success', 'failed' => 'danger', 'running' => 'info', 'queued' => 'warning'];
 @endphp
+{{-- ===== MOBILE: cards (wahi $logs) - mobile-ui.css section 6 ===== --}}
+<div class="tkc-list">
+    @forelse ($logs as $log)
+        @include('management.acl.backup.partials.mobile-card', ['log' => $log])
+    @empty
+        <div class="tkc-empty">
+            <i class="ft-inbox"></i>
+            No backups yet
+        </div>
+    @endforelse
+</div>
+
+{{-- ===== DESKTOP: table (mobile par chhupa; pagination dono par) ===== --}}
+<div class="tk-table-wrap">
 <table class="table m-0">
     <thead>
         <tr>
@@ -58,6 +72,7 @@
         @endforelse
     </tbody>
 </table>
+</div>
 
 <div class="row d-flex" id="paginationLinks">
     <div class="col-md-12 text-right">

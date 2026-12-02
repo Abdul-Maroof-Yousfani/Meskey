@@ -254,8 +254,8 @@
         </div> --}}
     </div>
 </div>
-<div>
-    <button type="button" class="btn btn-secondary" style="float: right; margin-bottom: 20px;"
+<div class="sl-foot">
+    <button type="button" class="btn btn-secondary hide-mobile" style="float: right; margin-bottom: 20px;"
         data-dismiss="modal">Close</button>
     <a href="{{ route('sales.loading-slip.print', $loadingSlip->id) }}" target="_blank" class="btn btn-primary"
         style="float: right; margin-bottom: 20px; margin-right: 10px;">

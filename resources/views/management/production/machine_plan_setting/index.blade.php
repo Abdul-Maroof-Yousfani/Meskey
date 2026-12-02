@@ -57,7 +57,7 @@
                                     <thead>
                                         <tr>
                                             <th>Date</th>
-                                            <th>Job Order</th>
+                                            <th>Primary Job Order</th>
                                             <th>Plant</th>
                                             <th>Running Machines</th>
                                             <th>Breakdowns</th>

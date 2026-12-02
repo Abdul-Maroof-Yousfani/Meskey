@@ -203,7 +203,7 @@
                         exclude_type: 'machine'
                     },
                     success: function(res) {
-                        // Input tab: RM QC products (or all); Output tab: job order product (fixed)
+                        // Input tab: RM QC products (or all); nothing pre-selected on Input or Output
                         window.applyMachineTabProducts(res);
                     }
                 });
