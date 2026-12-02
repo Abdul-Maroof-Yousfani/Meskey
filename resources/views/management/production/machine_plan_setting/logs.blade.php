@@ -10,11 +10,12 @@
     $plantItems = $plantBreakdown?->items ?? collect();
 @endphp
 
-<form action="{{ route('machine-plan-setting.save-logs', $plan->id) }}" method="POST" id="ajaxSubmit" autocomplete="off">
+<form action="{{ route('machine-plan-setting.save-logs', $plan->id) }}" method="POST" id="ajaxSubmit" class="mpl-logs-form" autocomplete="off">
     @csrf
     <input type="hidden" id="listRefresh" value="{{ route('get.machine-plan-setting') }}" />
 
-    <div class="mpl">
+    {{-- ?view=1 (e.g. opened from a Production Voucher): read only, no add / remove buttons --}}
+    <div class="mpl {{ request()->boolean('view') ? 'mpl-view-only' : '' }}">
         <!-- Plan summary -->
         <div class="mpl-summary">
             <div class="mpl-stat">
@@ -258,6 +259,8 @@
     .mpl-grid-head { font-size: 10.5px; font-weight: 600; color: #7b8794; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 4px; }
     .mpl-row { margin-bottom: 8px; }
     .mpl-row .form-control { height: 36px; }
+    .mpl-view-only .mpl-add-btn, .mpl-view-only .mpl-remove { display: none !important; }
+    .mpl-view-only .mpl-grid-machine, .mpl-view-only .mpl-grid-plant { grid-template-columns: 150px 150px 80px minmax(0, 1fr); }
     .mpl-dur { font-size: 12.5px; font-weight: 700; color: #b45309; }
     .mpl-remove { width: 34px; height: 34px; border-radius: 8px; border: 1px solid #fde2e2; background: #fff5f5; color: #dc3545; display: inline-flex; align-items: center; justify-content: center; }
     .mpl-remove:hover { background: #dc3545; color: #fff; }
@@ -288,7 +291,8 @@
 
 <script>
     (function () {
-        var $form = $('#ajaxSubmit');
+        // This form (also when opened over another page that has its own #ajaxSubmit form, e.g. Production Voucher)
+        var $form = $('form.mpl-logs-form').last();
         var counter = 1000; // new rows get indexes that never clash with saved ones
 
         function minutes(start, end) {

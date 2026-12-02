@@ -216,15 +216,31 @@ class ProductionDayPlanService
         return !$voucher;
     }
 
-    /** Options for the voucher form's plan picker: id, label, available. */
+    /**
+     * Options for the voucher form's plan picker: id, label, available, and the plan's details
+     * (job orders, ON / OFF machines, breakdowns, link to its logs) for the plan card.
+     */
     public static function planOptions($plans, ?int $voucherId = null): array
     {
-        return collect($plans)->map(function ($p) use ($voucherId) {
+        $plans = collect($plans);
+        $plans->each(fn ($p) => $p->loadMissing(['items.machine', 'items.breakdowns']));
+
+        $joIds = $plans->flatMap(fn ($p) => array_merge($p->primaryJobOrderIds(), $p->secondaryJobOrderIds()))->unique()->values()->all();
+        $jobOrders = $joIds
+            ? \App\Models\Production\JobOrder\JobOrder::with('product:id,name')->whereIn('id', $joIds)->get()->keyBy('id')
+            : collect();
+        $joInfo = fn ($ids) => collect($ids)->map(fn ($id) => $jobOrders->get($id))->filter()
+            ->map(fn ($jo) => ['no' => $jo->job_order_no, 'product' => $jo->product->name ?? ''])->values()->all();
+
+        return $plans->map(function ($p) use ($voucherId, $joInfo) {
             $available = self::planIsAvailable($p, $voucherId);
             $times = $p->items->where('is_enabled', true)
                 ->map(fn ($i) => self::formatRange(self::slotRange($i->start_time, $i->end_time)))
                 ->unique()->implode(', ');
             $voucherNo = $p->productionVoucher->prod_no ?? null;
+            $byMachine = $p->items->groupBy('production_machine_id');
+            $machineNames = fn ($on) => $byMachine->filter(fn ($rows) => (bool) $rows->first()->is_enabled === $on)
+                ->map(fn ($rows) => $rows->first()->machine->name ?? ('Machine #' . $rows->first()->production_machine_id))->values()->all();
 
             return [
                 'id' => $p->id,
@@ -233,6 +249,15 @@ class ProductionDayPlanService
                     . ($voucherNo ? ' – ' . $voucherNo : '')
                     . ($times ? ' (' . $times . ')' : '')
                     . ($available ? '' : ' – completed'),
+                'times' => $times,
+                'voucher_no' => $voucherNo,
+                'primary_job_orders' => $joInfo($p->primaryJobOrderIds()),
+                'secondary_job_orders' => $joInfo($p->secondaryJobOrderIds()),
+                'machines_on' => $machineNames(true),
+                'machines_off' => $machineNames(false),
+                'breakdowns' => $p->items->sum(fn ($i) => $i->breakdowns->count()),
+                'remarks' => $p->remarks,
+                'logs_url' => route('machine-plan-setting.logs', ['id' => $p->id, 'view' => 1]),
             ];
         })->values()->all();
     }

@@ -228,19 +228,11 @@
                                     <button type="button" class="btn btn-sm btn-outline-primary mb-2" data-toggle="modal" data-target="#productionMachinesModal">
                                         <i class="fa fa-cogs mr-1"></i> View Machines
                                     </button>
-                                        {{-- A plant can have several Machine Plans on a day (one voucher each): pick which one this voucher is for --}}
-                                        <div id="voucherPlanPicker" class="d-flex align-items-center flex-wrap mb-2" style="{{ count($voucherPlanOptions ?? []) > 1 ? '' : 'display: none !important;' }} gap: 8px;">
-                                            <label for="machine_plan_setting_id" class="mb-0" style="font-weight: 600; font-size: 13px;">Machine Plan:</label>
-                                            <select name="machine_plan_setting_id" id="machine_plan_setting_id" class="form-control form-control-sm" style="width: auto; min-width: 260px;">
-                                                @foreach($voucherPlanOptions ?? [] as $planOption)
-                                                    <option value="{{ $planOption['id'] }}" {{ $planOption['available'] ? '' : 'disabled' }}
-                                                        {{ isset($machinePlanSetting) && $machinePlanSetting && $machinePlanSetting->id == $planOption['id'] ? 'selected' : '' }}>
-                                                        {{ $planOption['label'] }}
-                                                    </option>
-                                                @endforeach
-                                            </select>
-                                            <small class="text-muted">This plant has several plans on this date; each plan gets its own voucher.</small>
-                                        </div>
+                                        {{-- The Machine Plan this voucher is for: picker (several plans) + plan card with "View Plan Logs" --}}
+                                        @include('management.production.production_voucher.partials.plan_picker', [
+                                            'planOptions' => $voucherPlanOptions ?? [],
+                                            'selectedPlanId' => isset($machinePlanSetting) && $machinePlanSetting ? $machinePlanSetting->id : null,
+                                        ])
                                 </div>
                             </div>
                         </div>
@@ -1469,16 +1461,8 @@
 
     // Fill the Machine Plan picker; shown only when the plant has more than one plan that day
     function renderVoucherPlanPicker(response) {
-        var plans = (response && response.plans) || [];
-        var $sel = $('#machine_plan_setting_id');
-        $sel.empty();
-        $.each(plans, function(i, p) {
-            $sel.append($('<option></option>').val(p.id).text(p.label).prop('disabled', !p.available));
-        });
-        if (response && response.machine_plan_setting) {
-            $sel.val(response.machine_plan_setting.id);
-        }
-        $('#voucherPlanPicker').attr('style', plans.length > 1 ? 'gap: 8px;' : 'display: none !important; gap: 8px;');
+        // Picker + plan card live in partials/plan_picker.blade.php
+        window.pvRenderPlanPicker(response);
     }
 
     $(document).on('change', '#machine_plan_setting_id', function() {
