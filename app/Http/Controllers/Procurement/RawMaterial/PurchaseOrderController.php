@@ -99,8 +99,8 @@ class PurchaseOrderController extends Controller
             ->when($request->filled('decision_of_f'), function ($q) use ($request) {
                 return $q->where('decision_of_id', $request->decision_of_f);
             })
-            ->when($request->filled('commodity_id_f'), function ($q) use ($request) {
-                return $q->where('product_id', $request->commodity_id_f);
+            ->when($this->commodityFilterIds($request), function ($q, $commodityIds) {
+                return $q->whereIn('product_id', $commodityIds);
             })
             ->when($request->filled('daterange'), function ($q) use ($request) {
                 $dates = explode(' - ', $request->daterange);
@@ -773,6 +773,12 @@ class PurchaseOrderController extends Controller
     }
 
 
+    /** Commodity filter ids: multi select (commodity_id_f[]) or a single id from old links. */
+    private function commodityFilterIds(Request $request): array
+    {
+        return array_values(array_filter((array) $request->input('commodity_id_f', []), fn ($id) => $id !== null && $id !== ''));
+    }
+
     private function generateFilename($request)
     {
         $filename = 'purchase-orders';
@@ -960,6 +966,10 @@ class PurchaseOrderController extends Controller
 
         if ($request->filled('supplier_id_f')) {
             $query->where('supplier_id', $request->supplier_id_f);
+        }
+
+        if ($commodityIds = $this->commodityFilterIds($request)) {
+            $query->whereIn('product_id', $commodityIds);
         }
 
         if ($request->filled('daterange')) {

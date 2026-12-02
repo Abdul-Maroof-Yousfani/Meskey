@@ -72,11 +72,12 @@
                                             <div class="col-md-2">
                                                 <div class="form-group mb-0">
                                                     <label>Commodity:</label>
-                                                    <select name="commodity_id_f" id="commodity_id_f" class="form-control select2 selectWithoutAjax">
-                                                        <option value="">Select Commodity</option>
+                                                    @php $selectedCommodityIds = array_map('strval', (array) request('commodity_id_f', [])); @endphp
+                                                    <select name="commodity_id_f[]" id="commodity_id_f" class="form-control select2 selectWithoutAjax" multiple
+                                                        data-placeholder="Select Commodity">
                                                         @foreach ($commodities as $commodity)
                                                             <option value="{{ $commodity->id }}"
-                                                                {{ request('commodity_id_f') == $commodity->id ? 'selected' : '' }}>
+                                                                {{ in_array((string) $commodity->id, $selectedCommodityIds, true) ? 'selected' : '' }}>
                                                                 {{ $commodity->name }}
                                                             </option>
                                                         @endforeach
@@ -226,15 +227,16 @@
             });
 
             // Get filter values
-            const params = {};
+            // append (not set) so multi select filters like commodity_id_f[] send every value
+            const params = new URLSearchParams();
             $('#filterForm').serializeArray().forEach(item => {
                 if (item.value) {
-                    params[item.name] = item.value;
+                    params.append(item.name, item.value);
                 }
             });
 
-            params.type = exportType;
-            const queryString = new URLSearchParams(params).toString();
+            params.set('type', exportType);
+            const queryString = params.toString();
 
             // Use AJAX to download file
             $.ajax({
@@ -303,7 +305,10 @@
         }
         $(document).ready(function() {
             $('#commodity_id_f').select2({
-                width: '100%'
+                width: '100%',
+                placeholder: 'Select Commodity',
+                allowClear: true,
+                closeOnSelect: false
             });
 
             // Filter sirf Search / Show results / Enter par (change par nahi) - scripts.js filterationCommon_withbtn
