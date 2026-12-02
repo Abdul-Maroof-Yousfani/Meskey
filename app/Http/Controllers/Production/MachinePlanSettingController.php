@@ -43,8 +43,14 @@ class MachinePlanSettingController extends Controller
         ])
             ->when($request->filled('search'), function ($q) use ($request) {
                 $term = '%' . $request->search . '%';
-                $q->where(function ($sq) use ($term) {
-                    $sq->whereHas('jobOrder', fn ($j) => $j->where('job_order_no', 'like', $term))
+                // Any of the plan's primary job orders
+                $matchingJoIds = JobOrder::where('job_order_no', 'like', $term)->limit(200)->pluck('id')->all();
+                $q->where(function ($sq) use ($term, $matchingJoIds) {
+                    foreach ($matchingJoIds as $joId) {
+                        $sq->orWhereJsonContains('job_order_ids', (int) $joId)
+                            ->orWhereJsonContains('secondary_job_order_ids', (int) $joId);
+                    }
+                    $sq->orWhereHas('jobOrder', fn ($j) => $j->where('job_order_no', 'like', $term))
                         ->orWhereHas('secondaryJobOrder', fn ($j) => $j->where('job_order_no', 'like', $term))
                         ->orWhereHas('plant', fn ($p) => $p->where('name', 'like', $term))
                         ->orWhereHas('productionVoucher', fn ($v) => $v->where('prod_no', 'like', $term));
@@ -68,7 +74,20 @@ class MachinePlanSettingController extends Controller
             ->latest('id')
             ->paginate(request('per_page', 25));
 
+        $this->attachPrimaryJobOrders($plans->getCollection());
+
         return view('management.production.machine_plan_setting.getList', ['machinePlanSettings' => $plans]);
+    }
+
+    /** Load every plan's primary job orders in one query (as relation "primaryJobOrderList"). */
+    private function attachPrimaryJobOrders($plans): void
+    {
+        $ids = $plans->flatMap(fn ($p) => array_merge($p->primaryJobOrderIds(), $p->secondaryJobOrderIds()))->unique()->values()->all();
+        $byId = $ids ? JobOrder::with('product')->whereIn('id', $ids)->get()->keyBy('id') : collect();
+        foreach ($plans as $plan) {
+            $plan->setRelation('primaryJobOrderList', collect($plan->primaryJobOrderIds())->map(fn ($id) => $byId->get($id))->filter()->values());
+            $plan->setRelation('secondaryJobOrderList', collect($plan->secondaryJobOrderIds())->map(fn ($id) => $byId->get($id))->filter()->values());
+        }
     }
 
     public function create(Request $request)
@@ -88,25 +107,26 @@ class MachinePlanSettingController extends Controller
     {
         $jobOrderIds = array_values(array_unique(array_filter(array_map('intval', (array) $request->job_order_ids))));
         $plantIds = $request->plantIds();
+        $secondaryIds = $request->secondaryJobOrderIds();
 
         DB::beginTransaction();
         try {
             foreach ($plantIds as $plantId) {
-                $plan = null;
-                foreach ($jobOrderIds as $jobOrderId) {
-                    $plan = MachinePlanSetting::create([
-                        'company_id' => $request->company_id,
-                        'company_location_id' => $request->company_location_id,
-                        'date' => $request->date,
-                        'plant_id' => $plantId,
-                        'job_order_id' => $jobOrderId,
-                        'secondary_job_order_id' => $request->secondary_job_order_id ?: null,
-                        'remarks' => $request->remarks,
-                        'user_id' => auth()->user()->id,
-                    ]);
+                // One plan per plant holding all selected job orders
+                $plan = MachinePlanSetting::create([
+                    'company_id' => $request->company_id,
+                    'company_location_id' => $request->company_location_id,
+                    'date' => $request->date,
+                    'plant_id' => $plantId,
+                    'job_order_id' => $jobOrderIds[0],
+                    'job_order_ids' => $jobOrderIds,
+                    'secondary_job_order_id' => $secondaryIds[0] ?? null,
+                    'secondary_job_order_ids' => $secondaryIds ?: null,
+                    'remarks' => $request->remarks,
+                    'user_id' => auth()->user()->id,
+                ]);
 
-                    $this->saveMachineSlots($plan, $request);
-                }
+                $this->saveMachineSlots($plan, $request);
 
                 // Overall plant breakdown: one per plant and day, shared by the day's plans
                 $this->savePlantBreakdown($plan, $request);
@@ -120,10 +140,10 @@ class MachinePlanSettingController extends Controller
 
         $this->refreshAutoAnalysis();
 
-        $count = count($jobOrderIds) * count($plantIds);
+        $count = count($plantIds);
         return response()->json([
             'success' => $count > 1
-                ? "{$count} Machine Plans created (one for each job order and plant)."
+                ? "{$count} Machine Plans created (one for each plant)."
                 : 'Machine Plan created successfully.',
         ], 201);
     }
@@ -146,6 +166,8 @@ class MachinePlanSettingController extends Controller
     public function update(MachinePlanSettingRequest $request, $id)
     {
         $plan = MachinePlanSetting::findOrFail($id);
+        $jobOrderIds = array_values(array_unique(array_filter(array_map('intval', (array) $request->job_order_ids))));
+        $secondaryIds = $request->secondaryJobOrderIds();
 
         DB::beginTransaction();
         try {
@@ -153,8 +175,10 @@ class MachinePlanSettingController extends Controller
                 'company_location_id' => $request->company_location_id,
                 'date' => $request->date,
                 'plant_id' => $request->plant_id,
-                'job_order_id' => $request->job_order_id,
-                'secondary_job_order_id' => $request->secondary_job_order_id ?: null,
+                'job_order_id' => $jobOrderIds[0],
+                'job_order_ids' => $jobOrderIds,
+                'secondary_job_order_id' => $secondaryIds[0] ?? null,
+                'secondary_job_order_ids' => $secondaryIds ?: null,
                 'remarks' => $request->remarks,
             ]);
 
@@ -229,6 +253,8 @@ class MachinePlanSettingController extends Controller
             ->first();
 
         $breakdownTypes = PlantBreakdownType::where('status', 'active')->get(['id', 'name']);
+
+        $this->attachPrimaryJobOrders(collect([$plan]));
 
         return view('management.production.machine_plan_setting.logs', compact('plan', 'plantBreakdown', 'breakdownTypes'));
     }
@@ -400,7 +426,7 @@ class MachinePlanSettingController extends Controller
             $jobOrderIds = array_values(array_unique(array_filter(array_map('intval', (array) $request->input('job_order_ids', [])))));
             foreach ($jobOrderIds as $jobOrderId) {
                 $lastPlan = MachinePlanSetting::with(['items', 'jobOrder:id,job_order_no'])
-                    ->where('job_order_id', $jobOrderId)
+                    ->forJobOrder($jobOrderId)
                     ->where('plant_id', $plant->id)
                     ->orderByDesc('date')
                     ->orderByDesc('id')
@@ -413,7 +439,7 @@ class MachinePlanSettingController extends Controller
                         'key' => 'plan-' . $lastPlan->id,
                         'plan_id' => $lastPlan->id,
                         'job_order_id' => $jobOrderId,
-                        'job_order_no' => $lastPlan->jobOrder->job_order_no ?? '',
+                        'job_order_no' => JobOrder::whereKey($jobOrderId)->value('job_order_no') ?? ($lastPlan->jobOrder->job_order_no ?? ''),
                         'date' => $lastPlan->date ? $lastPlan->date->format('d-m-Y') : '',
                     ];
                     break;
@@ -548,7 +574,7 @@ class MachinePlanSettingController extends Controller
                     'machine_plan_setting_id' => $plan->id,
                     'production_voucher_id' => $plan->production_voucher_id,
                     'production_machine_id' => $machineId,
-                    'job_order_ids' => $plan->job_order_id ? [(int) $plan->job_order_id] : null,
+                    'job_order_ids' => $plan->primaryJobOrderIds() ?: null,
                     'start_time' => $start,
                     'end_time' => $end,
                     'duration_minutes' => $minutes,

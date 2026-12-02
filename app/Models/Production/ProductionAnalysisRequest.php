@@ -137,11 +137,11 @@ class ProductionAnalysisRequest extends Model
             $ids[] = $this->job_order_id;
         }
 
-        // Requests made from a Machine Plan (no voucher yet) use the plan's job order
+        // Requests made from a Machine Plan (no voucher yet) use the plan's job orders
         if ($this->machine_plan_setting_id) {
-            $planJobOrderId = MachinePlanSetting::whereKey($this->machine_plan_setting_id)->value('job_order_id');
-            if ($planJobOrderId) {
-                $ids[] = $planJobOrderId;
+            $plan = MachinePlanSetting::find($this->machine_plan_setting_id, ['id', 'job_order_id', 'job_order_ids']);
+            if ($plan) {
+                $ids = array_merge($ids, $plan->primaryJobOrderIds());
             }
         }
 

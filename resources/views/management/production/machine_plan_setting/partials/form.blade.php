@@ -34,7 +34,7 @@
         <!-- Plan details -->
         <div class="mpl-section-title">
             <span><i class="ft-file-text mr-1"></i> Plan Details</span>
-            <small>{{ $isEdit ? 'This plan belongs to one primary job order and one plant.' : 'Pick primary job orders and plants: one plan is saved for each job order on each plant.' }}</small>
+            <small>{{ $isEdit ? 'This plan holds its primary job orders for one plant.' : 'Pick primary job orders and plants: one plan is saved for each plant, holding all the selected job orders.' }}</small>
         </div>
         <div class="mpl-card mpl-details">
             <div class="row">
@@ -52,21 +52,19 @@
                     </select>
                 </div>
                 <div class="col-md-6">
-                    <label class="mpl-field-label">{{ $isEdit ? 'Primary Job Order' : 'Primary Job Orders' }} <span class="text-danger">*</span></label>
-                    <select name="{{ $isEdit ? 'job_order_id' : 'job_order_ids[]' }}" id="mps_job_orders" class="form-control" {{ $isEdit ? '' : 'multiple' }} required
-                            data-selected='@json($isEdit ? [$plan->job_order_id] : [])'
-                            data-placeholder="{{ $isEdit ? 'Select Primary Job Order' : 'Select one or more Primary Job Orders' }}">
+                    <label class="mpl-field-label">Primary Job Orders <span class="text-danger">*</span></label>
+                    <select name="job_order_ids[]" id="mps_job_orders" class="form-control" multiple required
+                            data-selected='@json($isEdit ? $plan->primaryJobOrderIds() : [])'
+                            data-placeholder="Select one or more Primary Job Orders">
                     </select>
-                    @unless($isEdit)
-                        <div class="mpl-hint" id="mps_job_order_hint">Job orders of the selected location.</div>
-                    @endunless
+                    <div class="mpl-hint" id="mps_job_order_hint">Job orders of the selected location.</div>
                 </div>
                 <div class="col-md-6 mt-2">
-                    <label class="mpl-field-label">Secondary Job Order</label>
-                    <select name="secondary_job_order_id" id="mps_secondary_job_order" class="form-control"
-                            data-selected="{{ $isEdit ? $plan->secondary_job_order_id : '' }}" data-placeholder="Select Secondary Job Order (optional)">
+                    <label class="mpl-field-label">Secondary Job Orders</label>
+                    <select name="secondary_job_order_ids[]" id="mps_secondary_job_order" class="form-control" multiple
+                            data-selected='@json($isEdit ? $plan->secondaryJobOrderIds() : [])' data-placeholder="Select Secondary Job Orders (optional)">
                     </select>
-                    <div class="mpl-hint">Optional. {{ $isEdit ? 'Saved on this plan.' : 'Saved on every plan created.' }}</div>
+                    <div class="mpl-hint">Optional. Job orders picked as primary are not listed here. {{ $isEdit ? 'Saved on this plan.' : 'Saved on the plan of every selected plant.' }}</div>
                 </div>
                 <div class="col-md-6 mt-2">
                     <label class="mpl-field-label">{{ $isEdit ? 'Plant' : 'Plants' }} <span class="text-danger">*</span></label>
@@ -75,7 +73,7 @@
                             data-placeholder="{{ $isEdit ? 'Select Plant' : 'Select one or more Plants' }}">
                     </select>
                     @unless($isEdit)
-                        <div class="mpl-hint">One plan is saved for each primary job order on each plant.</div>
+                        <div class="mpl-hint">One plan is saved for each plant (with all the selected job orders).</div>
                     @endunless
                 </div>
                 <div class="col-md-12 mt-2">
@@ -117,17 +115,34 @@
     .mpl-tabs .nav-link { border: 0; border-bottom: 2px solid transparent; margin-bottom: -2px; color: #64748b; font-weight: 600; padding: 8px 14px; display: flex; align-items: center; gap: 6px; border-radius: 0; }
     .mpl-tabs .nav-link:hover { color: #3466c2; }
     .mpl-tabs .nav-link.active { color: #3466c2; border-bottom-color: #3466c2; background: transparent; }
-    .mpl-dot { width: 8px; height: 8px; border-radius: 50%; background: #cbd5e1; display: inline-block; }
+    .mpl-dot { width: 9px; height: 9px; border-radius: 50%; background: #ef4444; display: inline-block; box-shadow: 0 0 0 3px rgba(239, 68, 68, .15); }
     .mpl-dot.is-on { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .15); }
+    /* Machine tabs: green = ON, red = OFF */
+    .mpl-tabs .nav-link.is-machine-on, .mpl-tabs .nav-link.is-machine-on.active { color: #15803d; }
+    .mpl-tabs .nav-link.is-machine-off, .mpl-tabs .nav-link.is-machine-off.active { color: #dc2626; }
+    .mpl-tabs .nav-link.is-machine-on.active { border-bottom-color: #22c55e; }
+    .mpl-tabs .nav-link.is-machine-off.active { border-bottom-color: #ef4444; }
     .mpl-tab-count { background: #f59e0b; color: #fff; font-size: 11px; font-weight: 700; border-radius: 10px; min-width: 20px; height: 20px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; }
 
     /* Machine switch bar */
     .mpl-machine-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #f8fafc; border: 1px solid #e5eaf1; border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; }
-    .mpl-machine-bar.is-on { background: #eef6fd; border-color: #cfe3f7; }
+    /* machine bar colours: see ON / OFF toggle below */
     .mpl-machine-name { font-weight: 700; color: #1f2d3d; }
     .mpl-machine-state { font-size: 12px; color: #64748b; }
-    .mpl-switch { display: flex; align-items: center; gap: 8px; margin: 0; cursor: pointer; font-weight: 600; font-size: 12px; color: #64748b; }
-    .mpl-machine-bar.is-on .mpl-switch { color: #007bff; }
+    /* ON / OFF toggle */
+    .mps-onoff { position: relative; display: inline-flex; align-items: center; gap: 8px; margin: 0; cursor: pointer; user-select: none; }
+    .mps-onoff input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+    .mps-onoff-on, .mps-onoff-off { font-size: 12px; font-weight: 700; letter-spacing: .5px; color: #b6bdc8; transition: color .2s; }
+    .mps-onoff-track { position: relative; width: 52px; height: 28px; border-radius: 28px; background: #ef4444; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .2); transition: background .2s; }
+    .mps-onoff-knob { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: left .2s; }
+    .mps-onoff:not(.is-on) .mps-onoff-off { color: #dc2626; }
+    .mps-onoff.is-on .mps-onoff-track { background: #22c55e; }
+    .mps-onoff.is-on .mps-onoff-knob { left: 27px; }
+    .mps-onoff.is-on .mps-onoff-on { color: #16a34a; }
+    .mps-onoff input:focus-visible + .mps-onoff-off + .mps-onoff-track { outline: 2px solid #3466c2; outline-offset: 2px; }
+    .mps-onoff input:disabled ~ .mps-onoff-track { opacity: .5; cursor: not-allowed; }
+    .mpl-machine-bar:not(.is-on) { background: #fef2f2; border-color: #fecaca; }
+    .mpl-machine-bar.is-on { background: #f0fdf4; border-color: #bbf7d0; }
     .mpl-machine-body.is-off { opacity: .45; pointer-events: none; }
 
     /* Slot card */
@@ -231,36 +246,47 @@
             var locId = $location.val();
             var keep = [].concat($jo.val() || []).filter(Boolean);
             if (!keep.length) keep = $jo.data('selected') || [];
-            var keepSec = $sec.val() || $sec.data('selected') || '';
+            var keepSec = [].concat($sec.val() || []).filter(Boolean);
+            if (!keepSec.length) keepSec = $sec.data('selected') || [];
+            keepSec = keepSec.map(String);
             $jo.empty();
-            $sec.empty().append('<option value=""></option>');
+            $sec.empty();
             if (!locId) { $jo.trigger('change'); $sec.trigger('change.select2'); return; }
             $.get('{{ route('machine-plan-setting.job-orders-by-location') }}', { company_location_id: locId }, function (res) {
-                if (isEdit) $jo.append('<option value="">Select Primary Job Order</option>');
+                // (multiple select: no empty option)
                 (res.jobOrders || []).forEach(function (j) {
                     var cat = j.category_id == null ? '' : String(j.category_id);
                     $jo.append($('<option>', { value: j.id, text: j.text, selected: keep.map(String).indexOf(String(j.id)) !== -1 })
                         .attr('data-category', cat).attr('data-category-name', j.category_name || ''));
-                    $sec.append($('<option>', { value: j.id, text: j.text, selected: String(keepSec) === String(j.id) }));
+                    $sec.append($('<option>', { value: j.id, text: j.text, selected: keepSec.indexOf(String(j.id)) !== -1 }));
                 });
                 $sec.trigger('change.select2');
                 $jo.trigger('change');
             });
         }
 
-        // Secondary job order can't be one of the primary job orders
+        // Secondary job orders never include a primary one: primaries are hidden from the secondary list
+        // and a job order that becomes primary is quietly taken out of the secondaries
+        function primaryIds() {
+            return [].concat($jo.val() || []).map(String);
+        }
+        function secTemplateResult(data) {
+            if (data.loading || !data.id) return data.text;
+            return primaryIds().indexOf(String(data.id)) === -1 ? data.text : null;
+        }
         function checkSecondary() {
-            var sec = $sec.val();
-            if (sec && [].concat($jo.val() || []).map(String).indexOf(String(sec)) !== -1) {
-                $sec.val('').trigger('change.select2');
-                if (window.toastr) toastr.warning('Secondary job order cannot be the same as a primary job order.');
-            }
+            var prim = primaryIds();
+            var sec = [].concat($sec.val() || []).map(String);
+            var kept = sec.filter(function (id) { return prim.indexOf(id) === -1; });
+            if (kept.length !== sec.length) $sec.val(kept).trigger('change.select2');
+            var s2 = $sec.data('select2');
+            if (s2 && s2.isOpen()) s2.trigger('query', { term: s2.$container.find('.select2-search__field').val() || '' });
         }
 
         // Category of the first selected job order; only job orders of that category can be added
         var joCategory = null;
         function restrictJobOrdersToCategory() {
-            if (isEdit) return;
+            // create and edit: several job orders of one main category
             var $selected = $jo.find('option:selected');
             if (!$selected.length) {
                 joCategory = null;
@@ -279,20 +305,20 @@
         }
         // Hide job orders of other categories from the dropdown (returning null hides the row in Select2)
         function joTemplateResult(data) {
-            if (isEdit || joCategory === null || data.loading || !data.id) return data.text;
+            if (joCategory === null || data.loading || !data.id) return data.text;
             return joCategoryOf(data) === joCategory ? data.text : null;
         }
 
         function updateJobOrderHint() {
-            if (isEdit) return;
+            // create and edit
             restrictJobOrdersToCategory();
             var joCount = ($jo.val() || []).length, plantCount = Math.max(selectedPlants().length, 1);
-            var count = joCount * plantCount;
             var catName = joCategory !== null ? ($jo.find('option:selected').first().attr('data-category-name') || 'No Category') : '';
             var catNote = catName ? ' Only <strong>' + esc(catName) + '</strong> job orders can be added.' : '';
-            $('#mps_job_order_hint').html(count > 1
-                ? '<i class="ft-info text-primary"></i> <strong>' + count + ' plans</strong> will be saved (' + joCount + ' job order' + (joCount > 1 ? 's' : '') +
-                  ' x ' + plantCount + ' plant' + (plantCount > 1 ? 's' : '') + '), each with its plant\'s machines and times.' + catNote
+            // One plan per plant, holding all the selected job orders
+            $('#mps_job_order_hint').html(joCount > 1 || (!isEdit && plantCount > 1)
+                ? '<i class="ft-info text-primary"></i> ' + (isEdit ? 'This plan' : '<strong>' + plantCount + ' plan' + (plantCount > 1 ? 's' : '') + '</strong> (one per plant)') +
+                  ' will hold all <strong>' + joCount + ' job order' + (joCount > 1 ? 's' : '') + '</strong>.' + catNote
                 : 'Job orders of the selected location.' + catNote);
         }
 
@@ -344,9 +370,13 @@
                     '<div class="mpl-machine-bar' + (m.is_enabled ? ' is-on' : '') + '">' +
                         '<div><div class="mpl-machine-name"><i class="fa fa-cogs text-primary mr-1"></i>' + esc(m.name) + '</div>' +
                         '<div class="mpl-machine-state">Total: <b class="mpl-machine-total">0h 0m</b></div></div>' +
-                        '<label class="mpl-switch" for="machine_' + m.id + '"><span class="mpl-switch-text">' + (m.is_enabled ? 'Running' : 'Off') + '</span>' +
-                            '<span class="custom-control custom-switch mb-0"><input type="checkbox" class="custom-control-input mpl-toggle" id="machine_' + m.id + '" name="production_machine_id[]" value="' + m.id + '"' + (m.is_enabled ? ' checked' : '') + '>' +
-                            '<span class="custom-control-label"></span></span></label>' +
+                        // ON / OFF toggle (the checkbox inside is what gets submitted)
+                        '<label class="mps-onoff' + (m.is_enabled ? ' is-on' : '') + '" for="machine_' + m.id + '" title="Switch the machine on / off">' +
+                            '<input type="checkbox" class="mpl-toggle" id="machine_' + m.id + '" name="production_machine_id[]" value="' + m.id + '"' + (m.is_enabled ? ' checked' : '') + '>' +
+                            '<span class="mps-onoff-off">OFF</span>' +
+                            '<span class="mps-onoff-track"><span class="mps-onoff-knob"></span></span>' +
+                            '<span class="mps-onoff-on">ON</span>' +
+                        '</label>' +
                     '</div>' +
                     '<div class="mpl-machine-body">' + slots.map(function (s, si) { return slotHtml(m.id, si, s, slots.length); }).join('') + '</div>' +
                 '</div>';
@@ -467,9 +497,9 @@
         // OFF machine: its inputs are disabled, so only ON machines send times and breakdowns
         function applyMachineState($pane) {
             var on = $pane.find('.mpl-toggle').is(':checked');
-            $pane.find('.mpl-machine-bar').toggleClass('is-on', on).find('.mpl-switch-text').text(on ? 'Running' : 'Off');
+            $pane.find('.mpl-machine-bar').toggleClass('is-on', on).find('.mps-onoff').toggleClass('is-on', on);
             $pane.find('.mpl-machine-body').toggleClass('is-off', !on).find('input, button').prop('disabled', !on);
-            $('a[href="#' + $pane.attr('id') + '"] .mpl-dot').toggleClass('is-on', on);
+            $('a[href="#' + $pane.attr('id') + '"]').toggleClass('is-machine-on', on).toggleClass('is-machine-off', !on).find('.mpl-dot').toggleClass('is-on', on);
         }
 
         /*
@@ -694,11 +724,16 @@
         // ---------- Init ----------
         $location.select2({ width: '100%' });
         $plant.select2({ width: '100%', placeholder: $plant.data('placeholder'), closeOnSelect: isEdit });
-        $sec.select2({ width: '100%', placeholder: $sec.data('placeholder'), allowClear: true });
-        $jo.select2({ width: '100%', placeholder: $jo.data('placeholder'), closeOnSelect: isEdit, templateResult: joTemplateResult });
+        $sec.select2({ width: '100%', placeholder: $sec.data('placeholder'), closeOnSelect: false, templateResult: secTemplateResult });
+        // Never let a primary job order be picked as secondary (it is hidden from the list as well)
+        $sec.off('select2:selecting.mpf').on('select2:selecting.mpf', function (e) {
+            var data = e.params && e.params.args ? e.params.args.data : null;
+            if (data && primaryIds().indexOf(String(data.id)) !== -1) e.preventDefault();
+        });
+        $jo.select2({ width: '100%', placeholder: $jo.data('placeholder'), closeOnSelect: false, templateResult: joTemplateResult });
         // Block picking a job order of another product category (e.g. Wheat after Irri)
         $jo.off('select2:selecting.mpf').on('select2:selecting.mpf', function (e) {
-            if (isEdit || joCategory === null) return;
+            if (joCategory === null) return;
             var data = e.params && e.params.args ? e.params.args.data : null;
             if (joCategoryOf(data) !== joCategory) {
                 e.preventDefault();

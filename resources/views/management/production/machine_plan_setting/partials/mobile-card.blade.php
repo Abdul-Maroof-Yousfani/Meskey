@@ -6,14 +6,15 @@
 @php
     $onItems = $row->items->where('is_enabled', true);
     $breakdowns = $row->items->flatMap->breakdowns;
-    $title = $row->jobOrder->job_order_no ?? 'Plan #' . $row->id;
+    $jobOrderNos = ($row->primaryJobOrderList ?? collect())->pluck('job_order_no');
+    $title = $jobOrderNos->first() ? $jobOrderNos->first() . ($jobOrderNos->count() > 1 ? ' +' . ($jobOrderNos->count() - 1) : '') : 'Plan #' . $row->id;
     $logsUrl = route('machine-plan-setting.logs', $row->id);
 @endphp
 
 <div class="tkc">
     {{-- card ka main hissa: tap = Manage Logs (table wala pehla button) --}}
     <div class="tkc-main" role="button" tabindex="0"
-        onclick="openModal(this,'{{ $logsUrl }}','Manage Logs - {{ $title }}')">
+        onclick="openModal(this,'{{ $logsUrl }}','Manage Logs - {{ $title }}',false,'95%')">
 
         <div class="tkc-top">
             <div class="tkc-no">#{{ $title }}</div>
@@ -27,13 +28,13 @@
             {{ $row->date->format('d M Y') }}
         </div>
 
-        <div class="tkc-commodity">{{ $row->jobOrder->product->name ?? '--' }}</div>
+        <div class="tkc-commodity">{{ ($row->primaryJobOrderList ?? collect())->map(fn ($j) => $j->product->name ?? null)->filter()->unique()->implode(', ') ?: '--' }}</div>
 
         <div class="tkc-grid">
-            @if($row->secondaryJobOrder)
+            @if($row->secondaryJobOrderList?->isNotEmpty())
                 <div>
                     <span class="tkc-label">Secondary JO</span>
-                    <span class="tkc-val">{{ $row->secondaryJobOrder->job_order_no }}</span>
+                    <span class="tkc-val">{{ $row->secondaryJobOrderList->pluck('job_order_no')->implode(', ') }}</span>
                 </div>
             @endif
             <div>
@@ -79,12 +80,12 @@
 
     <template class="tkc-extra">
         <a href="javascript:;" class="tkc-sheet-item"
-            onclick="openModal(this,'{{ $logsUrl }}','Manage Logs - {{ $title }}')">
+            onclick="openModal(this,'{{ $logsUrl }}','Manage Logs - {{ $title }}',false,'95%')">
             <i class="ft-clipboard"></i><span>Manage Logs</span>
         </a>
         @canAccess('machine-plan-setting-edit')
             <a href="javascript:;" class="tkc-sheet-item"
-                onclick="openModal(this,'{{ route('machine-plan-setting.edit', $row->id) }}','Edit Machine Plan',false,'85%')">
+                onclick="openModal(this,'{{ route('machine-plan-setting.edit', $row->id) }}','Edit Machine Plan',false,'95%')">
                 <i class="ft-edit"></i><span>Edit</span>
             </a>
         @endcanAccess

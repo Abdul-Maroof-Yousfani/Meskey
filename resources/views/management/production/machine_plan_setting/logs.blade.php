@@ -3,6 +3,9 @@
     $byMachine = $plan->items->groupBy('production_machine_id');
     $onMachines = $byMachine->filter(fn ($slots) => $slots->first()->is_enabled)->values();
     $offMachines = $byMachine->reject(fn ($slots) => $slots->first()->is_enabled);
+    // Every machine of the plan gets a tab: green = ON (logs can be entered), red = OFF
+    $allMachines = $byMachine->sortKeys()->values();
+    $primaryJobOrders = $plan->primaryJobOrderList ?? $plan->primaryJobOrders();
     $hm = fn ($t) => $t ? substr($t, 0, 5) : '';
     $plantItems = $plantBreakdown?->items ?? collect();
 @endphp
@@ -17,11 +20,15 @@
             <div class="mpl-stat">
                 <span class="mpl-stat-icon"><i class="ft-file-text"></i></span>
                 <div>
-                    <div class="mpl-label">Primary Job Order</div>
-                    <div class="mpl-value">{{ $plan->jobOrder->job_order_no ?? '--' }}</div>
-                    <div class="mpl-sub">{{ $plan->jobOrder->product->name ?? '' }}</div>
-                    @if($plan->secondaryJobOrder)
-                        <div class="mpl-sub">Secondary: <strong>{{ $plan->secondaryJobOrder->job_order_no }}</strong></div>
+                    <div class="mpl-label">Primary Job Order{{ $primaryJobOrders->count() > 1 ? 's' : '' }}</div>
+                    @forelse($primaryJobOrders as $pjo)
+                        <div class="mpl-value">{{ $pjo->job_order_no }}</div>
+                        <div class="mpl-sub">{{ $pjo->product->name ?? '' }}</div>
+                    @empty
+                        <div class="mpl-value">--</div>
+                    @endforelse
+                    @if($plan->secondaryJobOrderList?->isNotEmpty())
+                        <div class="mpl-sub">Secondary: <strong>{{ $plan->secondaryJobOrderList->pluck('job_order_no')->implode(', ') }}</strong></div>
                     @endif
                 </div>
             </div>
@@ -60,15 +67,26 @@
             <small>Correct the slot time if needed, and add breakdowns inside the slot.</small>
         </div>
 
-        @if($onMachines->isEmpty())
-            <div class="mpl-empty-box"><i class="ft-power"></i> No machine is switched on in this plan.</div>
+        @if($allMachines->isEmpty())
+            <div class="mpl-empty-box"><i class="ft-power"></i> No machine in this plan.</div>
         @else
+            @php
+                // Open the first running machine
+                $firstOnId = optional($onMachines->first())->first()?->production_machine_id;
+                $activeId = $firstOnId ?? $allMachines->first()->first()->production_machine_id;
+            @endphp
             <ul class="nav mpl-tabs" role="tablist">
-                @foreach($onMachines as $slots)
-                    @php $count = $slots->sum(fn ($s) => $s->breakdowns->count()); @endphp
+                @foreach($allMachines as $slots)
+                    @php
+                        $isOn = (bool) $slots->first()->is_enabled;
+                        $machineId = $slots->first()->production_machine_id;
+                        $count = $isOn ? $slots->sum(fn ($s) => $s->breakdowns->count()) : 0;
+                    @endphp
                     <li class="nav-item">
-                        <a class="nav-link {{ $loop->first ? 'active' : '' }}" data-toggle="tab" href="#mpl_tab_{{ $slots->first()->production_machine_id }}" role="tab">
-                            <i class="fa fa-cog"></i> {{ $slots->first()->machine->name ?? '--' }}
+                        <a class="nav-link {{ $machineId == $activeId ? 'active' : '' }} {{ $isOn ? 'is-machine-on' : 'is-machine-off' }}"
+                           data-toggle="tab" href="#mpl_tab_{{ $machineId }}" role="tab" title="{{ $isOn ? 'ON in this plan' : 'OFF in this plan' }}">
+                            <span class="mpl-dot {{ $isOn ? 'is-on' : '' }}"></span> {{ $slots->first()->machine->name ?? '--' }}
+                            <span class="mpl-state-badge {{ $isOn ? 'is-on' : '' }}">{{ $isOn ? 'ON' : 'OFF' }}</span>
                             <span class="mpl-tab-count {{ $count ? '' : 'd-none' }}">{{ $count }}</span>
                         </a>
                     </li>
@@ -76,8 +94,13 @@
             </ul>
 
             <div class="tab-content">
+                @foreach($offMachines as $slots)
+                    <div class="tab-pane fade {{ $slots->first()->production_machine_id == $activeId ? 'show active' : '' }}" id="mpl_tab_{{ $slots->first()->production_machine_id }}" role="tabpanel">
+                        <div class="mpl-off-box"><i class="ft-power"></i> <strong>{{ $slots->first()->machine->name ?? 'This machine' }}</strong> is <strong>OFF</strong> in this plan, so it has no logs. Switch it on from Edit to plan it.</div>
+                    </div>
+                @endforeach
                 @foreach($onMachines as $slots)
-                    <div class="tab-pane fade {{ $loop->first ? 'show active' : '' }}" id="mpl_tab_{{ $slots->first()->production_machine_id }}" role="tabpanel">
+                    <div class="tab-pane fade {{ $slots->first()->production_machine_id == $activeId ? 'show active' : '' }}" id="mpl_tab_{{ $slots->first()->production_machine_id }}" role="tabpanel">
                         @foreach($slots as $slot)
                             <div class="mpl-slot" data-item="{{ $slot->id }}">
                                 <div class="mpl-slot-head">
@@ -123,9 +146,6 @@
             </div>
         @endif
 
-        @if($offMachines->isNotEmpty())
-            <div class="mpl-off"><i class="ft-power"></i> Off in this plan: {{ $offMachines->map(fn ($s) => $s->first()->machine->name ?? '--')->implode(', ') }}</div>
-        @endif
 
         <!-- Plant breakdown (whole day) -->
         <div class="mpl-section-title mt-4">
@@ -205,6 +225,16 @@
     .mpl-tabs .nav-link:hover { color: #3466c2; }
     .mpl-tabs .nav-link.active { color: #3466c2; border-bottom-color: #3466c2; background: transparent; }
     .mpl-tab-count { background: #f59e0b; color: #fff; font-size: 11px; font-weight: 700; border-radius: 10px; min-width: 20px; height: 20px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; }
+    /* Machine tabs: green = ON, red = OFF */
+    .mpl-dot { width: 9px; height: 9px; border-radius: 50%; background: #ef4444; display: inline-block; box-shadow: 0 0 0 3px rgba(239, 68, 68, .15); }
+    .mpl-dot.is-on { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .15); }
+    .mpl-tabs .nav-link.is-machine-on, .mpl-tabs .nav-link.is-machine-on.active { color: #15803d; }
+    .mpl-tabs .nav-link.is-machine-off, .mpl-tabs .nav-link.is-machine-off.active { color: #dc2626; }
+    .mpl-tabs .nav-link.is-machine-on.active { border-bottom-color: #22c55e; background: #f0fdf4; }
+    .mpl-tabs .nav-link.is-machine-off.active { border-bottom-color: #ef4444; background: #fef2f2; }
+    .mpl-state-badge { font-size: 10px; font-weight: 700; letter-spacing: .4px; border-radius: 10px; padding: 1px 7px; background: #fee2e2; color: #b91c1c; }
+    .mpl-state-badge.is-on { background: #dcfce7; color: #15803d; }
+    .mpl-off-box { border: 1px dashed #fecaca; background: #fef2f2; color: #b91c1c; border-radius: 10px; padding: 18px; text-align: center; }
 
     /* Slot card */
     .mpl-slot { border: 1px solid #e5eaf1; border-radius: 10px; padding: 14px; margin-bottom: 12px; background: #fff; }

@@ -13,7 +13,7 @@
                 </div>
                 <div class="col-xs-6 col-sm-6 col-md-6 col-lg-6 text-right mph-actions">
                     <button
-                        onclick="openModal(this,'{{ route('machine-plan-setting.create') }}','Add Machine Plan Setting',false,'85%')"
+                        onclick="openModal(this,'{{ route('machine-plan-setting.create') }}','Add Machine Plan Setting',false,'95%')"
                         type="button" class="btn btn-primary position-relative mph-create"
                         aria-label="Add Machine Plan Setting" title="Add Machine Plan Setting">
                         <i class="ft-plus mph-create-icon"></i><span class="mph-create-text">Add Machine Plan Setting</span>

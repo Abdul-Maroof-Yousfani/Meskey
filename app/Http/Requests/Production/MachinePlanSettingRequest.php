@@ -8,7 +8,8 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * Machine Plan Setting form: date, location, plant, job order(s) and the machines' time slots.
- * Create takes several primary job orders and plants (one plan per job order and plant); edit takes one of each.
+ * Create takes several primary job orders and plants (one plan per plant holding all the job orders);
+ * edit takes the plan's job orders and its one plant.
  * An optional secondary job order is stored on every plan.
  * Machine time slots may overlap other plans (several job orders run on the same slots).
  * Breakdowns are not entered here: they are added from "Manage Logs" on the list.
@@ -32,10 +33,12 @@ class MachinePlanSettingRequest extends FormRequest
             'plant_id' => $isEdit ? 'required|exists:plants,id' : 'nullable',
             'plant_ids' => $isEdit ? 'nullable|array' : 'required|array|min:1',
             'plant_ids.*' => 'nullable|exists:plants,id',
-            'job_order_ids' => $isEdit ? 'nullable|array' : 'required|array|min:1',
+            'job_order_ids' => 'required|array|min:1', // all primary job orders of the plan (create and edit)
             'job_order_ids.*' => 'nullable|exists:job_orders,id',
-            'job_order_id' => $isEdit ? 'required|exists:job_orders,id' : 'nullable',
+            'job_order_id' => 'nullable',
             'secondary_job_order_id' => 'nullable|exists:job_orders,id',
+            'secondary_job_order_ids' => 'nullable|array',
+            'secondary_job_order_ids.*' => 'nullable|exists:job_orders,id',
             'remarks' => 'nullable|string|max:1000',
             'all_machine_ids' => 'nullable|array',
             'all_machine_ids.*' => 'nullable|exists:production_machines,id',
@@ -74,6 +77,18 @@ class MachinePlanSettingRequest extends FormRequest
         ];
     }
 
+    /** Secondary job orders (secondary_job_order_ids[]), without any that is also a primary job order. */
+    public function secondaryJobOrderIds(): array
+    {
+        $primary = array_map('intval', array_filter((array) $this->input('job_order_ids', [])));
+        $ids = (array) $this->input('secondary_job_order_ids', []);
+        if (!$ids && $this->filled('secondary_job_order_id')) {
+            $ids = [$this->input('secondary_job_order_id')]; // older single-select form
+        }
+        $ids = array_map('intval', array_filter($ids));
+        return array_values(array_diff(array_unique($ids), $primary));
+    }
+
     /** Plants the plans are saved for: plant_ids[] on create, plant_id on edit. */
     public function plantIds(): array
     {
@@ -99,13 +114,7 @@ class MachinePlanSettingRequest extends FormRequest
                 }
             }
 
-            // Secondary job order must differ from the primary one(s)
-            $primaryIds = array_map('intval', array_filter(
-                $this->route('machine_plan_setting') ? [$this->input('job_order_id')] : (array) $this->input('job_order_ids', [])
-            ));
-            if ($this->filled('secondary_job_order_id') && in_array((int) $this->input('secondary_job_order_id'), $primaryIds, true)) {
-                $validator->errors()->add('secondary_job_order_id', 'Secondary job order cannot be the same as a primary job order.');
-            }
+            // A job order that is also primary is simply left out of the secondaries (secondaryJobOrderIds())
 
             // Several job orders in one plan must all be of the same main product category
             // (sub-categories like Irri and Sella under Rice count as Rice)

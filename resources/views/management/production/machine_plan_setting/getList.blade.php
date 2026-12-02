@@ -1,4 +1,4 @@
-{{-- One row per plan = one job order. Manage Logs adds breakdowns; Edit changes machines / times. --}}
+{{-- One row per plan = one plant (with all its primary job orders). Manage Logs adds breakdowns; Edit changes machines / times. --}}
 
 {{-- ===== MOBILE: cards (wahi $machinePlanSettings, koi extra query nahi) - mobile-ui.css section 6 ===== --}}
 <div class="tkc-list">
@@ -36,14 +36,16 @@
             <tr>
                 <td class="text-nowrap">{{ $row->date->format('d-m-Y') }}</td>
                 <td>
-                    @if($row->jobOrder)
-                        <strong>{{ $row->jobOrder->job_order_no }}</strong>
-                        <div class="text-muted small">{{ $row->jobOrder->product->name ?? '' }}</div>
-                    @else
+                    @forelse($row->primaryJobOrderList ?? collect() as $pjo)
+                        <div class="{{ $loop->first ? '' : 'mt-1' }}">
+                            <strong>{{ $pjo->job_order_no }}</strong>
+                            <div class="text-muted small">{{ $pjo->product->name ?? '' }}</div>
+                        </div>
+                    @empty
                         <span class="text-muted">--</span>
-                    @endif
-                    @if($row->secondaryJobOrder)
-                        <div class="small mt-1"><span class="text-muted">Secondary:</span> {{ $row->secondaryJobOrder->job_order_no }}</div>
+                    @endforelse
+                    @if($row->secondaryJobOrderList?->isNotEmpty())
+                        <div class="small mt-1"><span class="text-muted">Secondary:</span> {{ $row->secondaryJobOrderList->pluck('job_order_no')->implode(', ') }}</div>
                     @endif
                 </td>
                 <td>
@@ -91,12 +93,12 @@
                         </button>
                         <div class="dropdown-menu dropdown-menu-right">
                             <a class="dropdown-item" href="javascript:;"
-                               onclick="openModal(this,'{{ route('machine-plan-setting.logs', $row->id) }}','Manage Logs - {{ $row->jobOrder->job_order_no ?? 'Plan #' . $row->id }}')">
+                               onclick="openModal(this,'{{ route('machine-plan-setting.logs', $row->id) }}','Manage Logs - {{ $row->plant->name ?? 'Plan #' . $row->id }} ({{ $row->date->format('d-m-Y') }})',false,'95%')">
                                 <i class="ft-clipboard mr-1 text-warning"></i> Manage Logs
                             </a>
                             @canAccess('machine-plan-setting-edit')
                                 <a class="dropdown-item" href="javascript:;"
-                                   onclick="openModal(this,'{{ route('machine-plan-setting.edit', $row->id) }}','Edit Machine Plan',false,'85%')">
+                                   onclick="openModal(this,'{{ route('machine-plan-setting.edit', $row->id) }}','Edit Machine Plan',false,'95%')">
                                     <i class="ft-edit mr-1 text-info"></i> Edit
                                 </a>
                             @endcanAccess
