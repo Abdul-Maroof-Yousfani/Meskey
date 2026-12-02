@@ -45,7 +45,7 @@ class TicketController extends Controller
      */
     public function getList(Request $request)
     {
-        $tickets = ArrivalTicket::with(['product', 'miller', 'station'])
+        $tickets = ArrivalTicket::with(['product:id,name', 'miller', 'station'])
             ->when($request->filled('search'), function ($q) use ($request) {
                 $searchTerm = '%' . $request->search . '%';
                 $q->where(function ($sq) use ($searchTerm) {
@@ -141,19 +141,8 @@ class TicketController extends Controller
 
         $companyLocations = CompanyLocation::whereIn('id', getUserCurrentCompanyLocations())->get();
 
-        $arrivalPurchaseOrders = ArrivalPurchaseOrder::with(['product', 'supplier', 'saudaType', 'arrivalTickets'])
-            ->where('purchase_type', 'regular')
-            ->where("am_approval_status", "approved")
-            ->when(!$isSuperAdmin, function ($q) use ($userLocation) {
-                $q->where('company_location_id', $userLocation?->id);
-            })
-            ->whereIn('company_location_id', getUserCurrentCompanyLocations())
-            ->orderByDesc('id')
-            ->get()
-            ->filter(function ($order) {
-                return $order->canAcceptArrivalTicket();
-            })
-            ->values();
+        // Contracts are not loaded here: the form gets them for the picked location from getLocationData().
+        // (Loading every approved contract with all its tickets here ran out of memory.)
 
         $suppliers = Supplier::where('status', 'active')->get();
         $products = Product::where('status', 'active')->get();
@@ -167,7 +156,6 @@ class TicketController extends Controller
 
         return view('management.arrival.ticket.create', [
             'accountsOf' => $accountsOf,
-            'arrivalPurchaseOrders' => $arrivalPurchaseOrders,
             'suppliers' => $suppliers,
             'products' => $products,
             'companyLocations' => $companyLocations,
@@ -238,7 +226,22 @@ class TicketController extends Controller
     private function contractsForLocation($locationId, $excludeTicketId = null)
     {
         // Contracts filtering: for gate_buying, skip those with tickets; for regular, include all
-        $contracts = ArrivalPurchaseOrder::with(['product', 'supplier', 'saudaType', 'arrivalTickets'])
+        // Tickets: only the columns canAcceptArrivalTicket() needs (full ticket rows use a lot of memory)
+        $contracts = ArrivalPurchaseOrder::with([
+            'product',
+            'supplier',
+            'saudaType',
+            'arrivalTickets' => fn ($q) => $q->select([
+                'id',
+                'arrival_purchase_order_id',
+                'first_qc_status',
+                'arrival_slip_status',
+                'arrived_net_weight',
+                'net_weight',
+                'document_approval_status',
+                'closing_trucks_qty',
+            ]),
+        ])
             ->where('company_location_id', $locationId)
             ->where("am_approval_status", "approved")
             ->where("status", '!=', "completed")
