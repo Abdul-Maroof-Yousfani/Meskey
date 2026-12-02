@@ -650,15 +650,12 @@
                         $('#notification-badge-count').show();
                         
                         // Check if we have a new notification to show on Desktop
+                        // Unread Output QC Alert this browser has not rung for yet: beep-beep alarm
+                        // (partials/notification_alarm.blade.php keeps track of the alerts already rung)
+                        if (window.meskeyAlarm && res.latest) {
+                            window.meskeyAlarm.ringOnLoad(res.latest);
+                        }
                         if (res.latest && res.latest.id !== previousLatestId) {
-                            // New Output QC Alert (when Pusher is off, this is how it arrives): loud alarm
-                            if (window.meskeyAlarm && /^\s*QC Alert\b/.test(res.latest.message || '')) {
-                                window.meskeyAlarm.ring({
-                                    title: 'Output QC Alert',
-                                    clean_text: res.latest.message,
-                                    url: "{{ \Illuminate\Support\Facades\Route::has('production-output-alert.index') ? route('production-output-alert.index') : '' }}"
-                                });
-                            }
                             if ("Notification" in window && Notification.permission === "granted") {
                                 let desktopNoti = new Notification("Meskey", {
                                     body: res.latest.message
