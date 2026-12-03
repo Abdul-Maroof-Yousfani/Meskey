@@ -75,8 +75,14 @@
             });
 
             // Opened from a notification: show that alert right away
-            var viewId = new URLSearchParams(window.location.search).get('view_id');
+            var viewParams = new URLSearchParams(window.location.search);
+            var viewId = viewParams.get('view_id');
             if (viewId) {
+                // Remove view_id from the URL so a reload does not open it again
+                viewParams.delete('view_id');
+                var cleanQs = viewParams.toString();
+                window.history.replaceState(window.history.state, '', window.location.pathname + (cleanQs ? '?' + cleanQs : '') + window.location.hash);
+
                 setTimeout(function () {
                     openModal(null, "{{ url('production/production-output-alert') }}/" + viewId, 'Output QC Alert');
                 }, 400);

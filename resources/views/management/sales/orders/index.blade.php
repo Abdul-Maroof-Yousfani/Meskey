@@ -175,6 +175,11 @@
             var urlParams = new URLSearchParams(window.location.search);
             var viewId = urlParams.get('view_id');
             if (viewId) {
+                // Remove view_id from the URL so a reload does not open it again
+                urlParams.delete('view_id');
+                var cleanQs = urlParams.toString();
+                window.history.replaceState(window.history.state, '', window.location.pathname + (cleanQs ? '?' + cleanQs : '') + window.location.hash);
+
                 var viewUrl = "{{ url('sales/sales-order') }}/" + viewId + "/view";
                 setTimeout(function () {
                     if (typeof openModal === 'function') {

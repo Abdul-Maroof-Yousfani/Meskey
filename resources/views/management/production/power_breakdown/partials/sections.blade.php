@@ -28,17 +28,23 @@
 @forelse ($powerSupplies as $i => $supply)
     @php
         $item = $savedItems->get($supply->id);
-        // New record: full qty goes to the first section only, so the sum starts within the limit
-        $prod = $item ? $item->total_prod_kgs : ($savedItems->isEmpty() && $loop->first ? $producedQty : null);
+        // Section is open only when switched on (saved rows open by default on edit);
+        // Total Prod/Kgs gets the remaining qty when a section is switched on
+        $on = (bool) $item;
+        $prod = $item ? $item->total_prod_kgs : null;
     @endphp
-    <div class="pb-section" data-name="{{ $supply->name }}">
-        <div class="pb-section-title">
-            {{ $supply->name }}
+    <div class="pb-section {{ $on ? 'is-on' : '' }}" data-name="{{ $supply->name }}">
+        <label class="pb-section-title">
+            <span class="pb-switch">
+                <input type="checkbox" class="pb-toggle" {{ $on ? 'checked' : '' }}>
+                <i></i>
+            </span>
+            <span class="pb-title-text">{{ $supply->name }}</span>
             @if ($supply->status === 'inactive')
                 <span class="badge badge-light ml-1">Inactive</span>
             @endif
-        </div>
-        <div class="table-responsive">
+        </label>
+        <div class="table-responsive pb-body" @unless ($on) style="display:none" @endunless>
             <table class="table pb-table mb-0">
                 <thead>
                     <tr>

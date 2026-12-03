@@ -1693,13 +1693,6 @@
                                     data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
                                         data-i18n="Extended">Stitchings</span></a>
                             </li>
-
-                            <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                    href="{{ route('plant-power-supply.index') }}"
-                                    onclick="loadPageContent('{{ route('plant-power-supply.index') }}')"
-                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                        data-i18n="Extended">Plant Power Supply</span></a>
-                            </li>
                         </ul>
                     </li>
                     @endcanAccess
@@ -1857,6 +1850,12 @@
                                         data-i18n="Extended">Production Settings</span></a>
                             </li>
                             @endcanAccess
+                            <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('plant-power-supply.index') }}"
+                                    onclick="loadPageContent('{{ route('plant-power-supply.index') }}')"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                        data-i18n="Extended">Plant Power Supply</span></a>
+                            </li>
                         </ul>
                     </li>
                     @endcanAccess

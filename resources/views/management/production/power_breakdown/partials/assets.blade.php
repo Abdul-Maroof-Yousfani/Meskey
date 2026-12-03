@@ -22,13 +22,25 @@
     .pb-form .pb-qty-box.is-error .pb-qty-bar i { background: #dc2626; }
 
     .pb-form .pb-section { margin-bottom: 14px; border: 1px solid #c9dcb9; border-radius: 10px; overflow: hidden; background: #f4f9ef; }
-    .pb-form .pb-section-title { padding: 7px 12px; text-align: center; font-weight: 700; color: #2f4a1f; background: #e2efd6; border-bottom: 1px solid #c9dcb9; }
+    .pb-form .pb-section-title { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 8px 64px; font-weight: 700; color: #2f4a1f; background: #e2efd6; border-bottom: 1px solid #c9dcb9; cursor: pointer; user-select: none; }
+    .pb-form .pb-section:not(.is-on) { border-color: #dbe1e8; background: #f8fafc; }
+    .pb-form .pb-section:not(.is-on) .pb-section-title { color: #64748b; background: #f1f5f9; border-bottom: 0; }
+
+    /* On / off switch per power supply */
+    .pb-form .pb-switch { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); line-height: 0; }
+    .pb-form .pb-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .pb-form .pb-switch i { position: relative; display: block; width: 38px; height: 20px; border-radius: 20px; background: #cbd5e1; transition: background .2s; }
+    .pb-form .pb-switch i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: left .2s; }
+    .pb-form .pb-switch input:checked + i { background: #16a34a; }
+    .pb-form .pb-switch input:checked + i::after { left: 20px; }
+    .pb-form .pb-switch input:focus-visible + i { box-shadow: 0 0 0 3px rgba(22, 163, 74, .25); }
+    .pb-form .pb-switch input:disabled + i { opacity: .6; cursor: not-allowed; }
     .pb-form .pb-table { min-width: 980px; background: transparent; }
     .pb-form .pb-table th { padding: 8px 6px; font-size: 12px; font-weight: 700; font-style: italic; text-align: center; vertical-align: middle; color: #1e293b; border-color: #d4e3c6; white-space: normal; }
     .pb-form .pb-table td { padding: 6px; text-align: center; vertical-align: middle; border-color: #d4e3c6; }
     .pb-form .pb-table .form-control { height: 34px; padding: 4px 8px; text-align: right; font-weight: 600; border-color: #cfdcc4; border-radius: 6px; }
-    .pb-form .pb-table .pb-calc { background: #fff; color: #27489a; }
-    .pb-form .pb-table .form-control[readonly].pb-kwh { background: #f8fafc; }
+    /* Read-only (auto calculated) fields look grey */
+    .pb-form .pb-table .form-control[readonly] { background: #eceff3; color: #475569; border-color: #d5dbe3; cursor: not-allowed; box-shadow: none; }
     .pb-form .pb-table .form-control.is-invalid { border-color: #dc3545; }
     .pb-form .pb-breakdown .pb-table { min-width: 620px; }
     .pb-form .pb-breakdown tfoot th { font-style: normal; background: #e9f3df; }
@@ -39,7 +51,10 @@
     .layout-dark .pb-form .pb-section-title { background: #24301d; color: #cfe5bd; border-color: #34452a; }
     .layout-dark .pb-form .pb-table th, .layout-dark .pb-form .pb-table td { color: #e2e8f0; border-color: #34452a; }
     .layout-dark .pb-form .pb-table .form-control { background: #222; border-color: #3c4a33; color: #e2e8f0; }
-    .layout-dark .pb-form .pb-table .pb-calc { color: #9ccaff; }
+    .layout-dark .pb-form .pb-table .form-control[readonly] { background: #2d3136; color: #aab4c0; border-color: #3a4048; }
+    .layout-dark .pb-form .pb-section:not(.is-on) { background: #1c1f23; border-color: #33383f; }
+    .layout-dark .pb-form .pb-section:not(.is-on) .pb-section-title { background: #24282d; color: #94a3b8; }
+    .layout-dark .pb-form .pb-switch i { background: #4b5563; }
     .layout-dark .pb-form .pb-breakdown tfoot th { background: #24301d; }
     .layout-dark .pb-form .pb-qty-box { background: #142218; border-color: #24533a; }
     .layout-dark .pb-form .pb-qty-box.is-error { background: #2a1416; border-color: #7f1d1d; }
@@ -87,7 +102,7 @@
 
             var total = n($box.data('qty')) || 0;
             var used = 0, parts = [];
-            $('.pb-form .pb-section').each(function () {
+            $('.pb-form .pb-section.is-on').each(function () {
                 var $p = $(this).find('.pb-prod');
                 var v = n($p.val());
                 if ($p.length && v) { used += v; parts.push({ name: $(this).data('name'), qty: v }); }
@@ -121,16 +136,45 @@
             }
 
             // Mark prod inputs red (single value over qty, or sum over qty)
-            $('.pb-form .pb-prod').each(function () {
+            $('.pb-form .pb-section.is-on .pb-prod').each(function () {
                 var v = n($(this).val());
                 $(this).toggleClass('is-invalid', v !== null && ((v - total > 0.0001) || (over && v > 0)));
             });
         };
 
+        // Open / close one power supply section; closed sections are disabled so they are not submitted
+        window.pbSetSection = function ($sec, on, animate) {
+            var $body = $sec.find('.pb-body');
+            $sec.toggleClass('is-on', on);
+            $body.find('input').prop('disabled', !on);
+            if (!on) $body.find('input').removeClass('is-invalid pb-empty-err');
+            if (animate) { on ? $body.stop(true, true).slideDown(180) : $body.stop(true, true).slideUp(180); }
+            else { $body.toggle(on); }
+        };
+
         window.pbCalcAll = function () {
+            $('.pb-form .pb-section').has('.pb-toggle').each(function () {
+                pbSetSection($(this), $(this).find('.pb-toggle').is(':checked'), false);
+            });
             $('.pb-form .pb-row').each(function () { pbCalcRow($(this)); });
             pbCalcSum();
         };
+
+        $(document).off('change.pb').on('change.pb', '.pb-form .pb-toggle', function () {
+            var $sec = $(this).closest('.pb-section');
+            var on = this.checked;
+            pbSetSection($sec, on, true);
+
+            // Prefill Total Prod/Kgs with the qty still left
+            var $prod = $sec.find('.pb-prod');
+            if (on && $.trim($prod.val()) === '') {
+                var total = n($('.pb-form .pb-qty-box').last().data('qty')) || 0, used = 0;
+                $('.pb-form .pb-section.is-on').not($sec).find('.pb-prod').each(function () { used += n($(this).val()) || 0; });
+                $prod.val(+Math.max(0, total - used).toFixed(2));
+            }
+            pbCalcRow($sec.find('.pb-row'));
+            pbCalcSum();
+        });
 
         $(document).off('input.pb').on('input.pb', '.pb-form .pb-row input', function () {
             // Clear the "required" mark once something is typed
@@ -145,14 +189,22 @@
         $('.pb-form').last().off('submit.pb').on('submit.pb', function (e) {
             pbCalcAll();
 
-            // Required fields left empty
-            var $empty = $(this).find('.pb-row input[required]').filter(function () { return $.trim(this.value) === ''; });
+            // At least one power supply must be switched on
+            if ($(this).find('.pb-toggle').length && !$(this).find('.pb-toggle:checked').length) {
+                e.preventDefault();
+                e.stopPropagation();
+                Swal.fire({ icon: 'warning', title: 'No power supply selected', text: 'Please turn on at least one power supply and fill its values.' });
+                return false;
+            }
+
+            // Required fields left empty (open sections only)
+            var $empty = $(this).find('.pb-row input[required]:not(:disabled)').filter(function () { return $.trim(this.value) === ''; });
             $(this).find('.pb-row input[required]').removeClass('pb-empty-err');
             if ($empty.length) {
                 e.preventDefault();
                 e.stopPropagation();
                 $empty.addClass('is-invalid pb-empty-err');
-                Swal.fire({ icon: 'warning', title: 'Required fields', text: 'Please fill all fields in every power supply section.' });
+                Swal.fire({ icon: 'warning', title: 'Required fields', text: 'Please fill all fields of the power supplies that are turned on.' });
                 $empty.first().trigger('focus');
                 return false;
             }
