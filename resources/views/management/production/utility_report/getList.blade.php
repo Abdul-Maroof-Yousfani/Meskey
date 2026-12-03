@@ -4,7 +4,7 @@
             <th>Date</th>
             <th>Production Voucher</th>
             <th>Produced Qty</th>
-            <th>Power Supplies</th>
+            <th>Utility Variables</th>
             <th>Total Cost</th>
             <th>User</th>
             <th>Action</th>
@@ -28,15 +28,15 @@
                 <td>{{ number_format((float) $row->items->sum('total_cost'), 2) }}</td>
                 <td>{{ $row->createdBy->name ?? '-' }}</td>
                 <td>
-                    <a onclick="openModal(this,'{{ route('power-breakdown.edit', $row->id) }}','View Power Breakdown',true,'90%')"
+                    <a onclick="openModal(this,'{{ route('utility-report.edit', $row->id) }}','View Utility Report',true,'90%')"
                         class="info p-1 text-center mr-2 position-relative" title="View" style="cursor: pointer;">
                         <i class="ft-eye font-medium-3"></i>
                     </a>
-                    <a onclick="openModal(this,'{{ route('power-breakdown.edit', $row->id) }}','Edit Power Breakdown',false,'90%')"
+                    <a onclick="openModal(this,'{{ route('utility-report.edit', $row->id) }}','Edit Utility Report',false,'90%')"
                         class="warning p-1 text-center mr-2 position-relative" title="Edit" style="cursor: pointer;">
                         <i class="ft-edit font-medium-3"></i>
                     </a>
-                    <a onclick="deletemodal('{{ route('power-breakdown.destroy', $row->id) }}','{{ route('get.power-breakdown') }}')"
+                    <a onclick="deletemodal('{{ route('utility-report.destroy', $row->id) }}','{{ route('get.utility-report') }}')"
                         class="danger p-1 text-center mr-2 position-relative" title="Delete" style="cursor: pointer;">
                         <i class="ft-x font-medium-3"></i>
                     </a>
@@ -44,7 +44,7 @@
             </tr>
         @empty
             <tr>
-                <td colspan="7" class="text-center py-5 text-muted">No power breakdown found</td>
+                <td colspan="7" class="text-center py-5 text-muted">No utility report found</td>
             </tr>
         @endforelse
     </tbody>

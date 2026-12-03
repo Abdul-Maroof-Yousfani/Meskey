@@ -1,18 +1,18 @@
 @extends('management.layouts.master')
 @section('title')
-    Plant Power Supply
+    Utility Reports
 @endsection
 @section('content')
     <div class="content-wrapper">
         <section id="extended">
             <div class="row w-100 mx-auto">
                 <div class="col-xs-6 col-sm-6 col-md-6 col-lg-6">
-                    <h2 class="page-title">Plant Power Supply</h2>
+                    <h2 class="page-title">Utility Reports</h2>
                 </div>
                 <div class="col-xs-6 col-sm-6 col-md-6 col-lg-6 text-right">
-                    <button onclick="openModal(this,'{{ route('plant-power-supply.create') }}','Add Power Supply')"
+                    <button onclick="openModal(this,'{{ route('utility-report.create') }}','Add Utility Report',false,'90%')"
                         type="button" class="btn btn-primary position-relative">
-                        Create Power Supply
+                        Create Utility Report
                     </button>
                 </div>
             </div>
@@ -23,18 +23,10 @@
                             <form id="filterForm" class="form">
                                 <div class="row justify-content-end text-right">
                                     <div class="col-md-2">
-                                        <label class="form-label">Status</label>
-                                        <select name="status" class="form-control">
-                                            <option value="">All</option>
-                                            <option value="active">Active</option>
-                                            <option value="inactive">Inactive</option>
-                                        </select>
-                                    </div>
-                                    <div class="col-md-2">
                                         <label for="search" class="form-label">Search</label>
                                         <input type="hidden" name="page" value="{{ request('page', 1) }}">
                                         <input type="hidden" name="per_page" value="{{ request('per_page', 25) }}">
-                                        <input type="text" class="form-control" id="search" placeholder="Search here"
+                                        <input type="text" class="form-control" id="search" placeholder="Voucher no"
                                             name="search" value="{{ request('search', '') }}">
                                     </div>
                                 </div>
@@ -45,10 +37,12 @@
                                 <table class="table m-0">
                                     <thead>
                                         <tr>
-                                            <th>Name</th>
-                                            <th>Description</th>
-                                            <th>Status</th>
-                                            <th>Created</th>
+                                            <th>Date</th>
+                                            <th>Production Voucher</th>
+                                            <th>Produced Qty</th>
+                                            <th>Utility Variables</th>
+                                            <th>Total Cost</th>
+                                            <th>User</th>
                                             <th>Action</th>
                                         </tr>
                                     </thead>
@@ -64,7 +58,7 @@
 @section('script')
     <script>
         $(document).ready(function() {
-            filterationCommon(`{{ route('get.plant-power-supply') }}`)
+            filterationCommon(`{{ route('get.utility-report') }}`)
         });
     </script>
 @endsection

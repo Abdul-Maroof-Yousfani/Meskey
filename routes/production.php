@@ -100,11 +100,11 @@ Route::delete('production-slot/{slotId}/break/{breakId}', [ProductionSlotControl
 Route::resource('plant-breakdown', PlantBreakdownController::class);
 Route::post('get-plant-breakdown', [PlantBreakdownController::class, 'getList'])->name('get.plant-breakdown');
 
-// Power Breakdown Routes (per production voucher)
-Route::get('power-breakdown/sections', [\App\Http\Controllers\Production\PowerBreakdownController::class, 'sections'])->name('power-breakdown.sections');
-Route::get('power-breakdown/{id}/print', [\App\Http\Controllers\Production\PowerBreakdownController::class, 'print'])->name('power-breakdown.print');
-Route::resource('power-breakdown', \App\Http\Controllers\Production\PowerBreakdownController::class)->except(['show']);
-Route::post('get-power-breakdown', [\App\Http\Controllers\Production\PowerBreakdownController::class, 'getList'])->name('get.power-breakdown');
+// Utility Report Routes (per production voucher)
+Route::get('utility-report/sections', [\App\Http\Controllers\Production\UtilityReportController::class, 'sections'])->name('utility-report.sections');
+Route::get('utility-report/{id}/print', [\App\Http\Controllers\Production\UtilityReportController::class, 'print'])->name('utility-report.print');
+Route::resource('utility-report', \App\Http\Controllers\Production\UtilityReportController::class)->except(['show']);
+Route::post('get-utility-report', [\App\Http\Controllers\Production\UtilityReportController::class, 'getList'])->name('get.utility-report');
 
 // Machine Plan Setting Routes
 // Manage Logs: view a plan and enter only its breakdowns

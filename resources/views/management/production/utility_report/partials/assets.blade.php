@@ -1,4 +1,4 @@
-{{-- Power breakdown form styles + live calculations (create / edit) --}}
+{{-- Utility report form styles + live calculations (create / edit) --}}
 <style>
     .pb-form .pb-voucher-strip { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
     .pb-form .pb-voucher-strip span { display: inline-flex; flex-direction: column; padding: 8px 14px; border-radius: 10px; background: #eef4ff; border: 1px solid #dbe5fb; font-weight: 600; color: #1e293b; }
@@ -26,7 +26,7 @@
     .pb-form .pb-section:not(.is-on) { border-color: #dbe1e8; background: #f8fafc; }
     .pb-form .pb-section:not(.is-on) .pb-section-title { color: #64748b; background: #f1f5f9; border-bottom: 0; }
 
-    /* On / off switch per power supply */
+    /* On / off switch per utility variable */
     .pb-form .pb-switch { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); line-height: 0; }
     .pb-form .pb-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
     .pb-form .pb-switch i { position: relative; display: block; width: 38px; height: 20px; border-radius: 20px; background: #cbd5e1; transition: background .2s; }
@@ -142,7 +142,7 @@
             });
         };
 
-        // Open / close one power supply section; closed sections are disabled so they are not submitted
+        // Open / close one utility variable section; closed sections are disabled so they are not submitted
         window.pbSetSection = function ($sec, on, animate) {
             var $body = $sec.find('.pb-body');
             $sec.toggleClass('is-on', on);
@@ -189,11 +189,11 @@
         $('.pb-form').last().off('submit.pb').on('submit.pb', function (e) {
             pbCalcAll();
 
-            // At least one power supply must be switched on
+            // At least one utility variable must be switched on
             if ($(this).find('.pb-toggle').length && !$(this).find('.pb-toggle:checked').length) {
                 e.preventDefault();
                 e.stopPropagation();
-                Swal.fire({ icon: 'warning', title: 'No power supply selected', text: 'Please turn on at least one power supply and fill its values.' });
+                Swal.fire({ icon: 'warning', title: 'No utility variable selected', text: 'Please turn on at least one utility variable and fill its values.' });
                 return false;
             }
 
@@ -204,7 +204,7 @@
                 e.preventDefault();
                 e.stopPropagation();
                 $empty.addClass('is-invalid pb-empty-err');
-                Swal.fire({ icon: 'warning', title: 'Required fields', text: 'Please fill all fields of the power supplies that are turned on.' });
+                Swal.fire({ icon: 'warning', title: 'Required fields', text: 'Please fill all fields of the utility variables that are turned on.' });
                 $empty.first().trigger('focus');
                 return false;
             }

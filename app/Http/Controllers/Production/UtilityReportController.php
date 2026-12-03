@@ -12,12 +12,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-// Power breakdown per production voucher: units / cost per plant power supply + plant breakdowns (load shedding)
-class PowerBreakdownController extends Controller
+// Utility report per production voucher: units / cost per utility variable + plant breakdowns (load shedding)
+class UtilityReportController extends Controller
 {
     public function index()
     {
-        return view('management.production.power_breakdown.index');
+        return view('management.production.utility_report.index');
     }
 
     public function getList(Request $request)
@@ -31,18 +31,18 @@ class PowerBreakdownController extends Controller
             ->latest('id')
             ->paginate(request('per_page', 25));
 
-        return view('management.production.power_breakdown.getList', compact('powerBreakdowns'));
+        return view('management.production.utility_report.getList', compact('powerBreakdowns'));
     }
 
     public function create(Request $request)
     {
         $productionVouchers = $this->voucherOptions($request->company_id);
 
-        return view('management.production.power_breakdown.create', compact('productionVouchers'));
+        return view('management.production.utility_report.create', compact('productionVouchers'));
     }
 
     /**
-     * AJAX: sections (one per power supply) + plant breakdowns for the selected voucher.
+     * AJAX: sections (one per utility variable) + plant breakdowns for the selected voucher.
      */
     public function sections(Request $request)
     {
@@ -70,7 +70,7 @@ class PowerBreakdownController extends Controller
             $this->saveItems($powerBreakdown, $request->input('items', []));
         });
 
-        return response()->json(['success' => 'Power breakdown created successfully.'], 201);
+        return response()->json(['success' => 'Utility report created successfully.'], 201);
     }
 
     public function edit(Request $request, $id)
@@ -81,7 +81,7 @@ class PowerBreakdownController extends Controller
         $voucher = $powerBreakdown->productionVoucher;
         $sectionsHtml = $voucher ? $this->sectionsHtml($voucher, $powerBreakdown) : '';
 
-        return view('management.production.power_breakdown.edit', compact('powerBreakdown', 'voucher', 'sectionsHtml'));
+        return view('management.production.utility_report.edit', compact('powerBreakdown', 'voucher', 'sectionsHtml'));
     }
 
     /** Printable sheet (same layout as the Excel sheet). */
@@ -96,7 +96,7 @@ class PowerBreakdownController extends Controller
             ->orderBy('date')
             ->get();
 
-        return view('management.production.power_breakdown.print', compact('powerBreakdown', 'plantBreakdowns'));
+        return view('management.production.utility_report.print', compact('powerBreakdown', 'plantBreakdowns'));
     }
 
     public function update(Request $request, $id)
@@ -115,7 +115,7 @@ class PowerBreakdownController extends Controller
             $this->saveItems($powerBreakdown, $request->input('items', []));
         });
 
-        return response()->json(['success' => 'Power breakdown updated successfully.'], 200);
+        return response()->json(['success' => 'Utility report updated successfully.'], 200);
     }
 
     public function destroy(Request $request, $id)
@@ -123,10 +123,10 @@ class PowerBreakdownController extends Controller
         $powerBreakdown = PowerBreakdown::where('company_id', $request->company_id)->findOrFail($id);
         $powerBreakdown->delete(); // items cascade
 
-        return response()->json(['success' => 'Power breakdown deleted successfully.'], 200);
+        return response()->json(['success' => 'Utility report deleted successfully.'], 200);
     }
 
-    /** Vouchers for the select: not draft, no power breakdown yet (except the one being edited). */
+    /** Vouchers for the select: not draft, no utility report yet (except the one being edited). */
     private function voucherOptions($companyId, $exceptId = null)
     {
         return ProductionVoucher::where('company_id', $companyId)
@@ -154,7 +154,7 @@ class PowerBreakdownController extends Controller
             ->orderBy('date')
             ->get();
 
-        return view('management.production.power_breakdown.partials.sections', [
+        return view('management.production.utility_report.partials.sections', [
             'voucher' => $voucher,
             'producedQty' => (float) $voucher->produced_qty_kg,
             'powerSupplies' => $powerSupplies,
@@ -181,14 +181,14 @@ class PowerBreakdownController extends Controller
             'remarks' => 'nullable|string|max:1000',
         ], [
             'production_voucher_id.required' => 'Please select a Production Voucher.',
-            'production_voucher_id.unique' => 'A power breakdown already exists for this Production Voucher.',
-            'items.required' => 'Please turn on at least one power supply and fill its values.',
-            'items.min' => 'Please turn on at least one power supply and fill its values.',
-            'items.*.start_units.required' => 'Start Units/Kwh is required in every power supply that is turned on.',
-            'items.*.end_units.required' => 'End Units/Kwh is required in every power supply that is turned on.',
-            'items.*.consumption_kwh.required' => 'Total Consumption/Kwh is required in every power supply that is turned on.',
-            'items.*.avg_unit_cost.required' => 'Avg Unit Cost is required in every power supply that is turned on.',
-            'items.*.total_prod_kgs.required' => 'Total Prod/Kgs is required in every power supply that is turned on.',
+            'production_voucher_id.unique' => 'A utility report already exists for this Production Voucher.',
+            'items.required' => 'Please turn on at least one utility variable and fill its values.',
+            'items.min' => 'Please turn on at least one utility variable and fill its values.',
+            'items.*.start_units.required' => 'Start Units/Kwh is required in every utility variable that is turned on.',
+            'items.*.end_units.required' => 'End Units/Kwh is required in every utility variable that is turned on.',
+            'items.*.consumption_kwh.required' => 'Total Consumption/Kwh is required in every utility variable that is turned on.',
+            'items.*.avg_unit_cost.required' => 'Avg Unit Cost is required in every utility variable that is turned on.',
+            'items.*.total_prod_kgs.required' => 'Total Prod/Kgs is required in every utility variable that is turned on.',
             'items.*.*.numeric' => 'Section values must be numbers.',
             'items.*.*.min' => 'Section values cannot be negative.',
         ]);
@@ -200,7 +200,7 @@ class PowerBreakdownController extends Controller
 
         foreach ($request->input('items', []) as $i => $item) {
             $prodSum += is_numeric($item['total_prod_kgs'] ?? null) ? (float) $item['total_prod_kgs'] : 0;
-            $name = PlantPowerSupply::find($item['plant_power_supply_id'])->name ?? 'Power supply';
+            $name = PlantPowerSupply::find($item['plant_power_supply_id'])->name ?? 'Utility variable';
             $start = $item['start_units'] ?? null;
             $end = $item['end_units'] ?? null;
             if (is_numeric($start) && is_numeric($end) && (float) $end < (float) $start) {

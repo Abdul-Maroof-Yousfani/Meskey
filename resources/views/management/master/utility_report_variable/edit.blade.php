@@ -1,25 +1,26 @@
-<form action="{{ route('plant-power-supply.store') }}" method="POST" id="ajaxSubmit" autocomplete="off">
+<form action="{{ route('utility-report-variable.update', $powerSupply->id) }}" method="POST" id="ajaxSubmit" autocomplete="off">
     @csrf
-    <input type="hidden" id="listRefresh" value="{{ route('get.plant-power-supply') }}" />
+    @method('PUT')
+    <input type="hidden" id="listRefresh" value="{{ route('get.utility-report-variable') }}" />
     <div class="row form-mar">
         <div class="col-12">
             <div class="form-group">
                 <label>Name: <span class="text-danger">*</span></label>
-                <input type="text" name="name" placeholder="e.g. WAPDA, Generator, Solar" class="form-control" maxlength="255" />
+                <input type="text" name="name" value="{{ $powerSupply->name }}" placeholder="Name" class="form-control" maxlength="255" />
             </div>
         </div>
         <div class="col-12">
             <div class="form-group">
                 <label>Description:</label>
-                <textarea name="description" placeholder="Description" class="form-control" maxlength="500"></textarea>
+                <textarea name="description" placeholder="Description" class="form-control" maxlength="500">{{ $powerSupply->description }}</textarea>
             </div>
         </div>
         <div class="col-12">
             <div class="form-group">
                 <label>Status:</label>
-                <select class="form-control" name="status">
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
+                <select name="status" class="form-control">
+                    <option value="active" {{ $powerSupply->status == 'active' ? 'selected' : '' }}>Active</option>
+                    <option value="inactive" {{ $powerSupply->status == 'inactive' ? 'selected' : '' }}>Inactive</option>
                 </select>
             </div>
         </div>
