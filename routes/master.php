@@ -203,9 +203,9 @@ Route::post('/get-brands', [BrandsController::class, 'getList'])->name('get.bran
 Route::resource('stitching', StitchingController::class);
 Route::post('/get-stitching', [StitchingController::class, 'getList'])->name('get.stitching');
 
-// Plant power supply (no delete)
-Route::resource('plant-power-supply', \App\Http\Controllers\Master\PlantPowerSupplyController::class)->except(['show', 'destroy']);
-Route::post('/get-plant-power-supply', [\App\Http\Controllers\Master\PlantPowerSupplyController::class, 'getList'])->name('get.plant-power-supply');
+// Utility report variables (no delete)
+Route::resource('utility-report-variable', \App\Http\Controllers\Master\UtilityReportVariableController::class)->except(['show', 'destroy']);
+Route::post('/get-utility-report-variable', [\App\Http\Controllers\Master\UtilityReportVariableController::class, 'getList'])->name('get.utility-report-variable');
 
 Route::resource('account', AccountController::class);
 Route::post('/get-account', [AccountController::class, 'getList'])->name('get.account');

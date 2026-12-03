@@ -583,10 +583,10 @@
                                 </a>
                             </li>
                             <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                    href="{{ route('power-breakdown.index') }}"
-                                    onclick="loadPageContent('{{ route('power-breakdown.index') }}')"
+                                    href="{{ route('utility-report.index') }}"
+                                    onclick="loadPageContent('{{ route('utility-report.index') }}')"
                                     data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
-                                    <span data-i18n="Task Board">Power Breakdown</span>
+                                    <span data-i18n="Task Board">Utility Reports</span>
                                 </a>
                             </li>
                             @endcanAccess
@@ -1851,10 +1851,10 @@
                             </li>
                             @endcanAccess
                             <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                    href="{{ route('plant-power-supply.index') }}"
-                                    onclick="loadPageContent('{{ route('plant-power-supply.index') }}')"
+                                    href="{{ route('utility-report-variable.index') }}"
+                                    onclick="loadPageContent('{{ route('utility-report-variable.index') }}')"
                                     data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                        data-i18n="Extended">Plant Power Supply</span></a>
+                                        data-i18n="Extended">Utility Report Variables</span></a>
                             </li>
                         </ul>
                     </li>

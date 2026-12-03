@@ -25,7 +25,7 @@
                 </td>
                 <td>{!! dateFormatHtml($row->created_at) !!}</td>
                 <td>
-                    <a onclick="openModal(this,'{{ route('plant-power-supply.edit', $row->id) }}','Edit Power Supply')"
+                    <a onclick="openModal(this,'{{ route('utility-report-variable.edit', $row->id) }}','Edit Utility Report Variable')"
                         class="info p-1 text-center mr-2 position-relative" title="Edit" style="cursor: pointer;">
                         <i class="ft-edit font-medium-3"></i>
                     </a>
@@ -33,7 +33,7 @@
             </tr>
         @empty
             <tr>
-                <td colspan="5" class="text-center py-5 text-muted">No power supply found</td>
+                <td colspan="5" class="text-center py-5 text-muted">No utility report variable found</td>
             </tr>
         @endforelse
     </tbody>

@@ -1,6 +1,6 @@
-<form action="{{ route('power-breakdown.store') }}" method="POST" id="ajaxSubmit" class="pb-form" autocomplete="off">
+<form action="{{ route('utility-report.store') }}" method="POST" id="ajaxSubmit" class="pb-form" autocomplete="off">
     @csrf
-    <input type="hidden" id="listRefresh" value="{{ route('get.power-breakdown') }}" />
+    <input type="hidden" id="listRefresh" value="{{ route('get.utility-report') }}" />
 
     <div class="row form-mar">
         <div class="col-md-5">
@@ -20,7 +20,7 @@
     </div>
 
     <div id="pb_sections">
-        <div class="pb-empty text-muted text-center py-4">Select a Production Voucher to enter the power breakdown.</div>
+        <div class="pb-empty text-muted text-center py-4">Select a Production Voucher to enter the utility report.</div>
     </div>
 
     <div class="form-group">
@@ -36,23 +36,23 @@
     </div>
 </form>
 
-@include('management.production.power_breakdown.partials.assets')
+@include('management.production.utility_report.partials.assets')
 
 <script>
     $(function () {
         var $pv = $('#pb_voucher');
         $pv.select2({ dropdownParent: $pv.closest('.modal-sidebar, .modal').length ? $pv.closest('.modal-sidebar, .modal') : $(document.body) });
 
-        // Voucher selected: load one section per power supply + its plant breakdowns
+        // Voucher selected: load one section per utility variable + its plant breakdowns
         $pv.on('change', function () {
             var id = $(this).val();
             var $box = $('#pb_sections');
             if (!id) {
-                $box.html('<div class="pb-empty text-muted text-center py-4">Select a Production Voucher to enter the power breakdown.</div>');
+                $box.html('<div class="pb-empty text-muted text-center py-4">Select a Production Voucher to enter the utility report.</div>');
                 return;
             }
             $box.html('<div class="text-center py-4"><span class="spinner-border spinner-border-sm mr-1"></span> Loading...</div>');
-            $.get(@json(route('power-breakdown.sections')), { production_voucher_id: id })
+            $.get(@json(route('utility-report.sections')), { production_voucher_id: id })
                 .done(function (res) {
                     $box.html(res.html);
                     pbCalcAll();

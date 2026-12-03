@@ -14,7 +14,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Power Breakdown - {{ $voucher->prod_no ?? $powerBreakdown->id }}</title>
+    <title>Utility Report - {{ $voucher->prod_no ?? $powerBreakdown->id }}</title>
     <style>
         @page { size: A4 landscape; margin: 10mm; }
         * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -58,7 +58,7 @@
     <div class="pb-toolbar"><button type="button" onclick="window.print()">Print</button></div>
 
     <div class="pb-head">
-        <h2>Power Breakdown</h2>
+        <h2>Utility Report</h2>
         <div>
             <span><b>PV No:</b> {{ $voucher->prod_no ?? '-' }}</span>
             <span><b>Date:</b> {{ $powerBreakdown->date ? $powerBreakdown->date->format('d M Y') : '-' }}</span>
@@ -102,7 +102,7 @@
                                 </tr>
                             </tbody>
                         @empty
-                            <tbody><tr><td colspan="9" class="pb-empty">No power supply data.</td></tr></tbody>
+                            <tbody><tr><td colspan="9" class="pb-empty">No utility data.</td></tr></tbody>
                         @endforelse
                     </table>
 

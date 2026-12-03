@@ -247,7 +247,7 @@
 
     <div class="gap"></div>
 
-    {{-- Energy (from Power Breakdown) --}}
+    {{-- Energy (from Utility Report) --}}
     <table>
         <colgroup><col style="width:20%"><col style="width:14%"><col style="width:14%"><col style="width:13%"><col style="width:13%"><col style="width:13%"><col style="width:13%"></colgroup>
         <tr class="head">
@@ -264,7 +264,7 @@
                 <td class="r">{{ $p->per_kg_cost !== null ? number_format((float) $p->per_kg_cost, 4) : '' }}</td>
             </tr>
         @empty
-            <tr><td colspan="7" class="muted">No power breakdown recorded.</td></tr>
+            <tr><td colspan="7" class="muted">No utility report recorded.</td></tr>
         @endforelse
         @if ($powerItems->isNotEmpty())
             <tr class="tot">

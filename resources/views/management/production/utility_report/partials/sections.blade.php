@@ -1,4 +1,4 @@
-{{-- Power supply sections (one per plant power supply) + plant breakdowns of the voucher --}}
+{{-- Utility variable sections (one per utility report variable) + plant breakdowns of the voucher --}}
 @php
     $fmt = fn($v, $d = 2) => $v === null || $v === '' ? '' : rtrim(rtrim(number_format((float) $v, $d, '.', ''), '0'), '.');
     $hm = function ($hours) {
@@ -94,7 +94,7 @@
     </div>
 @empty
     <div class="alert alert-warning mb-3">
-        No active Plant Power Supply found. Please add one from Manage Product &gt; Plant Power Supply.
+        No active Utility Report Variable found. Please add one from Manage Product &gt; Utility Report Variables.
     </div>
 @endforelse
 

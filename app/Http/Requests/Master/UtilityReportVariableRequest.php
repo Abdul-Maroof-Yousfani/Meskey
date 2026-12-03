@@ -5,7 +5,7 @@ namespace App\Http\Requests\Master;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-class PlantPowerSupplyRequest extends FormRequest
+class UtilityReportVariableRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -22,7 +22,7 @@ class PlantPowerSupplyRequest extends FormRequest
                 'max:255',
                 Rule::unique('plant_power_supplies', 'name')
                     ->where('company_id', $this->input('company_id'))
-                    ->ignore($this->route('plant_power_supply')),
+                    ->ignore($this->route('utility_report_variable')),
             ],
             'description' => 'nullable|string|max:500',
             'status' => ['required', Rule::in(['active', 'inactive'])],
@@ -32,8 +32,8 @@ class PlantPowerSupplyRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'name.required' => 'Please enter the power supply name.',
-            'name.unique' => 'This power supply name already exists.',
+            'name.required' => 'Please enter the variable name.',
+            'name.unique' => 'This variable name already exists.',
         ];
     }
 }
