@@ -1021,17 +1021,22 @@ $(document).on("submit", "#ajaxSubmit", function (e) {
 
       if (xhr.status === 422 && xhr.responseJSON && xhr.responseJSON.errors) {
         let errors = xhr.responseJSON.errors;
-        let message = "";
+        // Each error as a list item
+        let message = '<ul class="swal-error-list">';
 
         for (let field in errors) {
-          message += errors[field].join("<br>") + "<br>";
+          errors[field].forEach(function (msg) {
+            message += "<li>" + $("<div>").text(msg).html() + "</li>";
+          });
         }
+        message += "</ul>";
 
         Swal.fire({
           title: "Validation Error",
           html: message,
           icon: "warning",
-          confirmButtonColor: "#D95000",
+          confirmButtonText: "OK, I'll fix it",
+          customClass: { popup: "swal-validation" },
         });
 
         printErrorMsg(errors);
@@ -1201,17 +1206,22 @@ $(document).on("submit", "#ajaxSubmit2", function (e) {
 
       if (xhr.status === 422 && xhr.responseJSON && xhr.responseJSON.errors) {
         let errors = xhr.responseJSON.errors;
-        let message = "";
+        // Each error as a list item
+        let message = '<ul class="swal-error-list">';
 
         for (let field in errors) {
-          message += errors[field].join("<br>") + "<br>";
+          errors[field].forEach(function (msg) {
+            message += "<li>" + $("<div>").text(msg).html() + "</li>";
+          });
         }
+        message += "</ul>";
 
         Swal.fire({
           title: "Validation Error",
           html: message,
           icon: "warning",
-          confirmButtonColor: "#D95000",
+          confirmButtonText: "OK, I'll fix it",
+          customClass: { popup: "swal-validation" },
         });
 
         printErrorMsg(errors);

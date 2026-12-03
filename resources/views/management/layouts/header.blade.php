@@ -99,6 +99,8 @@
     </script>
     {{-- Saari custom UI styling: public/management/assets/css/mobile-ui.css --}}
     <link rel="stylesheet" type="text/css" href="{{ versioned_asset('management/assets/css/mobile-ui.css') }}">
+    {{-- SweetAlert popup theme --}}
+    <link rel="stylesheet" type="text/css" href="{{ versioned_asset('management/assets/css/swal-theme.css') }}">
 </head>
 
 <body
