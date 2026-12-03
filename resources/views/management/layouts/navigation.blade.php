@@ -582,6 +582,13 @@
                                     <span data-i18n="Task Board">Production Voucher</span>
                                 </a>
                             </li>
+                            <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('power-breakdown.index') }}"
+                                    onclick="loadPageContent('{{ route('power-breakdown.index') }}')"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Task Board">Power Breakdown</span>
+                                </a>
+                            </li>
                             @endcanAccess
                             @canAccess('production-quality-check')
                             <li data-menu=""><a class="dropdown-item d-flex align-items-center"
@@ -1685,6 +1692,13 @@
                                     onclick="loadPageContent('{{ route('stitching.index') }}')"
                                     data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
                                         data-i18n="Extended">Stitchings</span></a>
+                            </li>
+
+                            <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('plant-power-supply.index') }}"
+                                    onclick="loadPageContent('{{ route('plant-power-supply.index') }}')"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                        data-i18n="Extended">Plant Power Supply</span></a>
                             </li>
                         </ul>
                     </li>

@@ -1,7 +1,7 @@
 <!-- Action Bar (Hidden on Print) -->
 <div class="d-flex justify-content-end mb-2 d-print-none bg-light p-1 rounded">
     <div>
-        <button onclick="printDiv('print-area')" class="btn btn-primary btn-sm">
+        <button onclick="pvPrintVoucher('print-area')" class="btn btn-primary btn-sm">
             <i class="ft-printer mr-1"></i> Print
         </button>
         <button type="button" class="btn btn-danger btn-sm ml-1" data-close="model">
@@ -316,42 +316,82 @@
 </style>
 
 <script>
-function printDiv(divId) {
-    var divToPrint = document.getElementById(divId).innerHTML;
-    var newWindow = window.open('', '', 'width=900,height=650');
-    newWindow.document.write(`
-        <html>
-        <head>
-            <title>Print Production Voucher</title>
-            <link rel="stylesheet" href="${document.querySelector('link[rel=stylesheet]').href}">
-            <style>
-                @page{margin:1em !important;}
-                body{background:white !important; font-family: Arial, sans-serif;}
-                .row{display:flex !important;flex-wrap:wrap !important;width:100% !important;margin:0 !important;padding:0 !important;}
-                [class*="col-"]{box-sizing:border-box;padding:0 10px !important;}
-                .col-6, [class*="col-6"]{flex:0 0 50% !important;max-width:50% !important;}
-                .col-12{flex:0 0 100% !important;max-width:100% !important;}
-                .logo-img img{width:22% !important;}
-                .pv-print-container{width:100%;}
-                .pv-info-table{border:2px solid #cdcdcd !important;border-collapse:collapse;width:100% !important;}
-                .pv-info-table th,.pv-info-table td{border:1px solid #000 !important;line-height:1.25;padding:4px 10px !important;}
-                .pv-info-table th{font-size:10px;background-color:#f8f9fa !important;font-weight:700;vertical-align:middle;-webkit-print-color-adjust:exact;}
-                .pv-info-table td{font-size:10px;vertical-align:top;}
-                .section-header th{background-color:#cdcdcd !important;color:#000000 !important;font-size:12px;letter-spacing:1px;}
-                .addr p{text-align:right !important;}
-                .footer-paragargh{background:#599364 !important;color:#fff !important;padding:8px 0px !important;border-radius:4px !important;text-align:center !important;width:100% !important;}
-            </style>
-        </head>
-        <body>
-            <div class="print-container">
-                ${divToPrint}
-            </div>
-        </body>
-        </html>
-    `);
-    newWindow.document.close();
-    newWindow.focus();
-    newWindow.print();
-    newWindow.close();
+// Print the voucher in its own window with self-contained styles (no dependency on page CSS)
+function pvPrintVoucher(divId) {
+    var content = document.getElementById(divId).innerHTML;
+    var css = `
+        @page { size: A4 portrait; margin: 10mm; }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        html, body { margin: 0; padding: 0; background: #fff; }
+        body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5px; color: #1f2937; line-height: 1.35; }
+        p { margin: 0; }
+        a { color: inherit; text-decoration: none; }
+        .row { display: flex; flex-wrap: wrap; margin: 0 -6px; }
+        [class*="col-"] { padding: 0 6px; flex: 0 0 100%; max-width: 100%; }
+        .col-6, .col-lg-6, .col-md-6, .col-sm-6 { flex: 0 0 50%; max-width: 50%; }
+        .mt-3 { margin-top: 12px !important; } .mt-4 { margin-top: 16px !important; }
+        .mb-0 { margin-bottom: 0 !important; } .mb-1 { margin-bottom: 2px !important; }
+        .mb-3 { margin-bottom: 10px !important; } .mb-4 { margin-bottom: 12px !important; }
+        .mr-1 { margin-right: 3px; }
+        .text-right { text-align: right !important; } .text-center { text-align: center !important; }
+        .text-uppercase { text-transform: uppercase; }
+        .font-weight-bold { font-weight: 700 !important; }
+        .text-success { color: #15803d !important; } .text-danger { color: #b91c1c !important; } .text-primary { color: #27489a !important; }
+
+        /* Header */
+        .header { padding-bottom: 8px; border-bottom: 3px solid #27489a; }
+        .header .row { align-items: center; }
+        img.logo-img { height: 58px; width: auto; display: block; }
+        .addr p { font-size: 9px; color: #475569; text-align: right; line-height: 1.35; }
+        .addr p strong { color: #1f2937; }
+
+        /* Title */
+        h4 { margin: 12px 0 4px; font-size: 17px; letter-spacing: 3px !important; color: #27489a !important; }
+        .text-center > .badge { font-size: 11px; padding: 3px 14px; }
+
+        /* Badges */
+        .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 9.5px; font-weight: 700; border: 1px solid transparent; }
+        .badge-primary { background: #e8eefb; color: #27489a; border-color: #c7d4f2; }
+        .badge-success { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+        .badge-warning { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+
+        /* Tables */
+        .pv-info-table { width: 100%; border-collapse: collapse; border: 1px solid #94a3b8; }
+        .pv-info-table th, .pv-info-table td { border: 1px solid #cbd5e1; padding: 4px 8px; vertical-align: middle; }
+        .pv-info-table th { font-size: 9px; font-weight: 700; color: #334155; background: #f1f5f9; letter-spacing: .3px; text-align: left; }
+        .pv-info-table td { font-size: 10.5px; }
+        .pv-info-table thead { display: table-header-group; }
+        .pv-info-table tr { page-break-inside: avoid; }
+        .pv-info-table .section-header th { background: #27489a; color: #fff; font-size: 10px; letter-spacing: 1.5px; text-align: center; padding: 5px 8px; border-color: #27489a; }
+        .pv-info-table thead tr.bg-light th { background: #e8eefb; color: #1e3a8a; text-align: center; }
+        .pv-info-table tbody tr:nth-child(even) td { background: #fafbfd; }
+        .pv-info-table tr.bg-light td { background: #eef2f7 !important; border-top: 2px solid #94a3b8; font-weight: 700; }
+
+        /* Remarks */
+        .border { border: 1px solid #cbd5e1; border-radius: 6px; }
+        .p-2 { padding: 8px; }
+        .border strong { display: block; font-size: 9px; text-transform: uppercase; letter-spacing: .5px; color: #27489a; margin-bottom: 3px; }
+
+        /* Footer */
+        .footer-paragargh { margin-top: 18px; padding: 7px 0; background: #599364; color: #fff; border-radius: 4px; text-align: center; font-size: 10px; letter-spacing: .5px; }
+    `;
+
+    var w = window.open('', '', 'width=900,height=700');
+    if (!w) { return; }
+    w.document.open();
+    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Production Voucher</title><style>' + css + '</style></head><body>' + content + '</body></html>');
+    w.document.close();
+
+    var printed = false;
+    function doPrint() {
+        if (printed) return;
+        printed = true;
+        w.focus();
+        w.print();
+        setTimeout(function () { w.close(); }, 300);
+    }
+    // Wait for the logo to load so it shows in the print
+    w.onload = doPrint;
+    setTimeout(doPrint, 1500);
 }
 </script>
