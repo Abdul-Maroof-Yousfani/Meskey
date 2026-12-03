@@ -995,6 +995,7 @@
             </div>
 </form>
 
+@include('management.export.delivery-order.partials.commission_script')
 <script>
     // Track Form-E remaining qty for packing row autofill (Edit mode)
     var currentFormERemainingMt = 0;
@@ -1379,6 +1380,40 @@
             checkCapacity();
         });
 
+        function renderDOCommission(rows) {
+            if (typeof window.doCommissionTotal !== 'function') return;
+            var c = window.doCommissionTotal(window.doCommissionEo, rows);
+            $('#snap_commission_percentage_edit').val(c.pct ? c.pct : '');
+            $('#snap_commission_amount_per_ton_edit').val(c.perTon ? c.perTon.toFixed(2) : '');
+            $('#snap_commission_edit').val(c.mode ? c.total.toFixed(2) : '');
+        }
+
+        // DO rows as they are on the form now
+        function doRowsFromForm() {
+            var rows = [];
+            $('#packingItems').find('.packing-item:not(#dummyPackingRow)').each(function () {
+                var $row = $(this);
+                var field = function (key) {
+                    return $row.find('[name]').filter(function () {
+                        return /^packing_items\[\d+\]\[([a-z_]+)\]$/.test(this.name) && this.name.match(/\[([a-z_]+)\]$/)[1] === key;
+                    }).first().val();
+                };
+                rows.push({
+                    metric_tons: $row.find('.metric-tons').val(),
+                    brand_id: field('brand_id'),
+                    bag_type_id: field('bag_product_id'),
+                    bag_size: field('bag_size')
+                });
+            });
+            return rows;
+        }
+
+        // Quantity changes (typed, or set by the Form E split): commission follows
+        $(document).off('input.doCommission change.doCommission', '#packingItems .metric-tons, #packingItems .no-of-bags, #packingItems .bag-size')
+            .on('input.doCommission change.doCommission', '#packingItems .metric-tons, #packingItems .no-of-bags, #packingItems .bag-size', function () {
+                setTimeout(function () { renderDOCommission(doRowsFromForm()); }, 0);
+            });
+
         function populateSnapshotEdit(data, packingItemsAuto) {
             $('#snap_quotation_edit').val(data.quotation ? (data.quotation.reference || '#' + data.quotation_id) + ' - ' + (data.quotation.product ? data.quotation.product.name : '') : (data.quotation_id ? '#' + data.quotation_id : '---'));
             $('#snap_export_soda_edit').val(data.export_soda ? (data.export_soda.voucher_no || '#' + data.export_soda_id) + ' - ' + (data.export_soda.product ? data.export_soda.product.name : '') : (data.export_soda_id ? '#' + data.export_soda_id : '---'));
@@ -1431,14 +1466,9 @@
                 $('#snap_specificationsSection_edit').hide();
             }
 
-            // Commission
-            let totalMt = packingItemsAuto ? packingItemsAuto.reduce((sum, item) => sum + (parseFloat(item.metric_tons) || 0), 0) : 0;
-            let commission = parseFloat(data.commission) || 0;
-            let amtPerTon = totalMt > 0 ? (commission / totalMt) : (parseFloat(data.commission_amount_per_ton) || 0);
-
-            $('#snap_commission_percentage_edit').val(data.commission_percentage || '');
-            $('#snap_commission_amount_per_ton_edit').val(amtPerTon.toFixed(2));
-            $('#snap_commission_edit').val(commission.toFixed(2));
+            // Commission: this DO's quantity at the Export Order's commission (as on create)
+            window.doCommissionEo = data;
+            renderDOCommission(packingItemsAuto);
 
             $('#snap_incoterm_edit').val(data.incoterm ? data.incoterm.name : '');
             $('#snap_packing_type_edit').val(data.packing_type || '');

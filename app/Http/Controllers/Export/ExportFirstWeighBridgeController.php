@@ -79,6 +79,7 @@ class ExportFirstWeighBridgeController extends Controller
                 })
                 ->whereDoesntHave('exportFirstWeighbridge')
                 ->with($this->ticketRelations())
+                ->latest()
                 ->get(),
         ];
 

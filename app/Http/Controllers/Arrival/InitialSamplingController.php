@@ -144,7 +144,7 @@ class InitialSamplingController extends Controller
             })
             ->get();
 
-        $products = Product::all();
+        $products = Product::where('status','active')->get();
 
         return view('management.arrival.initial_sampling.create', compact('samplingRequests', 'isResampling', 'arrivalCustomSampling', 'sampleTakenByUsers', 'products'));
     }
@@ -279,7 +279,7 @@ class InitialSamplingController extends Controller
     public function edit($id)
     {
         $samplingRequests = ArrivalSamplingRequest::where('sampling_type', 'initial')->get();
-        $products = Product::all();
+        $products = Product::where('status','active')->get();
 
         $arrivalSamplingRequest = ArrivalSamplingRequest::findOrFail($id);
 

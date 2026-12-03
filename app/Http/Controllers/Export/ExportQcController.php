@@ -60,6 +60,7 @@ class ExportQcController extends Controller
         })
         ->whereDoesntHave('exportQc')
         ->with($this->ticketRelations())
+        ->latest()
         ->get();
 
 

@@ -895,6 +895,11 @@ class HomeController extends Controller
             $query->whereNull('deleted_at');
         }
 
+        // Opt-in: only active rows (select has data-active-only)
+        if ($request->boolean('activeOnly') && Schema::hasColumn($tableName, 'status')) {
+            $query->where('status', 'active');
+        }
+
         if ($search) {
             $query->where($columnName, 'like', '%' . $search . '%');
         }

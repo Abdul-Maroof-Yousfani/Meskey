@@ -55,6 +55,7 @@ class ExportSecondWeighBridgeController extends Controller
                 'loadingProgramItem.exportOrders',
                 'loadingProgramItem.deliveryOrders.exportOrder',
             ])
+            ->latest()
             ->get();
 
         return view('management.export.second-weighbridge.create', compact('LoadingSlips'));

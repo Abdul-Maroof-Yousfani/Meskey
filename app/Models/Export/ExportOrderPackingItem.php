@@ -36,6 +36,7 @@ class ExportOrderPackingItem extends Model
         'stuffing_in_container',
         'no_of_containers',
         'min_weight_empty_bags',
+        'marking_labeling',
         'extra_bags_percentage',
         'fumigation_company_id',
         'inspection_by',

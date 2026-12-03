@@ -341,7 +341,9 @@
                         <div class="form-group">
                             <label>No. of Containers:</label>
                             <input type="number" name="packing_items[0][no_of_containers]"
-                                class="form-control containers" value="0" min="0">
+                                class="form-control containers" value="0" min="0" max="100" data-max="100">
+                            {{-- Source packing row: its containers are this row's max --}}
+                            <input type="hidden" name="packing_items[0][eo_packing_item_id]" class="eo-packing-item-id">
                         </div>
                     </div>
                     <div class="col-md-2">
@@ -1144,6 +1146,8 @@
             cleanRow.find('input[type="text"], input[type="date"]').val('');
             cleanRow.find('.bag-size, .no-of-bags, .total-bags, .total-kgs, .metric-tons').val('');
             cleanRow.find('.extra-bags, .extra-bags-percentage, .empty-bags, .stuffing, .containers, .min-weight').val('0');
+            cleanRow.find('.eo-packing-item-id').val('');
+            setRowContainerLimit(cleanRow, 0);
             cleanRow.find('.packing-company-location-id').val($('#company_location_id').val() || '');
 
             cleanRow.find('.sub-packing-items-container').attr('data-index', 0).empty();
@@ -1306,6 +1310,8 @@
                 row.find(`input[name="packing_items[${index}][stuffing_in_container]"]`).val(item.stuffing_in_container);
                 row.find(`input[name="packing_items[${index}][no_of_containers]"]`).val(item.no_of_containers);
                 row.find(`input[name="packing_items[${index}][min_weight_empty_bags]"]`).val(item.min_weight_empty_bags);
+                row.find('.eo-packing-item-id').val(item.eo_packing_item_id || '');
+                setRowContainerLimit(row, item.max_containers, 'Export Order');
                 
                 // Fumigation sync
                 let fumigationVal = item.fumigation_company_id || item.fumigation_by;
@@ -1471,6 +1477,8 @@
                 row.find(`input[name="packing_items[${index}][stuffing_in_container]"]`).val(item.stuffing_in_container);
                 row.find(`input[name="packing_items[${index}][no_of_containers]"]`).val(item.no_of_containers);
                 row.find(`input[name="packing_items[${index}][min_weight_empty_bags]"]`).val(item.min_weight_empty_bags);
+                row.find('.eo-packing-item-id').val('');
+                setRowContainerLimit(row, 0);
                 // Stuffing per container stays as in the request; containers follow the quantity
                 row.attr('data-req-stuffing', item.stuffing_in_container || '');
                 // Delivery Date of the Job Order can not go after this date
@@ -1693,6 +1701,7 @@
 
             // 6. Reset calculation fields
             $newItem.find('.total-bags, .total-kgs, .metric-tons').val('0');
+            setRowContainerLimit($newItem, 0);
 
             // 7. Finally append to the DOM
             $('#packingItems').append($newItem);
@@ -2203,6 +2212,35 @@
             }
         }
 
+        // Max No. of Containers: a row from the Export Order uses its packing row's containers, others 100
+        function setRowContainerLimit(row, max) {
+            var $c = row.find('.containers');
+            max = parseInt(max) || 0;
+            if (max > 0) $c.attr({ max: max, 'data-max': max, 'data-max-from': 'Export Order' });
+            else $c.attr({ max: 100, 'data-max': 100 }).removeAttr('data-max-from');
+            checkRowContainers(row);
+        }
+
+        function checkRowContainers(row) {
+            var $c = row.find('.containers');
+            var max = parseInt($c.attr('data-max')) || 0;
+            var bad = max > 0 && (parseInt($c.val()) || 0) > max;
+            $c.toggleClass('is-invalid', bad);
+            var $msg = $c.siblings('.containers-limit-msg');
+            if (!$msg.length) $msg = $('<small class="text-danger containers-limit-msg"></small>').insertAfter($c);
+            var from = $c.attr('data-max-from');
+            $msg.text(bad ? 'Max ' + max + ' containers' + (from ? ' (as set in the ' + from + ').' : '.') : '').toggle(bad);
+            return !bad;
+        }
+        window.joCheckRowContainers = checkRowContainers; // used by the submit check (outside this ready block)
+
+        // After the containers auto-calculation of the same input
+        $(document).off('input.joContainers change.joContainers', '.packing-item input')
+            .on('input.joContainers change.joContainers', '.packing-item input', function () {
+                var row = $(this).closest('.packing-item');
+                setTimeout(function () { checkRowContainers(row); }, 0);
+            });
+
         function calculateContainers(item) {
             var metricTons = parseFloat(item.find('.metric-tons').val()) || 0;
             var stuffing = parseFloat(item.find('.stuffing').val()) || 0;
@@ -2468,6 +2506,22 @@
     });
 
     $('form#ajaxSubmit').on('submit', function(e) {
+        var overContainers = [];
+        $('.packing-item').each(function(i) {
+            if (window.joCheckRowContainers && !window.joCheckRowContainers($(this))) overContainers.push(i + 1);
+        });
+        if (overContainers.length) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            var text = 'Packing row ' + overContainers.join(', ') + ': No. of Containers is more than allowed.';
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({ icon: 'warning', title: 'Validation Error', text: text, confirmButtonColor: '#D95000' });
+            } else {
+                alert(text);
+            }
+            return false;
+        }
+
         var hasExportOrder = !!$('#exportOrderSelect').val() || !!$('#hidden_export_order_id').val();
         if (hasExportOrder) {
             var missingFumigation = false;

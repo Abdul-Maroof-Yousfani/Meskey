@@ -237,6 +237,8 @@ class ExportOrderRequest extends FormRequest
             'packing_items.*.stuffing_maunds' => ['nullable', 'numeric', 'min:0'],
             'packing_items.*.no_of_bags' => ['required', 'numeric', 'min:1'],
             'packing_items.*.min_weight_empty_bags' => ['required', 'numeric', 'min:0'],
+            'packing_items.*.marking_labeling' => ['nullable', 'string'],
+            'packing_items.*.attachment' => ['nullable', 'file', 'mimes:pdf,doc,docx,xls,xlsx,csv,txt,jpg,jpeg,png,webp', 'max:20480'],
             'packing_items.*.extra_bags_percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'packing_items.*.empty_bags_percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'packing_items.*.amount' => ['required', 'numeric', 'min:0'],

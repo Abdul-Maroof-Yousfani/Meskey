@@ -1,187 +1,210 @@
-<form action="{{ route('production-input-analysis.store') }}" method="POST" id="ajaxSubmit" autocomplete="off">
-    @csrf
-    <input type="hidden" id="listRefresh" value="{{ route('get.production-input-analysis') }}">
-    <div class="row form-mar">
-        <!-- Header Information -->
-        <div class="col-md-12">
-            <h6 class="header-heading-sepration">Input Analysis Information</h6>
-            <div class="row">
-                <div class="col-md-3">
-                    <div class="form-group">
-                        <label>Date:</label>
-                        <input type="date" name="date" class="form-control" value="{{ date('Y-m-d') }}" readonly>
+@extends('management.layouts.master')
+@section('title')
+    Create Production Input Analysis
+@endsection
+@section('content')
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center flex-wrap" style="gap: 8px;">
+                        <h4 class="mb-0">Create Production Input Analysis</h4>
+                        <a href="{{ route('production-input-analysis.index') }}" class="btn btn-sm btn-outline-secondary">
+                            <i class="ft-arrow-left mr-1"></i> Back to List
+                        </a>
                     </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="form-group">
-                        <label>Analysis Request: <span class="text-danger">*</span></label>
-                        <select name="analysis_request_id" id="analysis_request_id" class="form-control select2" required>
-                            <option value="">Select Analysis Request</option>
-                            @foreach($analysisRequests as $req)
-                                <option value="{{ $req->id }}"
-                                    data-company-location-id="{{ $req->company_location_id }}"
-                                    data-company-location-name="{{ $req->companyLocation?->name }}"
-                                    data-arrival-location-id="{{ $req->arrival_location_id }}"
-                                    data-arrival-location-name="{{ $req->arrivalLocation?->name }}"
-                                    data-plant-id="{{ $req->plant_id }}"
-                                    data-plant-name="{{ $req->plant?->name }}"
-                                    data-job-order-id="{{ $req->job_order_id ?? ($req->jobOrderIdsForAnalysis()[0] ?? '') }}"
-                                    data-job-order-no="{{ $req->voucher_display }}"
-                                    data-product-id="{{ $req->suggestedProductId() }}"
-                                    data-request-date="{{ $req->request_date?->format('Y-m-d') }}"
-                                    @selected(isset($analysisRequest) && $analysisRequest->id == $req->id)>
-                                    {{ $req->request_no }} - {{ $req->companyLocation?->name }} (Plant: {{ $req->plant?->name ?? 'N/A' }}) - {{ $req->request_date->format('d-m-Y') }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="form-group">
-                        <label>Job Order: <span class="text-danger">*</span></label>
-                        <select name="job_order_id" id="job_order_id" class="form-control select2" required>
-                            <option value="">Select Job Order</option>
-                            @foreach($jobOrders as $jo)
-                                <option value="{{ $jo->id }}" @selected(isset($selectedJobOrderId) && $selectedJobOrderId == $jo->id)>
-                                    {{ $jo->job_order_no }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="form-group">
-                        <label>Product (Commodity): <span class="text-danger">*</span>
-                            <span id="product_fixed_badge" class="badge badge-warning ml-1 {{ isset($fixedProduct) && $fixedProduct ? '' : 'd-none' }}">
-                                <i class="ft-lock"></i> Fixed for this Run
-                            </span>
-                            <span id="product_rmqc_badge" class="badge badge-info ml-1 {{ !empty($analysisRequest) && $analysisRequest->rmQcProductIds() ? '' : 'd-none' }}" title="Products of this job order's RM QC">
-                                <i class="ft-check-square"></i> From RM QC
-                            </span>
-                        </label>
-                        <select name="product_id" id="product_id" class="form-control select2" required {{ isset($fixedProduct) && $fixedProduct ? 'disabled' : '' }}>
-                            <option value="">Select Product</option>
-                            @foreach($products as $product)
-                                @php
-                                    $isSelected = false;
-                                    if (isset($fixedProduct) && $fixedProduct) {
-                                        $isSelected = ($fixedProduct->id == $product->id);
-                                    } elseif (isset($analysisRequest) && $analysisRequest->suggestedProductId() == $product->id) {
-                                        $isSelected = true;
-                                    }
-                                @endphp
-                                <option value="{{ $product->id }}" @selected($isSelected)>
-                                    {{ $product->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                        <input type="hidden" name="hidden_product_id" id="hidden_product_id" value="{{ $fixedProduct?->id ?? '' }}" {{ isset($fixedProduct) && $fixedProduct ? '' : 'disabled' }}>
-                    </div>
-                </div>
+                    <div class="card-body">
+                    <form action="{{ route('production-input-analysis.store') }}" method="POST" id="ajaxSubmit" autocomplete="off">
+                        @csrf
+                        {{-- After save: stay on a fresh create page --}}
+                        <input type="hidden" id="url" value="{{ route('production-input-analysis.create') }}">
+                        <div class="row form-mar">
+                            <!-- Header Information -->
+                            <div class="col-md-12">
+                                <h6 class="header-heading-sepration">Input Analysis Information</h6>
+                                <div class="row">
+                                    <div class="col-md-3">
+                                        <div class="form-group">
+                                            <label>Date:</label>
+                                            <input type="date" name="date" class="form-control" value="{{ date('Y-m-d') }}" readonly>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="form-group">
+                                            <label>Analysis Request: <span class="text-danger">*</span></label>
+                                            <select name="analysis_request_id" id="analysis_request_id" class="form-control select2" required>
+                                                <option value="">Select Analysis Request</option>
+                                                @foreach($analysisRequests as $req)
+                                                    <option value="{{ $req->id }}"
+                                                        data-company-location-id="{{ $req->company_location_id }}"
+                                                        data-company-location-name="{{ $req->companyLocation?->name }}"
+                                                        data-arrival-location-id="{{ $req->arrival_location_id }}"
+                                                        data-arrival-location-name="{{ $req->arrivalLocation?->name }}"
+                                                        data-plant-id="{{ $req->plant_id }}"
+                                                        data-plant-name="{{ $req->plant?->name }}"
+                                                        data-job-order-id="{{ $req->job_order_id ?? ($req->jobOrderIdsForAnalysis()[0] ?? '') }}"
+                                                        data-job-order-no="{{ $req->voucher_display }}"
+                                                        data-product-id="{{ $req->suggestedProductId() }}"
+                                                        data-request-date="{{ $req->request_date?->format('Y-m-d') }}"
+                                                        @selected(isset($analysisRequest) && $analysisRequest->id == $req->id)>
+                                                        {{ $req->request_no }} - {{ $req->companyLocation?->name }} (Plant: {{ $req->plant?->name ?? 'N/A' }}) - {{ $req->request_date->format('d-m-Y') }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="form-group">
+                                            <label>Job Order: <span class="text-danger">*</span></label>
+                                            <select name="job_order_id" id="job_order_id" class="form-control select2" required>
+                                                <option value="">Select Job Order</option>
+                                                @foreach($jobOrders as $jo)
+                                                    <option value="{{ $jo->id }}" @selected(isset($selectedJobOrderId) && $selectedJobOrderId == $jo->id)>
+                                                        {{ $jo->job_order_no }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="form-group">
+                                            <label>Product (Commodity): <span class="text-danger">*</span>
+                                                <span id="product_fixed_badge" class="badge badge-warning ml-1 {{ isset($fixedProduct) && $fixedProduct ? '' : 'd-none' }}">
+                                                    <i class="ft-lock"></i> Fixed for this Run
+                                                </span>
+                                                <span id="product_rmqc_badge" class="badge badge-info ml-1 {{ !empty($analysisRequest) && $analysisRequest->rmQcProductIds() ? '' : 'd-none' }}" title="Products of this job order's RM QC">
+                                                    <i class="ft-check-square"></i> From RM QC
+                                                </span>
+                                            </label>
+                                            <select name="product_id" id="product_id" class="form-control select2" required {{ isset($fixedProduct) && $fixedProduct ? 'disabled' : '' }}>
+                                                <option value="">Select Product</option>
+                                                @foreach($products as $product)
+                                                    @php
+                                                        $isSelected = false;
+                                                        if (isset($fixedProduct) && $fixedProduct) {
+                                                            $isSelected = ($fixedProduct->id == $product->id);
+                                                        } elseif (isset($analysisRequest) && $analysisRequest->suggestedProductId() == $product->id) {
+                                                            $isSelected = true;
+                                                        }
+                                                    @endphp
+                                                    <option value="{{ $product->id }}" @selected($isSelected)>
+                                                        {{ $product->name }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                            <input type="hidden" name="hidden_product_id" id="hidden_product_id" value="{{ $fixedProduct?->id ?? '' }}" {{ isset($fixedProduct) && $fixedProduct ? '' : 'disabled' }}>
+                                        </div>
+                                    </div>
 
-                <!-- Selected Request Details Summary -->
-                <div id="request_details_box" class="col-12 mb-2 {{ isset($analysisRequest) && $analysisRequest ? '' : 'd-none' }}">
-                    <div class="alert alert-light border py-2 px-3 mb-0 d-flex flex-wrap align-items-center justify-content-between" style="background: #f8fafc; border-radius: 6px;">
-                        <div>
-                            <i class="ft-map-pin text-primary mr-1"></i> Location: <strong id="req_disp_location">{{ $analysisRequest->companyLocation?->name ?? '' }}</strong> &bull;
-                            <i class="ft-navigation text-info mr-1 ml-2"></i> Arrival: <span id="req_disp_arrival">{{ $analysisRequest->arrivalLocation?->name ?? '' }}</span> &bull;
-                            <i class="ft-cpu text-success mr-1 ml-2"></i> Plant: <span id="req_disp_plant">{{ $analysisRequest->plant?->name ?? '' }}</span>
-                            <span id="req_disp_jo_wrapper" class="ml-2 {{ isset($analysisRequest) && $analysisRequest->voucher_display ? '' : 'd-none' }}">
-                                &bull; <i class="ft-file-text text-warning mr-1"></i> Voucher: <strong id="req_disp_jo">{{ $analysisRequest?->voucher_display ?? '' }}</strong>
-                            </span>
-                        </div>
-                    </div>
-                </div>
+                                    <!-- Selected Request Details Summary -->
+                                    <div id="request_details_box" class="col-12 mb-2 {{ isset($analysisRequest) && $analysisRequest ? '' : 'd-none' }}">
+                                        <div class="alert alert-light border py-2 px-3 mb-0 d-flex flex-wrap align-items-center justify-content-between" style="background: #f8fafc; border-radius: 6px;">
+                                            <div>
+                                                <i class="ft-map-pin text-primary mr-1"></i> Location: <strong id="req_disp_location">{{ $analysisRequest->companyLocation?->name ?? '' }}</strong> &bull;
+                                                <i class="ft-navigation text-info mr-1 ml-2"></i> Arrival: <span id="req_disp_arrival">{{ $analysisRequest->arrivalLocation?->name ?? '' }}</span> &bull;
+                                                <i class="ft-cpu text-success mr-1 ml-2"></i> Plant: <span id="req_disp_plant">{{ $analysisRequest->plant?->name ?? '' }}</span>
+                                                <span id="req_disp_jo_wrapper" class="ml-2 {{ isset($analysisRequest) && $analysisRequest->voucher_display ? '' : 'd-none' }}">
+                                                    &bull; <i class="ft-file-text text-warning mr-1"></i> Voucher: <strong id="req_disp_jo">{{ $analysisRequest?->voucher_display ?? '' }}</strong>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
 
-                <!-- Hidden Location, Factory Location, Plant dropdowns -->
-                <div class="d-none">
-                    <select name="location_id" id="location_id">
-                        <option value="">Select Location</option>
-                        @foreach($companyLocations as $location)
-                            <option value="{{ $location->id }}" @selected($preSelectedLocationId == $location->id)>
-                                {{ $location->name }}
-                            </option>
-                        @endforeach
-                    </select>
-                    <select name="arrival_location_id" id="arrival_location_id">
-                        <option value="">Select Factory Location</option>
-                        @if(isset($initialArrivalLocations))
-                            @foreach($initialArrivalLocations as $arr)
-                                <option value="{{ $arr->id }}" @selected(isset($analysisRequest) && $analysisRequest->arrival_location_id == $arr->id)>
-                                    {{ $arr->name }}
-                                </option>
-                            @endforeach
-                        @endif
-                    </select>
-                    <select name="plant_id" id="plant_id">
-                        <option value="">Select Plant</option>
-                        @if(isset($initialPlants))
-                            @foreach($initialPlants as $pl)
-                                <option value="{{ $pl->id }}" @selected(isset($analysisRequest) && $analysisRequest->plant_id == $pl->id)>
-                                    {{ $pl->name }}
-                                </option>
-                            @endforeach
-                        @endif
-                    </select>
-                </div>
-            </div>
-        </div>
+                                    <!-- Hidden Location, Factory Location, Plant dropdowns -->
+                                    <div class="d-none">
+                                        <select name="location_id" id="location_id">
+                                            <option value="">Select Location</option>
+                                            @foreach($companyLocations as $location)
+                                                <option value="{{ $location->id }}" @selected($preSelectedLocationId == $location->id)>
+                                                    {{ $location->name }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        <select name="arrival_location_id" id="arrival_location_id">
+                                            <option value="">Select Factory Location</option>
+                                            @if(isset($initialArrivalLocations))
+                                                @foreach($initialArrivalLocations as $arr)
+                                                    <option value="{{ $arr->id }}" @selected(isset($analysisRequest) && $analysisRequest->arrival_location_id == $arr->id)>
+                                                        {{ $arr->name }}
+                                                    </option>
+                                                @endforeach
+                                            @endif
+                                        </select>
+                                        <select name="plant_id" id="plant_id">
+                                            <option value="">Select Plant</option>
+                                            @if(isset($initialPlants))
+                                                @foreach($initialPlants as $pl)
+                                                    <option value="{{ $pl->id }}" @selected(isset($analysisRequest) && $analysisRequest->plant_id == $pl->id)>
+                                                        {{ $pl->name }}
+                                                    </option>
+                                                @endforeach
+                                            @endif
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
 
-        <!-- QC Checklist Section -->
-        <div class="col-md-12 mt-4">
-            <h6 class="header-heading-sepration font-weight-bold mb-3">
-                QC Checklist
-            </h6>
+                            <!-- QC Checklist Section -->
+                            <div class="col-md-12 mt-4">
+                                <h6 class="header-heading-sepration font-weight-bold mb-3">
+                                    QC Checklist
+                                </h6>
 
-            <input type="hidden" name="items[0][time]" value="{{ date('H:i:s') }}">
-            <input type="hidden" name="items[0][unit_id]" value="{{ $units->first()?->id ?? '' }}">
+                                <input type="hidden" name="items[0][time]" value="{{ date('H:i:s') }}">
+                                <input type="hidden" name="items[0][unit_id]" value="{{ $units->first()?->id ?? '' }}">
 
-            <div class="striped-rows qc-checklist-container" id="qcChecklistContainer">
-                @forelse($productSlabTypes as $productSlabType)
-                    <div class="form-group row qc-slab-row">
-                        <label class="col-md-3 label-control">
-                            {{ $productSlabType->name }}
-                        </label>
-                        <div class="col-md-9">
-                            <div class="input-group">
-                                <input type="number" step="any" min="0" required
-                                       name="items[0][params][{{ $productSlabType->id }}]" 
-                                       class="form-control" 
-                                       placeholder="{{ $productSlabType->qc_symbol }}">
-                                <div class="input-group-append">
-                                    <span class="input-group-text">{{ $productSlabType->qc_symbol }}</span>
+                                <div class="striped-rows qc-checklist-container" id="qcChecklistContainer">
+                                    @forelse($productSlabTypes as $productSlabType)
+                                        <div class="form-group row qc-slab-row">
+                                            <label class="col-md-3 label-control">
+                                                {{ $productSlabType->name }}
+                                            </label>
+                                            <div class="col-md-9">
+                                                <div class="input-group">
+                                                    <input type="number" step="any" min="0" required
+                                                           name="items[0][params][{{ $productSlabType->id }}]" 
+                                                           class="form-control" 
+                                                           placeholder="{{ $productSlabType->qc_symbol }}">
+                                                    <div class="input-group-append">
+                                                        <span class="input-group-text">{{ $productSlabType->qc_symbol }}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @empty
+                                        <div class="alert alert-warning m-2">
+                                            No Slabs Found
+                                        </div>
+                                    @endforelse
+                                </div>
+                            </div>
+
+                            <!-- Other Products Section -->
+                            @include('management.production.production_input_analysis.partials.other_products', ['otherProductOptions' => $otherProductOptions ?? getFinishGoodProducts()])
+
+                            <!-- Remarks Section -->
+                            <div class="col-md-12 mt-4">
+                                <div class="form-group">
+                                    <label>Remarks:</label>
+                                    <textarea name="remarks" class="form-control" rows="4" placeholder="Enter Remarks"></textarea>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                @empty
-                    <div class="alert alert-warning m-2">
-                        No Slabs Found
-                    </div>
-                @endforelse
-            </div>
-        </div>
 
-        <!-- Other Products Section -->
-        @include('management.production.production_input_analysis.partials.other_products', ['otherProductOptions' => $otherProductOptions ?? getFinishGoodProducts()])
-
-        <!-- Remarks Section -->
-        <div class="col-md-12 mt-4">
-            <div class="form-group">
-                <label>Remarks:</label>
-                <textarea name="remarks" class="form-control" rows="4" placeholder="Enter Remarks"></textarea>
+                        <div class="row bottom-button-bar">
+                            <div class="col-12 text-right">
+                                <a href="{{ route('production-input-analysis.index') }}" class="btn btn-danger">Close</a>
+                                <button type="submit" class="btn btn-primary submitbutton">Save Analysis</button>
+                            </div>
+                        </div>
+                    </form>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
-
-    <div class="row bottom-button-bar">
-        <div class="col-12 text-right">
-            <a type="button" class="btn btn-danger modal-sidebar-close closebutton">Close</a>
-            <button type="submit" class="btn btn-primary submitbutton">Save Analysis</button>
-        </div>
-    </div>
-</form>
-
+@endsection
+@section('script')
 <style>
     .qc-checklist-container .form-group {
         margin: 0;
@@ -385,3 +408,4 @@
         }
     });
 </script>
+@endsection

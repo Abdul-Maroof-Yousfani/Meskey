@@ -52,6 +52,7 @@ class ExportOuterItemController extends Controller
             ->whereHas('exportLoadingSlip')
             ->whereDoesntHave('outerItems')
             ->with(['exportLoadingSlip', 'brand'])
+            ->latest()
             ->get();
 
         $itemOptions = [

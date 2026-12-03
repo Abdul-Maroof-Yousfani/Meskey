@@ -10,7 +10,7 @@
                     <option value="">Select Ticket</option>
                     @foreach ($Tickets as $ticket)
                         <option value="{{ $ticket->id }}">
-                            {{ $ticket->transaction_number }} -- {{ $ticket->truck_number }}
+                            {{ $ticket->transaction_number }} -- {{ $ticket->truck_number }}{{ $ticket->marking_labeling ? ' -- ' . $ticket->marking_labeling : '' }}
                         </option>
                     @endforeach
                 </select>

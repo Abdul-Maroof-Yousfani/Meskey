@@ -129,14 +129,17 @@
                 <table class="table table-bordered table-striped" id="itemsTable">
                     <thead class="thead-light">
                         <tr>
-                            <th style="width: 13%">Truck Number *</th>
-                            <th style="width: 12%">Container Number *</th>
-                            <th style="width: 8%">Berth No *</th>
-                            <th style="width: 10%">S.Bill No</th>
-                            <th style="width: 12%">Driver Name</th>
-                            <th style="width: 12%">Contact Details</th>
-                            <th style="width: 13%">Transporter</th>
-                            <th style="width: 9%">Qty (MT)</th>
+                            <th style="width: 11%">Truck Number *</th>
+                            <th style="width: 10%">Container Number *</th>
+                            <th style="width: 7%">Berth No *</th>
+                            <th style="width: 8%">S.Bill No</th>
+                            <th style="width: 10%">Driver Name</th>
+                            <th style="width: 10%">Contact Details</th>
+                            <th style="width: 12%">Transporter</th>
+                            @if ($markingOptions->isNotEmpty())
+                                <th style="width: 15%">Marking *</th>
+                            @endif
+                            <th style="width: 8%">Qty (MT)</th>
                             <th style="width: 5%">Actions</th>
                         </tr>
                     </thead>
@@ -185,6 +188,22 @@
                                         @endforeach
                                     </select>
                                 </td>
+                                @if ($markingOptions->isNotEmpty())
+                                    @php
+                                        $savedMarkingId = $item->export_delivery_order_packing_item_id;
+                                        $savedMarking = $markingOptions->firstWhere('id', $savedMarkingId);
+                                    @endphp
+                                    <td>
+                                        <select name="loading_program_items[{{ $index }}][export_delivery_order_packing_item_id]"
+                                            class="form-control form-control-sm select2 marking-select {{ $item->exportFirstWeighbridge ? 'marking-fixed' : '' }}"
+                                            data-value="{{ $savedMarkingId }}" @disabled($item->exportFirstWeighbridge)>
+                                            <option value="">Select Marking</option>
+                                            @if ($savedMarkingId)
+                                                <option value="{{ $savedMarkingId }}" selected>{{ $savedMarking['label'] ?? ($item->marking_labeling ?: 'Marking') }}</option>
+                                            @endif
+                                        </select>
+                                    </td>
+                                @endif
                                 <td>
                                     <input type="number" name="loading_program_items[{{ $index }}][qty]"
                                         class="form-control form-control-sm item-qty" step="0.001" min="0"
@@ -233,6 +252,14 @@
                                         @endforeach
                                     </select>
                                 </td>
+                                @if ($markingOptions->isNotEmpty())
+                                    <td>
+                                        <select name="loading_program_items[0][export_delivery_order_packing_item_id]"
+                                            class="form-control form-control-sm select2 marking-select" data-value="">
+                                            <option value="">Select Marking</option>
+                                        </select>
+                                    </td>
+                                @endif
                                 <td>
                                     <input type="number" name="loading_program_items[0][qty]"
                                         class="form-control form-control-sm item-qty" step="0.001" min="0"
@@ -281,9 +308,19 @@
 
         // Transporter from the export order's logistics (null when none)
         const logisticsTransporterId = @json($logisticsTransporterId);
+        // DO packing rows (marking) with the qty left on each
+        const markingOptions = @json($markingOptions);
 
         // Locked transporter selects are disabled, so enable them for the submit and lock them again right after
-        $('#ajaxSubmit').on('submit', function() {
+        $('#ajaxSubmit').on('submit', function(e) {
+            const markingError = checkMarkings();
+            if (markingError) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                if (typeof Swal !== 'undefined') Swal.fire({ icon: 'warning', title: 'Validation Error', text: markingError, confirmButtonColor: '#D95000' });
+                else alert(markingError);
+                return false;
+            }
             const $locked = $(this).find('select.autofill-locked');
             $locked.prop('disabled', false);
             setTimeout(function() {
@@ -524,6 +561,7 @@
                     <td><input type="text" name="loading_program_items[${index}][driver_name]" class="form-control form-control-sm"></td>
                     <td><input type="text" name="loading_program_items[${index}][contact_details]" class="form-control form-control-sm"></td>
                     <td><select name="loading_program_items[${index}][transporter_id]" class="form-control form-control-sm select2 transporter-select"><option value="">Select Transporter</option>${transporterOptions}</select></td>
+                    ${markingOptions.length ? `<td><select name="loading_program_items[${index}][export_delivery_order_packing_item_id]" class="form-control form-control-sm select2 marking-select" data-value=""><option value="">Select Marking</option></select></td>` : ''}
                     <td><input type="number" name="loading_program_items[${index}][qty]" class="form-control form-control-sm item-qty" step="0.001" min="0" value="0"></td>
                     <td class="text-center"><button type="button" class="btn btn-sm btn-danger remove-item-btn"><i class="ft-trash-2"></i></button></td>
                 </tr>
@@ -536,12 +574,78 @@
                     .prop('disabled', true).addClass('autofill-locked');
             }
             $newRow.find('.select2').select2({ width: '100%' });
+            checkQtyBalance();
         }
+
+        // --- Marking (DO packing row): only markings with qty left; a single one is auto-selected and locked ---
+        function markingRows() {
+            return $('#itemsList tr.item-row').filter(function() {
+                return $(this).find('select.marking-select:not(.marking-fixed)').length > 0;
+            });
+        }
+
+        function rowMarking($row) {
+            const $sel = $row.find('select.marking-select');
+            return String($sel.val() || $sel.data('value') || '');
+        }
+
+        // Qty left on a marking for a row (other editable rows on it are taken off)
+        function markingLeft(option, $row) {
+            let others = 0;
+            markingRows().not($row).each(function() {
+                if (rowMarking($(this)) === String(option.id)) others += parseFloat($(this).find('.item-qty').val()) || 0;
+            });
+            return Math.round((option.remaining - others) * 1000) / 1000;
+        }
+
+        // Rebuilds each row's options; returns the first problem (or '')
+        function checkMarkings() {
+            if (!markingOptions.length) return '';
+            let error = '';
+            markingRows().each(function() {
+                const $row = $(this), $sel = $row.find('select.marking-select'), $qty = $row.find('.item-qty');
+                let value = rowMarking($row);
+                const available = markingOptions.filter(o => markingLeft(o, $row) > 0.0005 || String(o.id) === value);
+
+                if (value && !available.some(o => String(o.id) === value)) value = '';
+                const single = available.length === 1;
+                if (single && !value) value = String(available[0].id);
+
+                $sel.empty().append(new Option('Select Marking', '', false, false));
+                available.forEach(o => {
+                    $sel.append(new Option(o.label + ' - ' + Math.max(0, markingLeft(o, $row)).toFixed(3) + ' MT left', o.id, false, String(o.id) === value));
+                });
+                $sel.val(value).data('value', value);
+
+                // Locked like the logistics transporter (re-enabled on submit)
+                const lock = single && value === String(available[0].id);
+                $sel.prop('disabled', lock).toggleClass('autofill-locked marking-auto', lock).trigger('change.select2');
+
+                const option = markingOptions.find(o => String(o.id) === value);
+                const qty = parseFloat($qty.val()) || 0;
+                const over = option && qty > markingLeft(option, $row) + 0.0005;
+                $qty.toggleClass('is-invalid', !!over);
+                if (!error && !value) error = 'Please select the Marking for every truck.';
+                if (!error && over) error = 'Marking "' + option.label + '" has only ' + Math.max(0, markingLeft(option, $row)).toFixed(3) + ' MT left. You have entered ' + qty.toFixed(3) + ' MT.';
+            });
+            return error;
+        }
+
+        $(document).on('change', 'select.marking-select', function() {
+            $(this).data('value', $(this).val() || '');
+            checkQtyBalance();
+        });
 
         // --- Qty Balance Validation ---
         const doBalance = parseFloat($('#do_balance_qty').val()) || 0;
 
         function checkQtyBalance() {
+            const markingError = checkMarkings();
+            if (markingError && markingError.indexOf('Please select') !== 0) {
+                $('#qty-balance-alert').html('<i class="fa fa-exclamation-triangle mr-1"></i> ' + $('<div>').text(markingError).html()).show();
+                $('.submitbutton').attr('disabled', true);
+                return;
+            }
             let totalQty = 0;
             $('.item-qty:not([disabled])').each(function() {
                 totalQty += parseFloat($(this).val()) || 0;
@@ -574,5 +678,6 @@
         $('#s_bill_no').on('input', syncSBillNo);
         // On page load, sync existing rows
         syncSBillNo();
+        checkQtyBalance();
     });
 </script>

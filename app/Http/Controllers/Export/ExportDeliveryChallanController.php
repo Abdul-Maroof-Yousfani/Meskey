@@ -590,7 +590,7 @@ class ExportDeliveryChallanController extends Controller
             $query->whereDoesntHave('delivery_challan_data');
         }
 
-        $tickets = $query->get()->map(function ($ticket) {
+        $tickets = $query->latest()->get()->map(function ($ticket) {
             return [
                 'id' => $ticket->id,
                 'text' => $ticket->transaction_number . ' -- ' . $ticket->truck_number,

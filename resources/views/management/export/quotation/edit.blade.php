@@ -17,13 +17,13 @@
             <div class="col-md-12">
                 <h6 class="header-heading-sepration">Buyer & Information</h6>
                 <div class="row">
-                    <div class="col-md-4">
+                    {{-- <div class="col-md-4">
                         <div class="form-group">
                             <label>Export Sauda</label>
                             <input type="text" class="form-control" value="{{ $quotation->exportSoda ? $quotation->exportSoda->reference : '-' }}" readonly>
                             <input type="hidden" name="export_soda_id" value="{{ $quotation->export_soda_id }}">
                         </div>
-                    </div>
+                    </div> --}}
                     <div class="col-md-4">
                         <div class="form-group">
                             <label>Buyer's Name <span class="text-danger">*</span></label>
@@ -605,7 +605,7 @@ $(document).ready(function() {
         calculateOverallTotals();
     }
 
-    let selectedSaudaQty = {{ $quotation->exportSoda->total_qty_mt ?? 0 }};
+    // let selectedSaudaQty = {{ $quotation->exportSoda->total_qty_mt ?? 0 }};
 
     function calculateOverallTotals() {
         let totalMt = 0;
@@ -617,15 +617,15 @@ $(document).ready(function() {
         $('#display_total_mt').text(totalMt.toFixed(3));
         
         // Sauda Quantity Validation
-        if (selectedSaudaQty > 0 && totalMt > selectedSaudaQty) {
-            $('#sauda_qty_warning').show();
-            $('#warn_quot_qty').text(totalMt.toFixed(3));
-            $('#warn_sauda_qty').text(selectedSaudaQty.toFixed(3));
-            $('.submitbutton').attr('disabled', true);
-        } else {
-            $('#sauda_qty_warning').hide();
-            $('.submitbutton').attr('disabled', false);
-        }
+        // if (selectedSaudaQty > 0 && totalMt > selectedSaudaQty) {
+        //     $('#sauda_qty_warning').show();
+        //     $('#warn_quot_qty').text(totalMt.toFixed(3));
+        //     $('#warn_sauda_qty').text(selectedSaudaQty.toFixed(3));
+        //     $('.submitbutton').attr('disabled', true);
+        // } else {
+        //     $('#sauda_qty_warning').hide();
+        //     $('.submitbutton').attr('disabled', false);
+        // }
         
         calculateCommissionFields(totalAmount, totalMt);
     }

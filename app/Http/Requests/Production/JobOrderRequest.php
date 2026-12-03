@@ -253,12 +253,13 @@ class JobOrderRequest extends FormRequest
                 'required',
                 'exists:company_locations,id'
             ],
+            // Max: Export Order row containers, else 100 (withValidator)
             'packing_items.*.no_of_containers' => [
                 'nullable',
                 'integer',
-                'min:0',
-                'max:100'
+                'min:0'
             ],
+            'packing_items.*.eo_packing_item_id' => ['nullable', 'integer'],
             'packing_items.*.description' => [
                 'nullable',
                 'string',
@@ -540,6 +541,31 @@ class JobOrderRequest extends FormRequest
             foreach ($errors as $key => $message) {
                 $validator->errors()->add($key, $message);
             }
+
+            $this->checkContainerLimits($validator);
         });
+    }
+
+    /** Max No. of Containers: a row from the selected Export Order uses that packing row's containers, every other row 100 */
+    private function checkContainerLimits($validator): void
+    {
+        $rows = collect((array) $this->input('packing_items', []));
+        $eoIds = $rows->pluck('eo_packing_item_id')->filter()->map(fn ($id) => (int) $id)->unique()->values();
+
+        $eoMax = $eoIds->isEmpty() || !$this->input('export_order_id') ? collect() : \App\Models\Export\ExportOrderPackingItem::whereIn('id', $eoIds)
+            ->where('export_order_id', $this->input('export_order_id'))->pluck('no_of_containers', 'id');
+
+        foreach ($rows as $i => $row) {
+            $eoContainers = !empty($row['eo_packing_item_id']) ? (int) ($eoMax[(int) $row['eo_packing_item_id']] ?? 0) : 0;
+            $max = $eoContainers > 0 ? $eoContainers : 100;
+
+            if ((int) ($row['no_of_containers'] ?? 0) > $max) {
+                $validator->errors()->add(
+                    "packing_items.$i.no_of_containers",
+                    'Packing row ' . ((int) $i + 1) . ": No. of Containers can't be more than $max"
+                        . ($eoContainers > 0 ? ' (as set in the Export Order).' : '.')
+                );
+            }
+        }
     }
 }

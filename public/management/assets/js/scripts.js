@@ -1826,6 +1826,8 @@ function initializeDynamicSelect2(
           column: columnName,
           idColumn: idColumn,
           enableTags: enableTags,
+          // data-active-only="1" on the select: only status = active rows
+          activeOnly: $el.data("active-only") ? 1 : "",
         };
       },
       processResults: function (data) {

@@ -1149,6 +1149,8 @@ class JobOrderController extends Controller
             })->values();
 
             return [
+                'eo_packing_item_id' => $item->id,
+                'max_containers'    => (int) $item->no_of_containers, // a Job Order row can't use more containers
                 'brand_id'          => $item->brand_id,
                 'bag_product_id'    => $item->bag_type_id,
                 'bag_type_name'     => $item->bagType->name ?? '',

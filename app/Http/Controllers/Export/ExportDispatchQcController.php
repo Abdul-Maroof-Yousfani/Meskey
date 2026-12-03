@@ -60,6 +60,7 @@ class ExportDispatchQcController extends Controller
             })
             ->whereHas('exportLoadingSlip')
             ->with($this->ticketRelations())
+            ->latest()
             ->get()
             ->filter(function ($ticket) {
                 return $this->canCreateDispatchQcForTicket($ticket);

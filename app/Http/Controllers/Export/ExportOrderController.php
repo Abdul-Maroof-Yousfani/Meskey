@@ -142,6 +142,10 @@ class ExportOrderController extends Controller
 
         try {
             $exportOrderData = $request->except(['bank_id', 'specifications', 'packing_items', 'attachment']);
+            // Marking / labeling is entered per packing row; the order keeps a summary (Delivery Order, Proforma read it)
+            if ($request->filled('packing_items')) {
+                $exportOrderData['marking_labeling'] = $this->orderMarkingLabeling($request->input('packing_items', []));
+            }
 
             if ($request->hasFile('attachment')) {
                 $file = $request->file('attachment');
@@ -240,6 +244,8 @@ class ExportOrderController extends Controller
                 foreach ($request->packing_items as $pIdx => $item) {
                     $subItems = $item['sub_items'] ?? [];
                     unset($item['sub_items']);
+                    $item['attachment'] = $this->packingRowAttachment($request, $pIdx, $item['old_attachment'] ?? null);
+                    unset($item['old_attachment']);
                     $item['extra_bags_percentage'] = $item['extra_bags_percentage'] ?? 0;
                     $item['empty_bags_percentage'] = $item['empty_bags_percentage'] ?? 0;
 
@@ -487,6 +493,10 @@ class ExportOrderController extends Controller
             }
 
             $exportOrderData = $request->except(['bank_id', 'specifications', 'packing_items', 'attachment']);
+            // Marking / labeling is entered per packing row; the order keeps a summary (Delivery Order, Proforma read it)
+            if ($request->filled('packing_items')) {
+                $exportOrderData['marking_labeling'] = $this->orderMarkingLabeling($request->input('packing_items', []));
+            }
 
             if ($request->hasFile('attachment')) {
                 // Delete old file if exists
@@ -561,6 +571,8 @@ class ExportOrderController extends Controller
                 foreach ($request->packing_items as $pIdx => $item) {
                     $subItems = $item['sub_items'] ?? [];
                     unset($item['sub_items']);
+                    $item['attachment'] = $this->packingRowAttachment($request, $pIdx, $item['old_attachment'] ?? null);
+                    unset($item['old_attachment']);
                     $item['extra_bags_percentage'] = $item['extra_bags_percentage'] ?? 0;
                     $item['empty_bags_percentage'] = $item['empty_bags_percentage'] ?? 0;
 
@@ -1122,4 +1134,27 @@ class ExportOrderController extends Controller
 
         return $string;
     }
+
+    /** Marking / labeling file of a packing row: a new upload, else the file it already had */
+    private function packingRowAttachment(Request $request, $pIdx, ?string $old): ?string
+    {
+        if ($request->hasFile("packing_items.$pIdx.attachment")) {
+            $file = $request->file("packing_items.$pIdx.attachment");
+            $filename = time() . '_' . $pIdx . '_' . $file->getClientOriginalName();
+            $path = 'uploads/export-orders';
+            $file->move(public_path($path), $filename);
+            return $path . '/' . $filename;
+        }
+
+        return $old ?: null;
+    }
+
+    /** The rows' marking / labeling texts as one line (no repeats) */
+    private function orderMarkingLabeling(array $rows): ?string
+    {
+        $text = collect($rows)->pluck('marking_labeling')->map(fn ($v) => trim((string) $v))->filter()->unique()->implode(', ');
+
+        return $text !== '' ? $text : null;
+    }
+
 }

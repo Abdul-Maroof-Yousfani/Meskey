@@ -106,13 +106,6 @@
                 </div>
                 <div class="col-md-6">
                     <div class="form-group">
-                        <label>Marking/Labeling:</label>
-                        <input type="text" class="form-control" value="{{ $exportOrder->marking_labeling ?? '-' }}"
-                            readonly>
-                    </div>
-                </div>
-                <div class="col-md-6">
-                    <div class="form-group">
                         <label>Shipment Delivery Date From:</label>
                         <input type="text" class="form-control"
                             value="{{ $exportOrder->shipment_delivery_date_from ? $exportOrder->shipment_delivery_date_from->format('d-M-Y') : '-' }}"
@@ -917,6 +910,17 @@
                             <label>Min Weight Empty Bags:</label>
                             <input type="text" class="form-control"
                                 value="{{ number_format($item->min_weight_empty_bags, 2) }}" readonly>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label>Marking/Labeling:</label>
+                            <input type="text" class="form-control" value="{{ $item->marking_labeling ?: '-' }}" readonly>
+                            @if ($item->attachment)
+                                <a href="{{ asset($item->attachment) }}" target="_blank" class="badge badge-secondary py-1 px-2 mt-1">
+                                    <i class="ft-paperclip mr-1"></i> {{ basename($item->attachment) }}
+                                </a>
+                            @endif
                         </div>
                     </div>
                 </div>

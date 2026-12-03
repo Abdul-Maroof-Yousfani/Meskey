@@ -71,10 +71,9 @@ class QuotationController extends Controller
         $countries = Country::get();
         $ports = Port::where('status', 1)->get();
         $currencies = Currency::where('status', 1)->get();
-        $exportSodas = ExportSodaField::where('status', '!=', 'rejected')->latest()->get();
+        // $exportSodas = ExportSodaField::where('status', '!=', 'rejected')->latest()->get();
 
         return view('management.export.quotation.create', compact(
-            'exportSodas',
             'products',
             'buyers',
             'companies',
@@ -190,11 +189,10 @@ class QuotationController extends Controller
         $countries = Country::get();
         $ports = Port::where('status', 1)->get();
         $currencies = Currency::where('status', 1)->get();
-        $exportSodas = ExportSodaField::where('status', '!=', 'rejected')->latest()->get();
+        // $exportSodas = ExportSodaField::where('status', '!=', 'rejected')->latest()->get();
 
         return view('management.export.quotation.show', compact(
             'quotation',
-            'exportSodas',
             'products',
             'bagTypes',
             'bagPackings',
@@ -222,11 +220,10 @@ class QuotationController extends Controller
         $countries = Country::get();
         $ports = Port::where('status', 1)->get();
         $currencies = Currency::where('status', 1)->get();
-        $exportSodas = ExportSodaField::where('status', '!=', 'rejected')->latest()->get();
+        // $exportSodas = ExportSodaField::where('status', '!=', 'rejected')->latest()->get();
 
         return view('management.export.quotation.edit', compact(
             'quotation',
-            'exportSodas',
             'products',
             'buyers',
             'companies',

@@ -751,6 +751,7 @@
         pointer-events: none;
     }
 </style>
+@include('management.export.delivery-order.partials.commission_script')
 <script>
     $(document).ready(function() {
         // Initialize Select2 for location dropdowns in show mode
@@ -819,14 +820,11 @@
                 $('#snap_specificationsSection_edit').hide();
             }
 
-            // Commission
-            let totalMt = packingItemsAuto ? packingItemsAuto.reduce((sum, item) => sum + (parseFloat(item.metric_tons) || 0), 0) : 0;
-            let commission = parseFloat(data.commission) || 0;
-            let amtPerTon = totalMt > 0 ? (commission / totalMt) : (parseFloat(data.commission_amount_per_ton) || 0);
-
-            $('#snap_commission_percentage_edit, #snap_commission_percentage_edit_show').val(data.commission_percentage || '');
-            $('#snap_commission_amount_per_ton_edit, #snap_commission_amount_per_ton_edit_show').val(amtPerTon.toFixed(2));
-            $('#snap_commission_edit, #snap_commission_edit_show').val(commission.toFixed(2));
+            // Commission: this DO's quantity at the Export Order's commission (as on create)
+            let doCommission = window.doCommissionTotal(data, packingItemsAuto);
+            $('#snap_commission_percentage_edit, #snap_commission_percentage_edit_show').val(doCommission.pct ? doCommission.pct : '');
+            $('#snap_commission_amount_per_ton_edit, #snap_commission_amount_per_ton_edit_show').val(doCommission.perTon ? doCommission.perTon.toFixed(2) : '');
+            $('#snap_commission_edit, #snap_commission_edit_show').val(doCommission.mode ? doCommission.total.toFixed(2) : '');
 
             $('#snap_incoterm_edit').val(data.incoterm ? data.incoterm.name : '');
             $('#snap_packing_type_edit').val(data.packing_type || '');

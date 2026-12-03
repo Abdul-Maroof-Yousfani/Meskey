@@ -111,7 +111,7 @@ class PurchaseSamplingController extends Controller
         $samplingRequests = $query->get();
         $arrivalCustomSampling = ArrivalCustomSampling::all();
         $sampleTakenByUsers = User::all();
-        $products = Product::all();
+        $products = Product::where('status', 'active')->get();
 
         return view('management.procurement.raw_material.purchase_sampling.create', compact('samplingRequests', 'isResampling', 'arrivalCustomSampling', 'sampleTakenByUsers', 'products'));
     }
@@ -203,7 +203,10 @@ class PurchaseSamplingController extends Controller
                     $q->where('companies.id', $authUserCompany);
                 })
                 ->get();
-            $products = Product::all();
+            // Active products only (plus the one already on the sample)
+            $products = Product::where('status', 'active')
+                ->orWhereIn('id', array_filter([$PurchaseSamplingRequest->arrival_product_id, $samplingRequest?->qc_product_id]))
+                ->get();
             $slabs = null;
             $results = [];
             $compulsuryResults = [];

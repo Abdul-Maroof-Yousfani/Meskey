@@ -83,6 +83,7 @@ class ExportLoadingSlipController extends Controller
             ->whereHas('exportFirstWeighbridge')
             ->whereDoesntHave('exportLoadingSlip')
             ->with($this->ticketRelations())
+            ->latest()
             ->get();
 
         return view('management.export.loading-slip.create', compact('availableTickets'));

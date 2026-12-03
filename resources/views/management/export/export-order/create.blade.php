@@ -147,38 +147,6 @@
 
                                     <div class="col-md-6">
                                         <div class="form-group">
-                                            <label>Marking/labeling:</label>
-                                            <div class="input-group">
-                                                <input type="text" name="marking_labeling" class="form-control"
-                                                    placeholder="Marking / labeling">
-                                                <div class="input-group-append">
-                                                    <button type="button" class="btn btn-outline-primary"
-                                                        id="btn_marking_attachment"
-                                                        title="Attach file (PDF, Docs, Excel, Pictures, TXT)">
-                                                        <i class="ft-paperclip"></i> Attach
-                                                    </button>
-                                                </div>
-                                            </div>
-                                            <input type="file" name="attachment" id="marking_attachment_input"
-                                                class="d-none"
-                                                accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.jpg,.jpeg,.png,.webp,image/*">
-                                            <div id="attachment_file_preview" class="mt-1" style="display: none;">
-                                                <span
-                                                    class="badge badge-info py-1 px-2 d-inline-flex align-items-center">
-                                                    <i class="ft-file mr-1"></i>
-                                                    <span id="attachment_file_name" class="text-truncate"
-                                                        style="max-width: 250px;"></span>
-                                                    <a href="javascript:void(0)"
-                                                        class="text-white ml-2 font-weight-bold"
-                                                        id="btn_remove_attachment" title="Remove attachment"
-                                                        style="font-size: 15px; text-decoration: none; line-height: 1;">&times;</a>
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <div class="form-group">
                                             <label>Shipment Delivery Date From:</label>
                                             <input type="date" name="shipment_delivery_date_from"
                                                 class="form-control">
@@ -1112,6 +1080,31 @@
                                                     class="form-control" step="0.01" value="0" required>
                                             </div>
                                         </div>
+                                        <div class="col-md-4">
+                                            <div class="form-group pi-marking">
+                                                <label>Marking/labeling:</label>
+                                                <div class="input-group">
+                                                    <input type="text" name="packing_items[0][marking_labeling]" class="form-control pi-marking-text"
+                                                        placeholder="Marking / labeling">
+                                                    <div class="input-group-append">
+                                                        <button type="button" class="btn btn-outline-primary pi-marking-attach"
+                                                            title="Attach file (PDF, Docs, Excel, Pictures, TXT)">
+                                                            <i class="ft-paperclip"></i> Attach
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                <input type="file" name="packing_items[0][attachment]" class="d-none pi-marking-file"
+                                                    accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.jpg,.jpeg,.png,.webp,image/*">
+                                                <div class="pi-marking-preview mt-1" style="display: none;">
+                                                    <span class="badge badge-info py-1 px-2 d-inline-flex align-items-center">
+                                                        <i class="ft-file mr-1"></i>
+                                                        <span class="pi-marking-name text-truncate" style="max-width: 250px;"></span>
+                                                        <a href="javascript:void(0)" class="text-white ml-2 font-weight-bold pi-marking-remove"
+                                                            title="Remove attachment" style="font-size: 15px; text-decoration: none; line-height: 1;">&times;</a>
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
 
                                     <!-- Master Packing Section -->
@@ -1502,6 +1495,10 @@
                                 firstRow.find('.sub-packing-items-container').empty();
                                 firstRow.find('input').not('[type="file"]').val(0);
                                 firstRow.find('input[type="file"]').val('');
+                                firstRow.find('.pi-marking-text, .pi-marking-old').val('');
+                                firstRow.find('.pi-marking-file').val('');
+                                firstRow.find('.pi-marking-preview').hide();
+                                firstRow.find('.pi-marking-current').remove();
                                 firstRow.find('select').val('').trigger('change.select2');
 
                                 reindexAll();
@@ -1538,6 +1535,10 @@
                                         row.find('.sub-packing-items-container').empty();
                                         row.find('input').not('[type="file"]').val(0);
                                         row.find('input[type="file"]').val('');
+                                        row.find('.pi-marking-text, .pi-marking-old').val('');
+                                        row.find('.pi-marking-file').val('');
+                                        row.find('.pi-marking-preview').hide();
+                                        row.find('.pi-marking-current').remove();
                                         row.find('input[type="date"]').val('');
                                         row.find('select').val('');
                                         row.find('.sub-packing-items-container').empty().attr('data-index', index);
@@ -1592,6 +1593,7 @@
                                     if (item.rate) row.find('input.rate-per-ton').val(item.rate);
                                     if (item.min_weight_empty_bags) row.find('input[name*="[min_weight_empty_bags]"]')
                                         .val(item.min_weight_empty_bags);
+                                    if (item.marking_labeling) row.find('.pi-marking-text').val(item.marking_labeling);
                                     if (item.inspection_by && Array.isArray(item.inspection_by)) {
                                         row.find('select[name*="[inspection_by]"]').val(item.inspection_by).trigger(
                                             'change.select2');
@@ -1803,6 +1805,10 @@
                                 newRow.find('.bag-size').prop('readonly', true);
                                 newRow.find('input[type="text"], input[type="date"]').val('');
                                 newRow.find('input[type="hidden"]').val('');
+                                newRow.find('.pi-marking-text, .pi-marking-old').val('');
+                                newRow.find('.pi-marking-file').val('');
+                                newRow.find('.pi-marking-preview').hide();
+                                newRow.find('.pi-marking-current').remove();
 
                                 newRow.find('.sub-packing-items-container').empty().attr('data-index', rowCount);
                                 newRow.find('.add-sub-packing-item').attr('data-index', rowCount);
@@ -2441,24 +2447,27 @@
                         }, 0);
                     });
 
-                    $(document).on('click', '#btn_marking_attachment', function() {
-                        $('#marking_attachment_input').trigger('click');
+                    // Marking / labeling file per packing row
+                    $(document).off('click.piMarking').on('click.piMarking', '.pi-marking-attach', function() {
+                        $(this).closest('.pi-marking').find('.pi-marking-file').trigger('click');
                     });
-
-                    $(document).on('change', '#marking_attachment_input', function() {
-                        if (this.files && this.files[0]) {
-                            var file = this.files[0];
-                            $('#attachment_file_name').text(file.name);
-                            $('#attachment_file_preview').show();
-                        } else {
-                            $('#attachment_file_preview').hide();
-                        }
+                    $(document).off('change.piMarking').on('change.piMarking', '.pi-marking-file', function() {
+                        var $box = $(this).closest('.pi-marking');
+                        var file = this.files && this.files[0];
+                        $box.find('.pi-marking-name').text(file ? file.name : '');
+                        $box.find('.pi-marking-preview').toggle(!!file);
                     });
-
-                    $(document).on('click', '#btn_remove_attachment', function(e) {
+                    $(document).off('click.piMarkingRemove').on('click.piMarkingRemove', '.pi-marking-remove', function(e) {
                         e.preventDefault();
-                        $('#marking_attachment_input').val('');
-                        $('#attachment_file_preview').hide();
+                        var $box = $(this).closest('.pi-marking');
+                        $box.find('.pi-marking-file').val('');
+                        $box.find('.pi-marking-preview').hide();
+                    });
+                    $(document).off('click.piMarkingDrop').on('click.piMarkingDrop', '.pi-marking-drop', function(e) {
+                        e.preventDefault();
+                        var $box = $(this).closest('.pi-marking');
+                        $box.find('.pi-marking-old').val('');
+                        $box.find('.pi-marking-current').remove();
                     });
 
                     // Direct call and ready call to ensure initialization in all scenarios (AJAX/Normal)

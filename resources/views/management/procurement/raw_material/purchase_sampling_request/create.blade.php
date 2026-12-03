@@ -24,7 +24,7 @@
             <div class="col-xs-12 col-sm-12 col-md-12">
                 <div class="form-group ">
                     <label>Product:</label>
-                    <select name="product_id" id="product_id" class="form-control select2">
+                    <select name="product_id" id="product_id" class="form-control select2" data-active-only="1">
                         <option value="">Product Name</option>
                     </select>
                 </div>

@@ -23,12 +23,12 @@
         <div class="col-md-12">
             <h6 class="header-heading-sepration">Buyer & Information</h6>
             <div class="row">
-                <div class="col-md-4">
+                {{-- <div class="col-md-4">
                     <div class="form-group">
                         <label>Export Sauda</label>
                         <input type="text" class="form-control" value="{{ $quotation->exportSoda ? $quotation->exportSoda->reference : '-' }}" readonly>
                     </div>
-                </div>
+                </div> --}}
                 <div class="col-md-4">
                     <div class="form-group">
                         <label>Buyer's Name</label>

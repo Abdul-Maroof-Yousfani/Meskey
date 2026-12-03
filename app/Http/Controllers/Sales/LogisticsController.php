@@ -242,6 +242,7 @@ class LogisticsController extends Controller
             'shipping_line' => $shippingLine,
             'brands' => $brands,
             'packing_sizes' => $packingSizes,
+            'truck_limit' => $this->eoTruckLimit((int) $id, $logistics->id ?? (request()->filled('logistics_id') ? (int) request('logistics_id') : null)),
         ]);
     }
 
@@ -269,6 +270,8 @@ class LogisticsController extends Controller
             'factory' => 'nullable',
             'factory.*' => 'nullable|string',
         ]);
+
+        $this->checkEoTruckLimit($request, isset($id) ? (int) $id : null);
 
         if ($request->type === 'export_order') {
             if (!CompanyLocation::whereKey($request->location)->exists()) {
@@ -450,6 +453,8 @@ class LogisticsController extends Controller
             'factory.*' => 'nullable|string',
         ]);
 
+        $this->checkEoTruckLimit($request, isset($id) ? (int) $id : null);
+
         if ($request->type === 'export_order') {
             if (!CompanyLocation::whereKey($request->location)->exists()) {
                 throw ValidationException::withMessages(['location' => 'Selected from location is invalid.']);
@@ -600,4 +605,43 @@ class LogisticsController extends Controller
 
         return response()->json(['data' => 'Logistics record has been deleted', 'success' => 'Logistics record has been deleted']);
     }
+
+    /**
+     * Trucks of an Export Order: one per container (sum of its packing rows' containers).
+     * used = trucks of its other (not rejected) logistics.
+     */
+    private function eoTruckLimit(int $exportOrderId, ?int $exceptLogisticsId = null): array
+    {
+        $max = (int) \App\Models\Export\ExportOrderPackingItem::where('export_order_id', $exportOrderId)->sum('no_of_containers');
+        $used = (float) LogisticsItem::whereHas('logistics', function ($q) use ($exportOrderId, $exceptLogisticsId) {
+            $q->where('type', 'export_order')
+                ->where('export_order_id', $exportOrderId)
+                ->when($exceptLogisticsId, fn ($q) => $q->where('id', '!=', $exceptLogisticsId))
+                ->where(fn ($q) => $q->whereNull('am_approval_status')->orWhere('am_approval_status', '!=', 'rejected'));
+        })->sum('qty');
+
+        return ['max' => $max, 'used' => $used, 'remaining' => max(0, $max - $used)];
+    }
+
+    /** A logistic can't take more trucks than its Export Order has left (no limit when the EO has no containers) */
+    private function checkEoTruckLimit(Request $request, ?int $exceptLogisticsId = null): void
+    {
+        if ($request->type !== 'export_order' || !$request->export_order_id) {
+            return;
+        }
+
+        $limit = $this->eoTruckLimit((int) $request->export_order_id, $exceptLogisticsId);
+        if ($limit['max'] <= 0) {
+            return;
+        }
+
+        $trucks = (float) collect((array) $request->items)->sum(fn ($item) => (float) ($item['qty'] ?? 0));
+        if ($trucks > $limit['remaining'] + 0.0001) {
+            throw ValidationException::withMessages([
+                'items' => 'No. of Trucks (' . ($trucks + 0) . ") can't be more than the trucks left on the Export Order ("
+                    . ($limit['remaining'] + 0) . ' of ' . $limit['max'] . ($limit['used'] > 0 ? ', ' . ($limit['used'] + 0) . ' already used' : '') . ').',
+            ]);
+        }
+    }
+
 }

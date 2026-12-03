@@ -302,6 +302,7 @@
                             </tfoot>
                         </table>
                     </div>
+                    <div id="eoTruckInfo" class="small mt-2" style="display: none;"></div>
                 </div>
                 </div>
             </div>
@@ -451,7 +452,46 @@
             }
         });
 
-        $('#ajaxSubmit').on('submit', function() {
+
+        // Export Order trucks (one per container): a logistic can't take more than the EO has left
+        var eoTruckLimit = null;
+        function setTruckLimit(limit) {
+            eoTruckLimit = limit && limit.max > 0 ? limit : null;
+            checkTruckLimit();
+        }
+        function checkTruckLimit() {
+            var $info = $('#eoTruckInfo'), $qty = $('#itemsBody input[name$="[qty]"]');
+            if (!eoTruckLimit || $('#type').val() !== 'export_order') {
+                $info.hide();
+                $qty.removeClass('is-invalid');
+                return true;
+            }
+            var total = 0;
+            $qty.each(function() { total += parseFloat($(this).val()) || 0; });
+            var bad = total > eoTruckLimit.remaining + 0.0001;
+            $qty.toggleClass('is-invalid', bad);
+            $info.html('<i class="ft-truck mr-1"></i>Export Order trucks: <strong>' + eoTruckLimit.max + '</strong>' +
+                (eoTruckLimit.used > 0 ? ' &nbsp;|&nbsp; Already used: <strong>' + eoTruckLimit.used + '</strong>' : '') +
+                ' &nbsp;|&nbsp; Left: <strong>' + eoTruckLimit.remaining + '</strong>' +
+                ' &nbsp;|&nbsp; This logistic: <strong>' + total + '</strong>' +
+                (bad ? ' &nbsp;— more than the trucks left' : ''))
+                .toggleClass('text-danger', bad).toggleClass('text-muted', !bad).show();
+            return !bad;
+        }
+        $(document).off('input.eoTrucks change.eoTrucks', '#itemsBody input[name$="[qty]"]')
+            .on('input.eoTrucks change.eoTrucks', '#itemsBody input[name$="[qty]"]', checkTruckLimit);
+        $(document).off('click.eoTrucks', '#itemsBody .remove-row')
+            .on('click.eoTrucks', '#itemsBody .remove-row', function() { setTimeout(checkTruckLimit, 0); });
+
+        $('#ajaxSubmit').on('submit', function(e) {
+            if (!checkTruckLimit()) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                var msg = 'No. of Trucks is more than the trucks left on the Export Order (' + eoTruckLimit.remaining + ').';
+                if (typeof Swal !== 'undefined') Swal.fire({ icon: 'warning', title: 'Validation Error', text: msg, confirmButtonColor: '#D95000' });
+                else alert(msg);
+                return false;
+            }
             $('#location').prop('disabled', false);
         });
 
@@ -778,6 +818,8 @@
                     method: 'GET',
                     data: { type: type, is_edit: 1, logistics_id: {{ $logistics->id }} },
                     success: function(data) {
+                        setTruckLimit(type === 'export_order' ? data.truck_limit : null);
+                        setTimeout(checkTruckLimit, 0); // after the rows below are filled
                         $('#date').val(data.date);
                         $('#so_no').val(data.so_no);
                         $('#so_qty').val(data.so_qty);
