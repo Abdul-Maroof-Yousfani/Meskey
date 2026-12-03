@@ -1,3 +1,77 @@
+@php
+    $pv = $productionVoucher;
+    $n2 = fn($v) => $v === null || $v === '' ? '' : number_format((float) $v, 2);
+    $n0 = fn($v) => $v === null || $v === '' ? '' : number_format((float) $v, 0);
+    $tm = fn($t) => $t ? \Carbon\Carbon::parse($t)->format('h:i A') : '-';
+    $hm = function ($hours) {
+        $mins = (int) round(((float) $hours) * 60);
+        return intdiv($mins, 60) . ':' . str_pad($mins % 60, 2, '0', STR_PAD_LEFT);
+    };
+    // Hours between two times (handles passing midnight)
+    $span = function ($from, $to) {
+        if (!$from || !$to) return 0;
+        $a = \Carbon\Carbon::parse($from); $b = \Carbon\Carbon::parse($to);
+        if ($b->lt($a)) $b->addDay();
+        return $a->diffInMinutes($b) / 60;
+    };
+
+    // Job orders
+    $jobOrders = $pv->jobOrders && $pv->jobOrders->count() ? $pv->jobOrders : collect($pv->jobOrder ? [$pv->jobOrder] : []);
+    $firstJo = $jobOrders->first();
+
+    // Inputs (raw material)
+    $inputs = $pv->inputs ?? collect();
+    $totalInput = (float) $inputs->sum('qty');
+    if ($totalInput <= 0) $totalInput = (float) $pv->net_total_input;
+    $rmRows = max(3, (int) ceil($inputs->count() / 2));
+    $rmLeft = $inputs->values()->slice(0, $rmRows)->values();
+    $rmRight = $inputs->values()->slice($rmRows)->values();
+
+    // Outputs grouped like the sheet: head product, by products, others
+    $outputs = $pv->outputs ?? collect();
+    $groups = collect([
+        'head_product' => ['label' => 'Head Product', 'rows' => $outputs->where('cost_type', 'head_product')->values()],
+        'by_product' => ['label' => 'By Product', 'rows' => $outputs->where('cost_type', 'by_product')->values()],
+        'other' => ['label' => 'Other', 'rows' => $outputs->filter(fn($o) => !in_array($o->cost_type, ['head_product', 'by_product']))->values()],
+    ])->filter(fn($g) => $g['rows']->isNotEmpty());
+    $totalOutput = (float) $outputs->sum('qty');
+    $totalBags = (int) $outputs->sum('no_of_bags');
+    $yield = fn($q) => $totalInput > 0 ? ((float) $q / $totalInput) * 100 : null;
+    $headRows = $outputs->where('cost_type', 'head_product');
+    $byRows = $outputs->where('cost_type', 'by_product');
+    $headBrands = $headRows->map(fn($o) => $o->brand->name ?? null)->filter()->unique()->implode(', ');
+
+    // Operational hours: longest enabled machine run, else production slots
+    $machineTimes = ($pv->productionVoucherMachineTimes ?? collect())->filter(fn($m) => $m->is_enabled);
+    $opHours = (float) $machineTimes->max('hours');
+    if ($opHours <= 0) {
+        $opHours = ($pv->slots ?? collect())->sum(fn($s) => $span($s->start_time, $s->end_time));
+    }
+
+    // Mill breakdown / downtime: machine breakdowns + slot breaks
+    $downtime = collect();
+    foreach ($machineTimes as $mt) {
+        foreach ($mt->breakdowns as $b) {
+            $downtime->push([
+                'from' => $b->from, 'to' => $b->to, 'hours' => (float) $b->hours ?: $span($b->from, $b->to),
+                'reason' => collect([$mt->machine->name ?? null, $b->breakdownType->name ?? null, $b->remarks])->filter()->implode(' - '),
+            ]);
+        }
+    }
+    foreach ($pv->slots ?? [] as $slot) {
+        foreach ($slot->breaks as $b) {
+            $downtime->push(['from' => $b->break_in, 'to' => $b->break_out, 'hours' => $span($b->break_in, $b->break_out), 'reason' => $b->reason]);
+        }
+    }
+
+    // Load shedding (plant breakdowns of this voucher)
+    $shedItems = $plantBreakdowns->flatMap->items;
+    $powerItems = $powerBreakdown ? $powerBreakdown->items : collect();
+
+    $netDifference = $pv->net_difference ?? round($totalInput - $totalOutput, 2);
+    $machines = ($pv->productionMachines ?? collect())->pluck('name')->implode(', ');
+@endphp
+
 <!-- Action Bar (Hidden on Print) -->
 <div class="d-flex justify-content-end mb-2 d-print-none bg-light p-1 rounded">
     <div>
@@ -9,271 +83,259 @@
         </button>
     </div>
 </div>
-<br>
+
+<div class="mpr-scroll">
 <div class="print-ready-section" id="print-area">
-    <div class="rela">
-        <div class="header mb-4">
-            <div class="row" style="width: 100% !important; align-items: center !important;">
-                <div class="col-lg-6 col-md-6 col-sm-6 col-xs-6">
-                    <div class="logo">
-                        <a class="logo-text" href="#">
-                            <div class="logo-img">
-                                <img class="logo-img" alt="Meskay Logo" src="/storage/company_logos/meskay-logo-20250514082251.png">
-                            </div>
-                        </a>
-                    </div>
-                </div>
-                <div class="col-lg-6 col-md-6 col-sm-6 col-xs-6 text-right">
-                    <div class="addr">
-                        <p class="mb-1"><strong>HEAD OFFICE:</strong></p>
-                        <p class="mb-1">10th Floor, Office No. <br> 1008-1013 Saima Trade Tower,<br> Tower-B I-I Chundrigar Road,<br> Karachi-Pakistan</p>
-                        <p class="mb-1"><strong>T:</strong> +92-21-32275349-51</p>
-                        <p class="mb-1"><strong>F:</strong> +92-21-32275352</p>
-                    </div>
-                </div>
-            </div>
-        </div>
+<style>
+    .mpr { min-width: 860px; background: #fff; color: #000; font-family: Calibri, "Segoe UI", Arial, sans-serif; font-size: 11px; }
+    .mpr table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 0; }
+    .mpr td, .mpr th { border: 1px solid #7f7f7f; padding: 2px 5px; height: 19px; vertical-align: middle; line-height: 1.2; word-wrap: break-word; }
+    .mpr th { font-weight: 700; text-align: center; }
+    .mpr .gap { height: 8px; }
+    .mpr .r { text-align: right; } .mpr .c { text-align: center; } .mpr .l { text-align: left; }
+    .mpr .b { font-weight: 700; } .mpr .i { font-style: italic; }
+    .mpr .lbl { font-weight: 700; text-align: center; background: #f2f2f2; }
+    .mpr .blue { background: #dce6f1; }
+    .mpr .head { background: #c5d9f1; }
+    .mpr .yel { background: #ffff99; }
+    .mpr .pink { background: #f2dcdb; }
+    .mpr .org { background: #f8cbad; }
+    .mpr .grn { background: #ebf1de; }
+    .mpr .tot td { font-weight: 700; background: #dce6f1; }
+    .mpr .muted { color: #7f7f7f; font-style: italic; text-align: center; }
+    .mpr .co-name { font-size: 15px; font-weight: 700; text-align: center; border-bottom: 0; }
+    .mpr .title { font-size: 12.5px; font-weight: 700; text-align: center; }
+    .mpr .ref { font-size: 13px; font-weight: 700; text-align: center; }
+    .mpr .red { color: #c00000; } .mpr .grn-t { color: #00804a; }
+    .mpr-scroll { overflow-x: auto; }
+</style>
 
-        <div class="text-center mb-3">
-            <h4 class="font-weight-bold text-uppercase" style="letter-spacing: 1px; color: #2b4380;">PRODUCTION VOUCHER</h4>
-            <span class="badge badge-primary px-3 py-1 font-medium-1"># {{ $productionVoucher->prod_no }}</span>
-        </div>
+<div class="mpr">
+    {{-- Header --}}
+    <table>
+        <colgroup><col style="width:14%"><col style="width:13%"><col style="width:12%"><col style="width:13%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:12%"></colgroup>
+        <tr><td colspan="8" class="co-name">{{ $pv->company->name ?? config('app.name') }}</td></tr>
+        <tr>
+            <td colspan="6" class="title blue">MILL PRODUCTION REPORT{{ $opHours > 0 ? ' (for ' . rtrim(rtrim(number_format($opHours, 1), '0'), '.') . ' hours)' : '' }}</td>
+            <td class="lbl blue">Ref #</td>
+            <td class="ref yel">{{ $pv->prod_no }}</td>
+        </tr>
+        <tr>
+            <td class="lbl">Location</td><td class="c">{{ $pv->location->name ?? '-' }}</td>
+            <td class="lbl">Mill</td><td class="c">{{ $subLocation->name ?? '-' }}</td>
+            <td class="lbl">Plant</td><td class="c">{{ $pv->plant->name ?? '-' }}</td>
+            <td class="lbl">Production Date</td><td class="c">{{ $pv->prod_date ? \Carbon\Carbon::parse($pv->prod_date)->format('d-m-y') : '-' }}</td>
+        </tr>
+        <tr>
+            <td class="lbl">Job Order (JO) No.</td><td class="c b">{{ $jobOrders->pluck('job_order_no')->implode(', ') ?: '-' }}</td>
+            <td class="lbl">Year</td><td class="c">{{ $firstJo && $firstJo->job_order_date ? \Carbon\Carbon::parse($firstJo->job_order_date)->format('Y') : '-' }}</td>
+            <td class="lbl">JO Status</td><td class="c">{{ $firstJo ? ucfirst($firstJo->status) : '-' }}</td>
+            <td class="lbl">Voucher Status</td><td class="c">{{ ucwords(str_replace('_', ' ', $pv->status ?? '-')) }}</td>
+        </tr>
+        <tr>
+            <td class="lbl">Product Specifications</td><td colspan="3" class="c b">{{ $pv->product->name ?? ($firstJo->product->name ?? '-') }}</td>
+            <td class="lbl">By Product</td><td colspan="3" class="c b">{{ $pv->byProducts->name ?? '-' }}</td>
+        </tr>
+        <tr>
+            <td class="lbl">H/R Brand</td><td colspan="3" class="c">{{ $headBrands ?: '-' }}</td>
+            <td class="lbl">Supervisor</td><td class="c">{{ $pv->supervisor->name ?? '-' }}</td>
+            <td class="lbl">Machines</td><td class="c">{{ $machines ?: '-' }}</td>
+        </tr>
+    </table>
 
-        <!-- Print Content -->
-        <div class="pv-print-container p-0 bg-white">
-            <div class="row">
-                <div class="col-lg-6 col-md-6 col-sm-6 col-xs-6">
-                    <table class="table table-bordered pv-info-table mb-0">
-                        <tbody>
-                            <tr class="section-header">
-                                <th colspan="2" class="text-center py-1">VOUCHER INFORMATION</th>
-                            </tr>
-                            <tr>
-                                <th width="35%" class="text-uppercase bg-light">Voucher No.</th>
-                                <td class="font-weight-bold">{{ $productionVoucher->prod_no }}</td>
-                            </tr>
-                            <tr>
-                                <th class="text-uppercase bg-light">Date</th>
-                                <td>{{ $productionVoucher->prod_date ? \Carbon\Carbon::parse($productionVoucher->prod_date)->format('d.m.Y') : '-' }}</td>
-                            </tr>
-                            <tr>
-                                <th class="text-uppercase bg-light">Location</th>
-                                <td>{{ $productionVoucher->location->name ?? 'N/A' }}</td>
-                            </tr>
-                            @if($productionVoucher->subLocation)
-                            <tr>
-                                <th class="text-uppercase bg-light">Sub Location</th>
-                                <td>{{ $productionVoucher->subLocation->name }}</td>
-                            </tr>
-                            @endif
-                            @if($productionVoucher->plant)
-                            <tr>
-                                <th class="text-uppercase bg-light">Plant</th>
-                                <td>{{ $productionVoucher->plant->name }}</td>
-                            </tr>
-                            @endif
-                            <tr>
-                                <th class="text-uppercase bg-light">Supervisor</th>
-                                <td>{{ $productionVoucher->supervisor->name ?? 'N/A' }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+    <div class="gap"></div>
 
-                <div class="col-lg-6 col-md-6 col-sm-6 col-xs-6">
-                    <table class="table table-bordered pv-info-table mb-0">
-                        <tbody>
-                            <tr class="section-header">
-                                <th colspan="2" class="text-center py-1">PRODUCT & JOB DETAILS</th>
-                            </tr>
-                            <tr>
-                                <th width="35%" class="text-uppercase bg-light">Head Product</th>
-                                <td class="font-weight-bold text-primary">{{ $productionVoucher->product->name ?? 'N/A' }}</td>
-                            </tr>
-                            @if($productionVoucher->byProducts)
-                            <tr>
-                                <th class="text-uppercase bg-light">By-Product</th>
-                                <td>{{ $productionVoucher->byProducts->name }}</td>
-                            </tr>
-                            @endif
-                            <tr>
-                                <th class="text-uppercase bg-light">Job Order(s)</th>
-                                <td>
-                                    @if($productionVoucher->jobOrders && $productionVoucher->jobOrders->count() > 0)
-                                        @foreach($productionVoucher->jobOrders as $jo)
-                                            <span class="badge badge-primary mr-1">{{ $jo->job_order_no }}</span>
-                                        @endforeach
-                                    @elseif($productionVoucher->jobOrder)
-                                        <span class="badge badge-primary">{{ $productionVoucher->jobOrder->job_order_no }}</span>
-                                    @else
-                                        -
-                                    @endif
-                                </td>
-                            </tr>
-                            <tr>
-                                <th class="text-uppercase bg-light">Total Input Qty</th>
-                                <td class="font-weight-bold">{{ number_format($productionVoucher->net_total_input ?? 0, 2) }} KG</td>
-                            </tr>
-                            <tr>
-                                <th class="text-uppercase bg-light">Total Output Qty</th>
-                                <td class="font-weight-bold text-success">{{ number_format($productionVoucher->produced_qty_kg ?? 0, 2) }} KG</td>
-                            </tr>
-                            @php
-                                $netDifference = $productionVoucher->net_difference
-                                    ?? round((float) $productionVoucher->net_total_input - (float) $productionVoucher->net_total_output, 2);
-                            @endphp
-                            <tr>
-                                <th class="text-uppercase bg-light">Difference (Input - Output)</th>
-                                <td class="font-weight-bold {{ $netDifference > 0 ? 'text-danger' : 'text-success' }}">{{ number_format($netDifference, 2) }} KG</td>
-                            </tr>
-                            <tr>
-                                <th class="text-uppercase bg-light">Status</th>
-                                <td>
-                                    <span class="badge badge-{{ $productionVoucher->status === 'completed' || $productionVoucher->status === 'approved' ? 'success' : 'warning' }}">
-                                        {{ ucfirst($productionVoucher->status ?? 'Active') }}
-                                    </span>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+    {{-- Raw material inputs (two columns like the sheet) --}}
+    <table>
+        <colgroup><col style="width:7%"><col style="width:23%"><col style="width:4%"><col style="width:10%"><col style="width:6%"><col style="width:7%"><col style="width:23%"><col style="width:4%"><col style="width:10%"><col style="width:6%"></colgroup>
+        <tr class="head">
+            <th></th><th>Commodity</th><th></th><th>Qty</th><th>Gala</th>
+            <th></th><th>Commodity</th><th></th><th>Qty</th><th>Gala</th>
+        </tr>
+        @for ($r = 0; $r < $rmRows; $r++)
+            <tr>
+                @foreach ([[$rmLeft, $r + 1], [$rmRight, $rmRows + $r + 1]] as [$list, $no])
+                    @php $in = $list->get($r); @endphp
+                    <td class="b">R/M {{ $no }}</td>
+                    <td class="l">{{ $in->product->name ?? '' }}</td>
+                    <td class="c">Qty</td>
+                    <td class="r b">{{ $in ? $n0($in->qty) : '' }}</td>
+                    <td class="c">{{ $in->location->name ?? '' }}</td>
+                @endforeach
+            </tr>
+        @endfor
+    </table>
 
-            {{-- SECTION: INPUTS --}}
-            @if($productionVoucher->inputs && $productionVoucher->inputs->count() > 0)
-            <div class="row mt-3">
-                <div class="col-12">
-                    <table class="table table-bordered pv-info-table mb-0">
-                        <thead>
-                            <tr class="section-header">
-                                <th colspan="4" class="text-center py-1">PRODUCTION INPUTS</th>
-                            </tr>
-                            <tr class="bg-light text-center">
-                                <th width="35%">Product</th>
-                                <th width="30%">Location</th>
-                                <th width="20%">Quantity (KG)</th>
-                                <th width="15%">Remarks</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @php $totalInput = 0; @endphp
-                            @foreach($productionVoucher->inputs as $inp)
-                                @php $totalInput += (float)($inp->qty ?? 0); @endphp
-                                <tr>
-                                    <td>{{ $inp->product->name ?? 'N/A' }}</td>
-                                    <td>{{ $inp->location->name ?? 'N/A' }}</td>
-                                    <td class="text-right font-weight-bold">{{ number_format($inp->qty ?? 0, 2) }}</td>
-                                    <td>{{ $inp->remarks ?? '-' }}</td>
-                                </tr>
-                            @endforeach
-                            <tr class="bg-light font-weight-bold">
-                                <td colspan="2" class="text-right"><strong>Total Input:</strong></td>
-                                <td class="text-right font-weight-bold">{{ number_format($totalInput, 2) }} KG</td>
-                                <td></td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            @endif
+    <div class="gap"></div>
 
-            {{-- SECTION: OUTPUTS --}}
-            @if($productionVoucher->outputs && $productionVoucher->outputs->count() > 0)
-            <div class="row mt-3">
-                <div class="col-12">
-                    <table class="table table-bordered pv-info-table mb-0">
-                        <thead>
-                            <tr class="section-header">
-                                <th colspan="7" class="text-center py-1">PRODUCTION OUTPUTS</th>
-                            </tr>
-                            <tr class="bg-light text-center">
-                                <th width="24%">Product</th>
-                                <th width="16%">Storage Location</th>
-                                <th width="14%">Brand</th>
-                                <th width="10%">Packed in (KG)</th>
-                                <th width="10%" title="Packed in (KG) as per the Job Order">JO Packed in (KG)</th>
-                                <th width="12%">Quantity (KG)</th>
-                                <th width="14%">Remarks</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @php $totalOutput = 0; @endphp
-                            @foreach($productionVoucher->outputs as $out)
-                                @php $totalOutput += (float)($out->qty ?? 0); @endphp
-                                <tr>
-                                    <td>{{ $out->product->name ?? 'N/A' }}</td>
-                                    <td>{{ $out->storageLocation->name ?? 'N/A' }}</td>
-                                    <td>{{ $out->brand->name ?? '-' }}</td>
-                                    <td class="text-right">{{ is_numeric($out->bag_size) ? number_format((float) $out->bag_size, 2) : ($out->bag_size ?: '-') }}</td>
-                                    <td class="text-right">{{ $out->actual_bag_size !== null ? number_format((float) $out->actual_bag_size, 2) : '-' }}</td>
-                                    <td class="text-right font-weight-bold">{{ number_format($out->qty ?? 0, 2) }}</td>
-                                    <td>{{ $out->remarks ?? '-' }}</td>
-                                </tr>
-                            @endforeach
-                            <tr class="bg-light font-weight-bold">
-                                <td colspan="5" class="text-right"><strong>Total Output:</strong></td>
-                                <td class="text-right font-weight-bold text-success">{{ number_format($totalOutput, 2) }} KG</td>
-                                <td></td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            @endif
+    {{-- Outputs --}}
+    <table>
+        <colgroup><col style="width:19%"><col style="width:6%"><col style="width:7%"><col style="width:9%"><col style="width:6%"><col style="width:7%"><col style="width:9%"><col style="width:12%"><col style="width:11%"><col style="width:8%"><col style="width:6%"></colgroup>
+        <tr class="head">
+            <th>Item</th><th>Bags</th><th>Packed in KGs</th><th>Weight (KGs)</th><th>Yield %</th><th>Rate / Kg</th>
+            <th>Storage (Gala)</th><th>Brand</th><th>Comments</th><th class="org">QC Remarks</th><th>Job</th>
+        </tr>
+        @forelse ($groups as $g)
+            @foreach ($g['rows'] as $o)
+                <tr>
+                    <td class="l">{{ $o->product->name ?? 'N/A' }}</td>
+                    <td class="r">{{ $n0($o->no_of_bags) }}</td>
+                    <td class="r">{{ is_numeric($o->bag_size) ? $n2($o->bag_size) : $o->bag_size }}</td>
+                    <td class="r">{{ $n0($o->qty) }}</td>
+                    <td class="r pink">{{ $n2($yield($o->qty)) }}</td>
+                    <td class="r">{{ (float) $o->rate ? $n2($o->rate) : '' }}</td>
+                    <td class="c">{{ $o->storageLocation->name ?? '' }}</td>
+                    <td class="c">{{ $o->brand->name ?? '' }}</td>
+                    <td class="l">{{ $o->remarks }}</td>
+                    <td class="c org">{{ collect([$o->qc_status ? ucfirst($o->qc_status) : null, $o->qc_remarks])->filter()->implode(' - ') }}</td>
+                    <td class="c">{{ $o->jobOrder->job_order_no ?? '' }}</td>
+                </tr>
+            @endforeach
+            <tr class="tot">
+                <td class="r">{{ $g['label'] }} - Total</td>
+                <td class="r">{{ $n0($g['rows']->sum('no_of_bags')) }}</td>
+                <td></td>
+                <td class="r">{{ $n0($g['rows']->sum('qty')) }}</td>
+                <td class="r">{{ $n2($yield($g['rows']->sum('qty'))) }}</td>
+                <td colspan="6"></td>
+            </tr>
+        @empty
+            <tr><td colspan="11" class="muted">No output recorded.</td></tr>
+        @endforelse
+        <tr class="tot">
+            <td class="r">TOTAL OUTPUT</td>
+            <td class="r">{{ $n0($totalBags) }}</td>
+            <td></td>
+            <td class="r">{{ $n0($totalOutput) }}</td>
+            <td class="r">{{ $n2($yield($totalOutput)) }}</td>
+            <td colspan="2" class="r">Total Input</td>
+            <td class="r">{{ $n0($totalInput) }}</td>
+            <td class="r">Bag wt / Wastage</td>
+            <td colspan="2" class="r {{ $netDifference > 0 ? 'red' : 'grn-t' }}">{{ $n2($netDifference) }}</td>
+        </tr>
+    </table>
 
-            {{-- SECTION: LABOUR & CHARGES --}}
-            @if($productionVoucher->total_labour_charges > 0 || $productionVoucher->labour_charges_per_kg > 0)
-            <div class="row mt-3">
-                <div class="col-12">
-                    <table class="table table-bordered pv-info-table mb-0">
-                        <tbody>
-                            <tr class="section-header">
-                                <th colspan="4" class="text-center py-1">LABOUR CHARGES</th>
-                            </tr>
-                            <tr>
-                                <th width="25%" class="bg-light">Rate / KG:</th>
-                                <td width="25%">{{ number_format($productionVoucher->labour_charges_per_kg ?? 0, 4) }}</td>
-                                <th width="25%" class="bg-light">Total Charges:</th>
-                                <td width="25%">{{ number_format($productionVoucher->total_labour_charges ?? 0, 2) }}</td>
-                            </tr>
-                            <tr>
-                                <th class="bg-light">Deduction:</th>
-                                <td>{{ number_format($productionVoucher->labour_deduction ?? 0, 2) }}</td>
-                                <th class="bg-light">Net Labour Amount:</th>
-                                <td class="font-weight-bold">{{ number_format($productionVoucher->labour_net_amount ?? 0, 2) }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            @endif
+    <div class="gap"></div>
 
-            @if($productionVoucher->remarks || $productionVoucher->qc_remarks)
-            <div class="row mt-3">
-                @if($productionVoucher->remarks)
-                <div class="col-6">
-                    <div class="border p-2">
-                        <strong>Remarks:</strong>
-                        <p class="mb-0">{{ $productionVoucher->remarks }}</p>
-                    </div>
-                </div>
-                @endif
-                @if($productionVoucher->qc_remarks)
-                <div class="col-6">
-                    <div class="border p-2">
-                        <strong>QC Remarks:</strong>
-                        <p class="mb-0">{{ $productionVoucher->qc_remarks }}</p>
-                    </div>
-                </div>
-                @endif
-            </div>
-            @endif
+    {{-- Labour / comments / production summary --}}
+    <table>
+        <colgroup><col style="width:17%"><col style="width:16%"><col style="width:17%"><col style="width:16%"><col style="width:17%"><col style="width:17%"></colgroup>
+        <tr>
+            <td class="lbl">Gross Payable</td><td class="r b">{{ $n2($pv->total_labour_charges) }}</td>
+            <td class="lbl">Deduction</td><td class="r b">{{ $n2($pv->labour_deduction) }}</td>
+            <td class="lbl">Net Payable</td><td class="r b">{{ $n2($pv->labour_net_amount) }}</td>
+        </tr>
+        <tr>
+            <td class="lbl">Labour Rate / Kg</td><td class="r">{{ number_format((float) $pv->labour_charges_per_kg, 4) }}</td>
+            <td class="lbl">Deduction Remarks</td><td colspan="3" class="l">{{ $pv->labour_deduction_remarks ?: '-' }}</td>
+        </tr>
+        <tr class="grn">
+            <td class="lbl">Overall Comments</td><td colspan="5" class="l">{{ $pv->remarks ?: '-' }}</td>
+        </tr>
+        <tr class="grn">
+            <td class="lbl">QC Remarks</td><td colspan="5" class="l">{{ $pv->qc_remarks ?: '-' }}</td>
+        </tr>
+        <tr>
+            <td colspan="2" class="lbl">Total Head Product Production (KGs)</td><td class="r b">{{ $n0($headRows->sum('qty')) }}</td>
+            <td colspan="2" class="lbl">Total Head Product Production (Bags)</td><td class="r b">{{ $n0($headRows->sum('no_of_bags')) }}</td>
+        </tr>
+        <tr>
+            <td colspan="2" class="lbl">Total By Product Production (KGs)</td><td class="r b">{{ $n0($byRows->sum('qty')) }}</td>
+            <td colspan="2" class="lbl">Total By Product Production (Bags)</td><td class="r b">{{ $n0($byRows->sum('no_of_bags')) }}</td>
+        </tr>
+    </table>
 
-            <div class="footer-paragargh mt-4">
-                <p class="mb-0">| NAUSHEHRO FEROZE | LARKANA | SHIKARPUR | TANDO ALLAHYAR | PAKPATTAN</p>
-            </div>
-        </div>
-    </div>
+    <div class="gap"></div>
+
+    {{-- Energy (from Power Breakdown) --}}
+    <table>
+        <colgroup><col style="width:20%"><col style="width:14%"><col style="width:14%"><col style="width:13%"><col style="width:13%"><col style="width:13%"><col style="width:13%"></colgroup>
+        <tr class="head">
+            <th>Energy</th><th>Start (KWH)</th><th>End (KWH)</th><th>Consumption (KWH)</th><th>Consumption (MWH)</th><th>Total Cost</th><th>Per-Kg Cost</th>
+        </tr>
+        @forelse ($powerItems as $p)
+            <tr>
+                <td class="b c">{{ $p->power_supply_name }}</td>
+                <td class="r">{{ $n2($p->start_units) }}</td>
+                <td class="r">{{ $n2($p->end_units) }}</td>
+                <td class="r">{{ $n2($p->consumption_kwh) }}</td>
+                <td class="r">{{ $p->consumption_mwh !== null ? number_format((float) $p->consumption_mwh, 4) : '' }}</td>
+                <td class="r">{{ $n2($p->total_cost) }}</td>
+                <td class="r">{{ $p->per_kg_cost !== null ? number_format((float) $p->per_kg_cost, 4) : '' }}</td>
+            </tr>
+        @empty
+            <tr><td colspan="7" class="muted">No power breakdown recorded.</td></tr>
+        @endforelse
+        @if ($powerItems->isNotEmpty())
+            <tr class="tot">
+                <td class="c">Total</td><td></td><td></td>
+                <td class="r">{{ $n2($powerItems->sum('consumption_kwh')) }}</td>
+                <td class="r">{{ number_format((float) $powerItems->sum('consumption_mwh'), 4) }}</td>
+                <td class="r">{{ $n2($powerItems->sum('total_cost')) }}</td>
+                <td></td>
+            </tr>
+        @endif
+        <tr>
+            <td class="lbl">Total Operational Hours</td><td class="c b">{{ $opHours > 0 ? $hm($opHours) : '-' }}</td>
+            <td class="lbl" colspan="2">Total Downtime (hours)</td><td class="c b">{{ $hm($downtime->sum('hours') + $shedItems->sum('hours')) }}</td>
+            <td colspan="2"></td>
+        </tr>
+    </table>
+
+    <div class="gap"></div>
+
+    {{-- Load shedding (plant breakdowns) --}}
+    <table>
+        <colgroup><col style="width:28%"><col style="width:24%"><col style="width:24%"><col style="width:24%"></colgroup>
+        <tr class="head">
+            <th>{{ $plantBreakdowns->first()->plant->name ?? 'Plant Breakdown' }}</th><th>From (00' hours)</th><th>To (00' hours)</th><th>Total (hours)</th>
+        </tr>
+        @php $typeCount = []; @endphp
+        @forelse ($shedItems as $b)
+            @php
+                $type = $b->breakdownType->name ?? 'Breakdown';
+                $typeCount[$type] = ($typeCount[$type] ?? 0) + 1;
+            @endphp
+            <tr>
+                <td class="r b">{{ $type }} ({{ $typeCount[$type] }})</td>
+                <td class="c">{{ $tm($b->from) }}</td>
+                <td class="c">{{ $tm($b->to) }}</td>
+                <td class="c">{{ $hm($b->hours) }}</td>
+            </tr>
+        @empty
+            <tr><td colspan="4" class="muted">No load shedding / plant breakdown recorded.</td></tr>
+        @endforelse
+    </table>
+
+    <div class="gap"></div>
+
+    {{-- Mill breakdown / downtime --}}
+    <table>
+        <colgroup><col style="width:22%"><col style="width:16%"><col style="width:16%"><col style="width:12%"><col style="width:34%"></colgroup>
+        <tr class="head">
+            <th>Mill Breakdown / Downtime</th><th>From (00' hours)</th><th>To (00' hours)</th><th>Total (hours)</th><th>Reason(s)</th>
+        </tr>
+        @forelse ($downtime as $k => $d)
+            <tr>
+                <td class="r b">Breakdown ({{ $k + 1 }})</td>
+                <td class="c">{{ $tm($d['from']) }}</td>
+                <td class="c">{{ $tm($d['to']) }}</td>
+                <td class="c">{{ $hm($d['hours']) }}</td>
+                <td class="l">{{ $d['reason'] ?: '-' }}</td>
+            </tr>
+        @empty
+            <tr><td colspan="5" class="muted">No mill breakdown recorded.</td></tr>
+        @endforelse
+        @if ($downtime->isNotEmpty())
+            <tr class="tot">
+                <td class="r" colspan="3">Total</td>
+                <td class="c">{{ $hm($downtime->sum('hours')) }}</td>
+                <td></td>
+            </tr>
+        @endif
+    </table>
+</div>
+</div>
 </div>
 
 @php
@@ -297,89 +359,21 @@
     });
 </script>
 
-<style>
-    .pv-info-table{border:2px solid #cdcdcd !important;border-collapse:collapse;width:100% !important;}
-    .pv-info-table th,.pv-info-table td{border:1px solid #000 !important;line-height:1.25;padding:4px 10px !important;}
-    .pv-info-table th{font-size:11px;background-color:#f8f9fa !important;font-weight:700;vertical-align:middle;-webkit-print-color-adjust:exact;}
-    .pv-info-table td{font-size:12px;vertical-align:top;}
-    .section-header th{background-color:#cdcdcd !important;color:#000000 !important;font-size:12px;letter-spacing:1px;}
-    .footer-paragargh{background:#599364 !important;color:#fff !important;padding:8px 0px !important;border-radius:4px !important;text-align:center !important;width:100% !important;font-size:11px;}
-    .logo-img img{width:22%;}
-    @media print{
-        .d-print-none{display:none !important;}
-        body *{visibility:hidden;}
-        #print-area,#print-area *{visibility:visible;}
-        #print-area{position:absolute;left:0;top:0;width:100% !important;}
-        .bg-light{background-color:#f8f9fa !important;-webkit-print-color-adjust:exact;}
-        .section-header th{background-color:#333 !important;color:#fff !important;-webkit-print-color-adjust:exact;}
-    }
-</style>
-
 <script>
-// Print the voucher in its own window with self-contained styles (no dependency on page CSS)
+// Print the report in its own window; report styles travel inside #print-area
 function pvPrintVoucher(divId) {
     var content = document.getElementById(divId).innerHTML;
-    var css = `
-        @page { size: A4 portrait; margin: 10mm; }
-        * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        html, body { margin: 0; padding: 0; background: #fff; }
-        body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5px; color: #1f2937; line-height: 1.35; }
-        p { margin: 0; }
-        a { color: inherit; text-decoration: none; }
-        .row { display: flex; flex-wrap: wrap; margin: 0 -6px; }
-        [class*="col-"] { padding: 0 6px; flex: 0 0 100%; max-width: 100%; }
-        .col-6, .col-lg-6, .col-md-6, .col-sm-6 { flex: 0 0 50%; max-width: 50%; }
-        .mt-3 { margin-top: 12px !important; } .mt-4 { margin-top: 16px !important; }
-        .mb-0 { margin-bottom: 0 !important; } .mb-1 { margin-bottom: 2px !important; }
-        .mb-3 { margin-bottom: 10px !important; } .mb-4 { margin-bottom: 12px !important; }
-        .mr-1 { margin-right: 3px; }
-        .text-right { text-align: right !important; } .text-center { text-align: center !important; }
-        .text-uppercase { text-transform: uppercase; }
-        .font-weight-bold { font-weight: 700 !important; }
-        .text-success { color: #15803d !important; } .text-danger { color: #b91c1c !important; } .text-primary { color: #27489a !important; }
-
-        /* Header */
-        .header { padding-bottom: 8px; border-bottom: 3px solid #27489a; }
-        .header .row { align-items: center; }
-        img.logo-img { height: 58px; width: auto; display: block; }
-        .addr p { font-size: 9px; color: #475569; text-align: right; line-height: 1.35; }
-        .addr p strong { color: #1f2937; }
-
-        /* Title */
-        h4 { margin: 12px 0 4px; font-size: 17px; letter-spacing: 3px !important; color: #27489a !important; }
-        .text-center > .badge { font-size: 11px; padding: 3px 14px; }
-
-        /* Badges */
-        .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 9.5px; font-weight: 700; border: 1px solid transparent; }
-        .badge-primary { background: #e8eefb; color: #27489a; border-color: #c7d4f2; }
-        .badge-success { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
-        .badge-warning { background: #fef3c7; color: #92400e; border-color: #fde68a; }
-
-        /* Tables */
-        .pv-info-table { width: 100%; border-collapse: collapse; border: 1px solid #94a3b8; }
-        .pv-info-table th, .pv-info-table td { border: 1px solid #cbd5e1; padding: 4px 8px; vertical-align: middle; }
-        .pv-info-table th { font-size: 9px; font-weight: 700; color: #334155; background: #f1f5f9; letter-spacing: .3px; text-align: left; }
-        .pv-info-table td { font-size: 10.5px; }
-        .pv-info-table thead { display: table-header-group; }
-        .pv-info-table tr { page-break-inside: avoid; }
-        .pv-info-table .section-header th { background: #27489a; color: #fff; font-size: 10px; letter-spacing: 1.5px; text-align: center; padding: 5px 8px; border-color: #27489a; }
-        .pv-info-table thead tr.bg-light th { background: #e8eefb; color: #1e3a8a; text-align: center; }
-        .pv-info-table tbody tr:nth-child(even) td { background: #fafbfd; }
-        .pv-info-table tr.bg-light td { background: #eef2f7 !important; border-top: 2px solid #94a3b8; font-weight: 700; }
-
-        /* Remarks */
-        .border { border: 1px solid #cbd5e1; border-radius: 6px; }
-        .p-2 { padding: 8px; }
-        .border strong { display: block; font-size: 9px; text-transform: uppercase; letter-spacing: .5px; color: #27489a; margin-bottom: 3px; }
-
-        /* Footer */
-        .footer-paragargh { margin-top: 18px; padding: 7px 0; background: #599364; color: #fff; border-radius: 4px; text-align: center; font-size: 10px; letter-spacing: .5px; }
-    `;
+    var css = '@page { size: A4 portrait; margin: 8mm; }'
+        + '* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }'
+        + 'html, body { margin: 0; padding: 0; background: #fff; }'
+        + '.mpr { min-width: 0 !important; font-size: 9.5px !important; }'
+        + '.mpr td, .mpr th { height: 16px !important; padding: 1px 4px !important; }'
+        + '.mpr tr { page-break-inside: avoid; }';
 
     var w = window.open('', '', 'width=900,height=700');
     if (!w) { return; }
     w.document.open();
-    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Production Voucher</title><style>' + css + '</style></head><body>' + content + '</body></html>');
+    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Mill Production Report</title><style>' + css + '</style></head><body>' + content + '</body></html>');
     w.document.close();
 
     var printed = false;
@@ -390,8 +384,7 @@ function pvPrintVoucher(divId) {
         w.print();
         setTimeout(function () { w.close(); }, 300);
     }
-    // Wait for the logo to load so it shows in the print
     w.onload = doPrint;
-    setTimeout(doPrint, 1500);
+    setTimeout(doPrint, 800);
 }
 </script>

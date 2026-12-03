@@ -29,8 +29,6 @@
 
         .pb-sheet { width: 100%; border-collapse: collapse; background: #d8e4bc; border: 1px solid #000; }
         .pb-sheet > tbody > tr > td { padding: 0; vertical-align: top; }
-        .pb-side { width: 80px; vertical-align: middle !important; text-align: center; border-left: 1px solid #fff; }
-        .pb-side span { color: #e00000; font-weight: bold; font-style: italic; text-decoration: underline; font-size: 12px; }
 
         .pb-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
         .pb-grid td, .pb-grid th { border: 1px solid #000; padding: 4px 5px; height: 34px; }
@@ -146,7 +144,6 @@
                         </table>
                     @endif
                 </td>
-                <td class="pb-side"><span>Electric<br>Portion</span></td>
             </tr>
         </tbody>
     </table>

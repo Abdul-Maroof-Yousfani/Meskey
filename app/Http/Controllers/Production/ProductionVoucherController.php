@@ -3326,10 +3326,29 @@ class ProductionVoucherController extends Controller
             'outputs.storageLocation',
             'outputs.brand',
             'slots.breaks',
-            'productionMachines'
+            'productionMachines',
+            'company',
+            'outputs.jobOrder',
+            'productionVoucherMachineTimes.machine',
+            'productionVoucherMachineTimes.breakdowns.breakdownType',
         ])->findOrFail($id);
 
-        return view('management.production.production_voucher.view_production_voucher', compact('productionVoucher'));
+        // Extra data for the mill production report layout
+        $subLocation = $productionVoucher->sub_location_id ? ArrivalLocation::find($productionVoucher->sub_location_id) : null;
+        $plantBreakdowns = PlantBreakdown::with(['items.breakdownType', 'plant'])
+            ->where('production_voucher_id', $productionVoucher->id)
+            ->orderBy('date')
+            ->get();
+        $powerBreakdown = \Illuminate\Support\Facades\Schema::hasTable('power_breakdowns')
+            ? \App\Models\Production\PowerBreakdown::with('items')->where('production_voucher_id', $productionVoucher->id)->first()
+            : null;
+
+        return view('management.production.production_voucher.view_production_voucher', compact(
+            'productionVoucher',
+            'subLocation',
+            'plantBreakdowns',
+            'powerBreakdown'
+        ));
     }
 
     /**
