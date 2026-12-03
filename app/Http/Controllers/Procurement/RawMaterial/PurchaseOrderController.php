@@ -32,7 +32,7 @@ class PurchaseOrderController extends Controller
     {
         $authUserCompany = $request->company_id;
 
-        $commodities = Product::all();
+        $commodities = Product::where('status','active')->get();
         $decisionofUsers = User::role('Purchaser')
             ->where('parent_user_id', null)
             ->whereHas('companies', function ($q) use ($authUserCompany) {
@@ -205,7 +205,7 @@ class PurchaseOrderController extends Controller
     {
         $data['bagPackings'] = [];
         $data['truckSizeRanges'] = TruckSizeRange::where('status', 'active')->get();
-        $data['products'] = Product::whereIn('product_type', ['raw_material', 'finish_good'])->get();
+        $data['products'] = Product::whereIn('product_type', ['raw_material', 'finish_good'])->where('status','active')->get();
         $data['brokers'] = Broker::all();
         $data['sauda_type'] = SaudaType::all(); // create view me Sauda Type dropdown (@foreach $sauda_type)
         // $data['companyLocations'] = CompanyLocation::when(auth()->user()->user_type != 'super-admin', function ($q) {
@@ -403,7 +403,7 @@ class PurchaseOrderController extends Controller
         $data['balanceQuantity'] = $this->calculateBalanceQuantity($arrivalPurchaseOrder);
         $data['bagPackings'] = [];
         $data['truckSizeRanges'] = TruckSizeRange::where('status', 'active')->get();
-        $data['products'] = Product::whereIn('product_type', ['raw_material', 'finish_good'])->get();
+        $data['products'] = Product::whereIn('product_type', ['raw_material', 'finish_good'])->where('status', 'active')->get();
         $locationId = (string) $data['arrivalPurchaseOrder']->company_location_id;
         $data['suppliers'] = Supplier::whereJsonContains('company_location_ids', $locationId)->get();
         $data['brokers'] = Broker::all();
