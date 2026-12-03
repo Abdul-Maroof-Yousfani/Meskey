@@ -12,6 +12,18 @@
         background-color: #343a40 !important;
     }
 
+    /* Stage column: clickable pill */
+    .tk-stage { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; background: #eef3ff; color: #27489a !important; border: 1px solid #d5e0f7; transition: filter .15s; }
+    .tk-stage:hover { filter: brightness(.95); text-decoration: none; }
+    .tk-stage-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .tk-stage.is-current .tk-stage-dot { animation: tkStagePulse 1.4s infinite; }
+    .tk-stage.is-done { background: #dcfce7; color: #15803d !important; border-color: #bbf7d0; }
+    .tk-stage.is-rejected { background: #fee2e2; color: #b91c1c !important; border-color: #fecaca; }
+    @keyframes tkStagePulse { 50% { opacity: .3; } }
+    .layout-dark .tk-stage { background: #13263a; color: #9ccaff !important; border-color: #23406a; }
+    .layout-dark .tk-stage.is-done { background: #12351f; color: #86efac !important; border-color: #1d5a33; }
+    .layout-dark .tk-stage.is-rejected { background: #2a1414; color: #fca5a5 !important; border-color: #5c2020; }
+
     /* Mobile cards + pagination CSS: public/management/assets/css/mobile-ui.css (section 6) */
 </style>
 
@@ -34,6 +46,7 @@
     @slot('head')
     <th>Ticket No. </th>
     <th>Commodity</th>
+    <th>Stage</th>
     <th>Acc Of.</th>
     <th>Miller</th>
     <th>Net Weight</th>
@@ -62,6 +75,16 @@
                 <p class="m-0">
                     {{ optional($row->product)->name ?? 'No Found' }} <br>
                 </p>
+            </td>
+            <td>
+                {{-- Current stage: click opens the tracking drawer --}}
+                @php
+                    [$stageLabel, $stageState] = $row->tracking_stage;
+                @endphp
+                <a href="javascript:;" class="tk-stage is-{{ $stageState }}" title="Track Ticket"
+                    onclick="openModal(this,'{{ route('ticket.tracking', $row->id) }}','Track Ticket: #{{ $row->unique_no }}', true)">
+                    <span class="tk-stage-dot"></span>{{ $stageLabel }}
+                </a>
             </td>
             <td>
                 <p class="m-0">

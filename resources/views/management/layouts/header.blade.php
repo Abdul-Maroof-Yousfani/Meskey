@@ -780,7 +780,15 @@
                     return;
                 }
 
-                showAppLoader('Loading notifications...');
+                // Desktop: spinner on the bell only; mobile: full-screen loader
+                let $bell = $(this);
+                let bellOnly = !isMobileView();
+                if ($bell.hasClass('is-loading')) return;
+                if (bellOnly) {
+                    $bell.addClass('is-loading');
+                } else {
+                    showAppLoader('Loading notifications...');
+                }
 
                 $.ajax({
                     url: "{{ route('notifications.dropdown') }}",
@@ -799,7 +807,11 @@
                         }
                     },
                     complete: function() {
-                        hideAppLoader();
+                        if (bellOnly) {
+                            $bell.removeClass('is-loading');
+                        } else {
+                            hideAppLoader();
+                        }
                     }
                 });
             });

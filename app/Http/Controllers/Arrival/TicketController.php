@@ -118,6 +118,10 @@ class TicketController extends Controller
                     ->whereDate('created_at', '<=', $endDate);
             })
             ->whereIn('location_id', getUserCurrentCompanyLocations())
+            // Stage column: an open inner sampling means the truck is at Inner QC
+            ->withExists(['arrivalSamplingRequests as has_open_inner_sampling' => function ($q) {
+                $q->where('sampling_type', 'inner')->whereIn('approved_status', ['pending', 'resampling']);
+            }])
             ->latest()
             ->paginate($request->get('per_page', 25));
 
@@ -926,6 +930,163 @@ class TicketController extends Controller
             'bagConditions',
             'bagPackings',
         ));
+    }
+
+    /**
+     * Ticket tracking drawer: where the truck is now in the arrival flow.
+     */
+    public function tracking($id)
+    {
+        $ticket = ArrivalTicket::with([
+            'product', 'qcProduct', 'miller', 'location', 'createdBy',
+            'arrivalSamplingRequests.approvedByUser', 'arrivalSamplingRequests.takenByUser',
+            'unloadingLocation.arrivalLocation', 'unloadingLocation.createdBy',
+            'firstWeighbridge.createdBy', 'approvals.creator', 'approvals.bagCondition',
+            'secondWeighbridge.createdBy', 'freight', 'arrivalSlip.createdBy',
+        ])->findOrFail($id);
+
+        $samplings = $ticket->arrivalSamplingRequests->sortBy('id');
+        $initial = $samplings->where('sampling_type', 'initial');
+        $inner = $samplings->where('sampling_type', 'inner');
+        $kg = fn($v) => $v !== null && $v !== '' ? number_format((float) $v) . ' kg' : null;
+        $userName = fn($u) => $u->name ?? null;
+        $sampleTime = fn($s) => $s ? ($s->approved_at ?? $s->result_posted_at ?? $s->updated_at) : null;
+
+        $firstQc = $ticket->first_qc_status;
+        $rejected = $firstQc === 'rejected';
+        $lastInitial = $initial->last();
+        $lastInner = $inner->last();
+        $loc = $ticket->unloadingLocation;
+        $wb1 = $ticket->firstWeighbridge;
+        $approve = $ticket->approvals;
+        $wb2 = $ticket->secondWeighbridge;
+        $freight = $ticket->freight;
+        $slip = $ticket->arrivalSlip;
+        $approval = $ticket->document_approval_status;
+
+        $stages = [
+            [
+                'title' => 'Ticket Created', 'icon' => 'ft-file-plus',
+                'done' => true,
+                'time' => $ticket->created_at, 'by' => $userName($ticket->createdBy),
+                'details' => [
+                    'Truck' => $ticket->truck_no, 'Bilty' => $ticket->bilty_no,
+                    'Bags' => $ticket->bags, 'Loading Weight' => $kg($ticket->loading_weight),
+                ],
+            ],
+            [
+                'title' => 'Initial QC', 'icon' => 'ft-search',
+                'done' => $firstQc === 'approved', 'rejected' => $rejected,
+                'status' => $firstQc,
+                'time' => $sampleTime($lastInitial), 'by' => $userName($lastInitial?->approvedByUser),
+                'details' => [
+                    'Samples' => $initial->count() ?: null,
+                    'Re-samplings' => $initial->where('is_re_sampling', 'yes')->count() ?: null,
+                    'QC Product' => $ticket->qcProduct->name ?? null,
+                ],
+            ],
+            [
+                'title' => 'Location Transfer', 'icon' => 'ft-map-pin',
+                'done' => $ticket->location_transfer_status === 'transfered' || (bool) $loc,
+                'time' => $loc?->created_at, 'by' => $userName($loc?->createdBy),
+                'details' => ['Unloading At' => $loc?->arrivalLocation?->name],
+            ],
+            [
+                'title' => 'First Weighbridge', 'icon' => 'ft-download',
+                'done' => $ticket->first_weighbridge_status === 'completed',
+                'time' => $wb1?->created_at, 'by' => $userName($wb1?->createdBy),
+                'details' => ['First Weight' => $kg($wb1?->weight ?? $ticket->first_weight)],
+            ],
+            [
+                'title' => 'Inner QC', 'icon' => 'ft-layers',
+                'done' => $ticket->second_qc_status === 'approved',
+                'rejected' => $ticket->second_qc_status === 'rejected',
+                'optional' => true,
+                'untouched' => !$ticket->second_qc_status && $inner->isEmpty(),
+                'status' => $ticket->second_qc_status,
+                'time' => $sampleTime($lastInner), 'by' => $userName($lastInner?->approvedByUser),
+                'details' => ['Samples' => $inner->count() ?: null],
+            ],
+            [
+                'title' => 'Arrival Approval', 'icon' => 'ft-check-square',
+                'done' => in_array($approval, ['half_approved', 'fully_approved', 'full_approved']),
+                'status' => $approval ? str_replace('_', ' ', $approval) : null,
+                'time' => $approve?->created_at, 'by' => $userName($approve?->creator),
+                'details' => [
+                    'Gala' => $approve?->gala_name,
+                    'Bags' => $approve?->total_bags,
+                    'Rejected Bags' => $approve?->total_rejection ?: null,
+                    'Bag Condition' => $approve?->bagCondition?->name,
+                ],
+            ],
+            [
+                'title' => 'Second Weighbridge', 'icon' => 'ft-upload',
+                'done' => $ticket->second_weighbridge_status === 'completed',
+                'time' => $wb2?->created_at, 'by' => $userName($wb2?->createdBy),
+                'details' => [
+                    'Second Weight' => $kg($wb2?->weight ?? $ticket->second_weight),
+                    'Net Weight' => $kg($ticket->arrived_net_weight ?? $ticket->net_weight),
+                ],
+            ],
+            [
+                'title' => 'Freight', 'icon' => 'ft-truck',
+                'done' => $ticket->freight_status === 'completed',
+                'time' => $freight?->created_at, 'by' => null,
+                'details' => [
+                    'Arrived Weight' => $kg($freight?->arrived_weight),
+                    'Net Freight' => $freight && $freight->net_freight !== null ? number_format((float) $freight->net_freight) : null,
+                ],
+            ],
+            [
+                'title' => 'Arrival Slip', 'icon' => 'ft-award',
+                'done' => $ticket->arrival_slip_status === 'generated' || (bool) $slip,
+                'time' => $slip?->created_at, 'by' => $userName($slip?->createdBy),
+                'details' => ['Slip No' => $slip?->unique_no, 'Arrived Weight' => $kg($slip?->arrived_weight)],
+            ],
+        ];
+
+        // Last reached stage: any later stage done means the earlier ones are passed
+        $lastDone = 0;
+        foreach ($stages as $i => $s) {
+            if (!empty($s['done'])) {
+                $lastDone = $i;
+            }
+        }
+
+        $currentIndex = null;
+        foreach ($stages as $i => &$s) {
+            $s['details'] = array_filter($s['details'], fn($v) => $v !== null && $v !== '');
+            if (!empty($s['done'])) {
+                $s['state'] = 'done';
+            } elseif (!empty($s['rejected'])) {
+                $s['state'] = 'rejected';
+                // Rejected but the ticket moved on (e.g. inner QC then half approved): not the current stage
+                if ($i >= $lastDone) {
+                    $currentIndex = $currentIndex ?? $i;
+                }
+            } elseif ($rejected && $i > 1) {
+                $s['state'] = 'stopped';
+            } elseif ($i < $lastDone) {
+                // Passed without its own record (e.g. inner QC not needed)
+                $s['state'] = !empty($s['optional']) ? 'skipped' : 'done';
+            } elseif (!empty($s['untouched'])) {
+                // Optional stage not started: truck waits at the next stage
+                $s['state'] = 'optional';
+            } elseif ($currentIndex === null) {
+                $s['state'] = 'current';
+                $currentIndex = $i;
+            } else {
+                $s['state'] = 'pending';
+            }
+        }
+        unset($s);
+
+        // No stage left to work on = completed
+        $allDone = $currentIndex === null && !$rejected;
+        $currentIndex = $currentIndex ?? count($stages) - 1;
+        $progress = $allDone ? 100 : round($currentIndex / (count($stages) - 1) * 100);
+
+        return view('management.arrival.ticket.tracking', compact('ticket', 'stages', 'currentIndex', 'progress', 'allDone', 'rejected'));
     }
 
     /**

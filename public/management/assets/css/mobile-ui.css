@@ -1163,6 +1163,24 @@ body.layout-dark .app-lock-text { color: #e4e4e8; }
 .header-navbar .header-icon-btn::after { display: none !important; } /* dropdown caret hatao */
 .header-navbar .header-icon-btn i { font-size: 1rem; margin: 0; }
 
+/* Desktop: bell shows a small spinner while notifications load (no full-page loader) */
+.header-navbar .header-icon-btn.is-loading { pointer-events: none; }
+.header-navbar .header-icon-btn.is-loading > i { visibility: hidden; }
+.header-navbar .header-icon-btn.is-loading::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 16px;
+    height: 16px;
+    margin: -8px 0 0 -8px;
+    border: 2px solid rgba(39, 72, 154, .2);
+    border-top-color: #27489a;
+    border-radius: 50%;
+    animation: appLockSpin .7s linear infinite;
+}
+body.layout-dark .header-navbar .header-icon-btn.is-loading::before { border-color: rgba(157, 180, 240, .25); border-top-color: #9db4f0; }
+
 /* notification badge chhota sa, button ke corner par */
 .header-navbar .header-icon-btn .notification {
     position: absolute;

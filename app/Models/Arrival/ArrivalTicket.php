@@ -335,6 +335,38 @@ class ArrivalTicket extends Model
         static::observe(\App\Observers\UniversalAuditObserver::class);
     }
 
+    /**
+     * Current arrival stage from the status columns (list badge). Returns [label, css state].
+     */
+    public function getTrackingStageAttribute(): array
+    {
+        if ($this->first_qc_status === 'rejected') {
+            return ['Rejected (Initial QC)', 'rejected'];
+        }
+        if ($this->arrival_slip_status === 'generated') {
+            return ['Completed', 'done'];
+        }
+        if ($this->second_weighbridge_status === 'completed') {
+            return ['Freight', 'current'];
+        }
+        if (in_array($this->document_approval_status, ['half_approved', 'fully_approved', 'full_approved'])) {
+            return ['Second Weighbridge', 'current'];
+        }
+        if ($this->first_weighbridge_status === 'completed') {
+            return in_array($this->second_qc_status, ['pending', 'resampling']) || $this->has_open_inner_sampling
+                ? ['Inner QC', 'current']
+                : ['Arrival Approval', 'current'];
+        }
+        if ($this->location_transfer_status === 'transfered') {
+            return ['First Weighbridge', 'current'];
+        }
+        if ($this->location_transfer_status === 'pending' || $this->first_qc_status === 'approved') {
+            return ['Location Transfer', 'current'];
+        }
+
+        return ['Initial QC', 'current'];
+    }
+
     public function auditIdentifier(): string
     {
         return (string) ($this->unique_no ?: ($this->truck_no ? "Ticket (Truck #{$this->truck_no})" : "#{$this->id}"));

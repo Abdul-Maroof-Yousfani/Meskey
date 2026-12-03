@@ -68,6 +68,11 @@
             <i class="ft-eye"></i><span>View</span>
         </button>
 
+        <button type="button" class="tkc-btn"
+            onclick="openModal(this,'{{ route('ticket.tracking', $row->id) }}','Track Ticket: #{{ $row->unique_no }}', true)" title="Track Ticket">
+            <i class="fa fa-truck"></i><span>Track</span>
+        </button>
+
         @if ($isLocked)
             <button type="button" class="tkc-btn tkc-btn-warn"
                 onclick="openModal(this,'{{ route('ticket.edit', $row->id) }}','Edit Ticket', false)" title="Edit Ticket">
