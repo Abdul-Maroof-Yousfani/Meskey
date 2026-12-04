@@ -604,10 +604,6 @@
                     </li>
 
 
-
-
-
-
                     @canAccess('production-machine-plan-setting')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('machine-plan-setting.index') }}"
@@ -642,6 +638,43 @@
                 </ul>
             </li>
             @endcanAccess
+
+            @canAccess('fumigation')
+            <li class="dropdown nav-item {{ request()->is('fumigation*') ? 'active' : '' }}" data-menu="dropdown"><a
+                    class="dropdown-toggle nav-link d-flex align-items-center" href="javascript:;"
+                    data-toggle="dropdown"><i class="ft-shield"></i><span data-i18n="Apps">Fumigation</span></a>
+                <ul class="dropdown-menu">
+                    @canAccess('fumigation-compliance-decision')
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('fumigation.compliance-decision.index') }}"
+                            onclick="loadPageContent('{{ route('fumigation.compliance-decision.index') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                            <span data-i18n="Task Board">Compliance Decision</span>
+                        </a>
+                    </li>
+                    @endcanAccess
+                    @canAccess('fumigation-work-order')
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('fumigation.work-order.index') }}"
+                            onclick="loadPageContent('{{ route('fumigation.work-order.index') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                            <span data-i18n="Task Board">Work Order</span>
+                        </a>
+                    </li>
+                    @endcanAccess
+                    @canAccess('fumigation-exposure-alert')
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('fumigation.exposure-alert.index') }}"
+                            onclick="loadPageContent('{{ route('fumigation.exposure-alert.index') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                            <span data-i18n="Task Board">Exposure Time Alert</span>
+                        </a>
+                    </li>
+                    @endcanAccess
+                </ul>
+            </li>
+            @endcanAccess
+
             @canAccess('finance')
             <li class="dropdown nav-item {{ request()->is('finance*') ? 'active' : '' }}" data-menu="dropdown"><a
                     class="dropdown-toggle nav-link d-flex align-items-center" href="javascript:;"

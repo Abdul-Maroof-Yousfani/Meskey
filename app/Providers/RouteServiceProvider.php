@@ -67,6 +67,11 @@ class RouteServiceProvider extends ServiceProvider
                 ->prefix('production')
                 ->group(base_path('routes/production.php'));
 
+            //fumigation
+            Route::middleware(['auth', 'web', 'check.company'])
+                ->prefix('fumigation')
+                ->group(base_path('routes/fumigation.php'));
+
             //reports
             Route::middleware(['auth', 'web', 'check.company'])
                 ->prefix('reports')

@@ -18,12 +18,17 @@ class JobOrderRawMaterialQcItem extends Model
         'arrival_sub_location_id',
         'suggested_quantity',
         'commodity_stock',
-        'location_stock'
+        'location_stock',
+        'fumigation_required'
+    ];
+
+    protected $casts = [
+        'fumigation_required' => 'boolean',
     ];
 
     public function qc()
     {
-        return $this->belongsTo(JobOrderRawMaterialQc::class, 'job_order_raw_material_qc_id');
+        return $this->belongsTo(JobOrderRawMaterialQc::class, 'job_order_rm_qc_id');
     }
 
     public function product()
@@ -44,6 +49,12 @@ class JobOrderRawMaterialQcItem extends Model
     public function arrivalLocation()
     {
         return $this->belongsTo(\App\Models\Master\ArrivalLocation::class, 'arrival_location_id');
+    }
+
+    /** Fumigation work order generated from this row (Compliance Decision). */
+    public function fumigationWorkOrder()
+    {
+        return $this->morphOne(\App\Models\Fumigation\FumigationWorkOrder::class, 'reference', 'reference_type', 'reference_id');
     }
 
     public function parameters()

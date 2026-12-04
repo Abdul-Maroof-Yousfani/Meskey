@@ -342,6 +342,7 @@
             $newRow.find('.sublocation-select').val('');
             $newRow.find('.suggested-quantity').val('');
             $newRow.find('.param-input').val('');
+            $newRow.find('.fumigation-required').prop('checked', false);
 
             // Enable remove button for new row
             $newRow.find('.remove-row').prop('disabled', false);

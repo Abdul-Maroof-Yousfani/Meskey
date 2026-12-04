@@ -301,6 +301,7 @@ class JobOrderRawMaterialQcController extends Controller
                         'suggested_quantity' => $locationData['suggested_quantity'],
                         'commodity_stock' => $commodityStock,
                         'location_stock' => self::stockBalance($productId, $request->company_location_id, $locationData['location_id'] ?? null, $locationData['sublocation_id'] ?? null),
+                        'fumigation_required' => !empty($locationData['fumigation_required']),
                     ]);
 
                     // Create parameters for this item
@@ -466,7 +467,7 @@ class JobOrderRawMaterialQcController extends Controller
         return $stocks;
     }
 
-    private static function commoditySpecs($productId): array
+    public static function commoditySpecs($productId): array
     {
         return ProductSlab::with('slabType')
             ->where('product_id', $productId)
@@ -526,6 +527,7 @@ class JobOrderRawMaterialQcController extends Controller
                     'suggested_quantity' => $locationData['suggested_quantity'],
                     'commodity_stock' => $commodityStock,
                     'location_stock' => self::stockBalance($productId, $request->company_location_id, $locationData['location_id'] ?? null, $locationData['sublocation_id'] ?? null),
+                    'fumigation_required' => !empty($locationData['fumigation_required']),
                 ]);
 
                 // Create parameters for this item
