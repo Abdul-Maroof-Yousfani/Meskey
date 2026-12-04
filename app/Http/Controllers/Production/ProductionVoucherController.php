@@ -2317,6 +2317,11 @@ class ProductionVoucherController extends Controller
                 }
             }
 
+            // The rates this voucher is posted with, read before its rows are replaced: an edit keeps them,
+            // so only the quantities change its ledger / stock (not today's stock or rate-master figures)
+            $costingService = app(\App\Services\Production\Milling\ProductionCostingService::class);
+            $savedRates = $costingService->savedCostRates($productionVoucher);
+
             // Delete existing inputs and outputs (always delete and recreate from form data)
             $productionVoucher->inputs()->delete();
             $productionVoucher->outputs()->delete();
@@ -2331,10 +2336,12 @@ class ProductionVoucherController extends Controller
 
                 foreach ($inputProductIds as $index => $productId) {
                     if (!empty($productId) && !empty($inputLocationIds[$index]) && !empty($inputQtys[$index])) {
-                        $costingService = app(\App\Services\Production\Milling\ProductionCostingService::class);
+                        // entered rate > the rate this voucher already used for the product > stock rate
+                        // (as of the voucher's first posting, when it was posted)
                         $inRate = isset($inputRates[$index]) && (float)$inputRates[$index] > 0
                             ? (float)$inputRates[$index]
-                            : (float)$costingService->getRawMaterialRateFromStock((int)$productId, (int)$productionVoucher->location_id);
+                            : ($savedRates['inputs'][$productId]
+                                ?? (float)$costingService->getRawMaterialRateFromStock((int)$productId, (int)$productionVoucher->location_id, $savedRates['posted_at']));
                         $inQty = (float)$inputQtys[$index];
                         $inAmount = round($inQty * $inRate, 2);
 
@@ -2390,7 +2397,12 @@ class ProductionVoucherController extends Controller
 
                         $totalProducedQty += $actualQty;
 
-                        ProductionOutput::create([
+                        // A by-product the voucher already had keeps the rate it was posted with
+                        $keptByProductRate = isset($savedRates['by_products'][$outputProductIds[$index]])
+                            ? ['rate' => $savedRates['by_products'][$outputProductIds[$index]], 'cost_type' => 'by_product']
+                            : [];
+
+                        ProductionOutput::create($keptByProductRate + [
                             'job_order_packing_item_id' => !empty($job_order_packing_item_id[$index]) ? $job_order_packing_item_id[$index] : null,
 
                             'production_voucher_id' => $productionVoucher->id,
@@ -2702,7 +2714,12 @@ class ProductionVoucherController extends Controller
         $input = ProductionInput::where('production_voucher_id', $id)
             ->findOrFail($inputId);
 
-        $input->update($request->only(['product_id', 'location_id', 'slot_id', 'qty', 'remarks']));
+        $data = $request->only(['product_id', 'location_id', 'slot_id', 'qty', 'remarks']);
+        if ((int) $data['product_id'] !== (int) $input->product_id) {
+            // Another product: its own rate is resolved by the costing, the old product's rate does not apply
+            $data += ['rate' => 0, 'amount' => 0];
+        }
+        $input->update($data);
 
         try {
             $costingService = new \App\Services\Production\Milling\ProductionCostingService();
@@ -2794,7 +2811,12 @@ class ProductionVoucherController extends Controller
         $output = ProductionOutput::where('production_voucher_id', $id)
             ->findOrFail($outputId);
 
-        $output->update($request->only(['product_id', 'qty', 'no_of_bags', 'bag_size', 'avg_weight_per_bag', 'arrival_sub_location_id', 'brand_id', 'slot_id', 'job_order_id', 'remarks']));
+        $data = $request->only(['product_id', 'qty', 'no_of_bags', 'bag_size', 'avg_weight_per_bag', 'arrival_sub_location_id', 'brand_id', 'slot_id', 'job_order_id', 'remarks']);
+        if ((int) $data['product_id'] !== (int) $output->product_id) {
+            // Another product: its rate and head / by-product type are worked out again by the costing
+            $data += ['rate' => 0, 'amount' => 0, 'cost_type' => null];
+        }
+        $output->update($data);
 
         try {
             $costingService = new \App\Services\Production\Milling\ProductionCostingService();
@@ -3628,9 +3650,26 @@ class ProductionVoucherController extends Controller
             ->orderByRaw('product_id IS NULL ASC')
             ->first();
 
+        // Edit page: preview with the rates the voucher is posted with (what saving the edit will use)
+        $costingService = new \App\Services\Production\Milling\ProductionCostingService();
+        $editedVoucher = $request->filled('production_voucher_id') ? ProductionVoucher::find($request->production_voucher_id) : null;
+        $savedRates = $editedVoucher ? $costingService->savedCostRates($editedVoucher) : null;
+
         $variablesData = [];
         $totalMillingRate = 0;
-        if ($millingRate && $millingRate->variables) {
+        if (!empty($savedRates['variables'])) {
+            $varAccounts = \App\Models\Master\Account\Account::whereIn('id', collect($savedRates['variables'])->pluck('account_id')->filter())->get()->keyBy('id');
+            foreach ($savedRates['variables'] as $sv) {
+                $totalMillingRate += (float)$sv['rate'];
+                $variablesData[] = [
+                    'id' => $sv['variable_id'],
+                    'title' => $sv['title'],
+                    'rate' => (float)$sv['rate'],
+                    'account_unique_no' => $varAccounts[$sv['account_id']]->unique_no ?? null,
+                    'account_path' => $varAccounts[$sv['account_id']]->hierarchy_path ?? null,
+                ];
+            }
+        } elseif ($millingRate && $millingRate->variables) {
             foreach ($millingRate->variables as $var) {
                 $vRate = (float)($var->pivot->value ?? 0);
                 $totalMillingRate += $vRate;
@@ -3674,15 +3713,17 @@ class ProductionVoucherController extends Controller
         $totalInputCost = 0;
         $inputItemsPreview = [];
         $inputLocationIds = $request->input('input_location_id', []);
-        $costingService = new \App\Services\Production\Milling\ProductionCostingService();
 
         foreach ($inputProductIds as $idx => $inProdId) {
             $qty = isset($inputQtys[$idx]) ? (float)$inputQtys[$idx] : 0;
             if ($qty > 0 && !empty($inProdId)) {
                 $totalInputQty += $qty;
                 $rate = isset($inputRates[$idx]) && (float)$inputRates[$idx] > 0 ? (float)$inputRates[$idx] : null;
+                if ($rate === null && isset($savedRates['inputs'][$inProdId])) {
+                    $rate = $savedRates['inputs'][$inProdId];
+                }
                 if ($rate === null) {
-                    $rate = $costingService->getRawMaterialRateFromStock((int)$inProdId, $locationId ? (int)$locationId : null);
+                    $rate = $costingService->getRawMaterialRateFromStock((int)$inProdId, $locationId ? (int)$locationId : null, $savedRates['posted_at'] ?? null);
                 }
                 $amt = round($qty * $rate, 2);
                 $totalInputCost += $amt;
@@ -3711,7 +3752,7 @@ class ProductionVoucherController extends Controller
                 }
 
                 if (!$isHead) {
-                    $bpRate = $byProductRatesMap[$outProdId] ?? (float)($prod?->price ?? 0);
+                    $bpRate = $savedRates['by_products'][$outProdId] ?? $byProductRatesMap[$outProdId] ?? (float)($prod?->price ?? 0);
                     $bpAmt = round($qty * $bpRate, 2);
                     $totalByProductCost += $bpAmt;
                     $outputItemsPreview[] = [

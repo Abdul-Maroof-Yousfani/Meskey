@@ -11,9 +11,37 @@ use Illuminate\Database\Eloquent\Model;
 
 class ExportDeliveryChallan extends Model
 {
-    use HasFactory, HasApproval;
+    use HasFactory, HasApproval {
+        onApprovalRejected as traitOnApprovalRejected;
+    }
 
     protected $table = 'delivery_challans';
+
+    /**
+     * Remove what the DC lines posted when they were created (ExportDeliveryChallanData::booted):
+     * their stock-out rows and the customer / product "Delivery challan" entries. Called before the
+     * lines are re-created on update, and when the DC is deleted or rejected, so nothing is left twice.
+     */
+    public function clearPostings(): void
+    {
+        if (!$this->dc_no) {
+            return;
+        }
+
+        \App\Models\Master\Account\Stock::where('voucher_no', $this->dc_no)
+            ->where('voucher_type', 'delivery_challan')
+            ->delete();
+
+        \App\Models\Master\Account\Transaction::where('voucher_no', $this->dc_no)
+            ->where('payment_against', 'Delivery challan')
+            ->delete();
+    }
+
+    protected function onApprovalRejected()
+    {
+        $this->traitOnApprovalRejected();
+        $this->clearPostings();
+    }
 
     protected $fillable = [
         'customer_id',

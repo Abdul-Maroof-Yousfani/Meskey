@@ -175,6 +175,7 @@ class ExportDeliveryChallanController extends Controller
             }
 
             // $delivery_challan->receivingRequest()?->delete();
+            $delivery_challan->clearPostings();
             $delivery_challan->delete();
 
             DB::commit();
@@ -286,6 +287,8 @@ class ExportDeliveryChallanController extends Controller
             }
 
             $delivery_challan->delivery_order()->sync($doSyncData);
+            // The lines are re-created below and post again: remove what the old lines posted first
+            $delivery_challan->clearPostings();
             $delivery_challan->delivery_challan_data()->delete();
 
             $createdItems = [];

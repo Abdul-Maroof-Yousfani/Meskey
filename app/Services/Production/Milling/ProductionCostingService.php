@@ -37,6 +37,10 @@ class ProductionCostingService
         // 1. Calculate & Save Costing Breakdown
         $costing = $this->calculateAndSaveCosting($voucher, $options);
 
+        // The costing saved new rates / amounts / cost types on fresh rows: reload them, so the ledgers
+        // below post those figures and not the ones loaded before the costing ran.
+        $voucher->load(['inputs.product', 'outputs.product']);
+
         // 2. Post Financial Balanced Journal Voucher (General Ledger)
         $this->postGeneralLedger($voucher, $costing);
 
@@ -55,13 +59,18 @@ class ProductionCostingService
         $totalInputQty = 0;
         $totalInputCost = 0;
 
+        // Rates this voucher was already posted with (read before anything below changes them): a re-post
+        // (edit) keeps them, so only the quantities change its ledger / stock, not today's rates.
+        $saved = $this->savedCostRates($voucher);
+
         // 1. Calculate Raw Material Inputs Cost
         $voucherInputs = $voucher->inputs()->get();
         foreach ($voucherInputs as $idx => $input) {
             $qty = (float)$input->qty;
             $totalInputQty += $qty;
 
-            // Determine rate: user override > input saved rate > stock ledger rate (location-wise WAC)
+            // Determine rate: user override > input saved rate > the rate this voucher already uses for the
+            // product > stock ledger rate (location-wise, as of the voucher's first posting when it was posted)
             $rate = null;
             if (isset($inputRatesOverride[$input->id]) && (float)$inputRatesOverride[$input->id] > 0) {
                 $rate = (float)$inputRatesOverride[$input->id];
@@ -69,11 +78,13 @@ class ProductionCostingService
                 $rate = (float)$inputRatesOverride[$idx];
             } elseif ((float)($input->rate ?? 0) > 0) {
                 $rate = (float)$input->rate;
+            } elseif (isset($saved['inputs'][$input->product_id])) {
+                $rate = $saved['inputs'][$input->product_id];
             }
 
             if ($rate === null || $rate <= 0) {
                 $companyLocId = $voucher->location_id;
-                $rate = $this->getRawMaterialRateFromStock((int)$input->product_id, $companyLocId ? (int)$companyLocId : null);
+                $rate = $this->getRawMaterialRateFromStock((int)$input->product_id, $companyLocId ? (int)$companyLocId : null, $saved['posted_at']);
             }
 
             $amount = round($qty * $rate, 2);
@@ -114,7 +125,33 @@ class ProductionCostingService
         $totalMillingCost = 0;
         $variableBreakdown = [];
 
-        if ($millingRate && $millingRate->variables) {
+        if (!empty($saved['variables'])) {
+            // Already posted: the overhead rates it was posted with stay (a changed Milling Rate master
+            // applies to new vouchers, not to an edit of this one)
+            $millingRate = ($voucher->milling_rate_id ? MillingRate::find($voucher->milling_rate_id) : null) ?? $millingRate;
+            foreach ($saved['variables'] as $sv) {
+                $vRate = (float)$sv['rate'];
+                $totalMillingRate += $vRate;
+                $vAmount = round($totalInputQty * $vRate, 2);
+                $totalMillingCost += $vAmount;
+
+                ProductionVoucherVariable::create([
+                    'production_voucher_id' => $voucher->id,
+                    'variable_id' => $sv['variable_id'],
+                    'rate' => $vRate,
+                    'amount' => $vAmount,
+                    'account_id' => $sv['account_id'],
+                ]);
+
+                $variableBreakdown[] = [
+                    'variable_id' => $sv['variable_id'],
+                    'title' => $sv['title'],
+                    'rate' => $vRate,
+                    'amount' => $vAmount,
+                    'account_id' => $sv['account_id'],
+                ];
+            }
+        } elseif ($millingRate && $millingRate->variables) {
             foreach ($millingRate->variables as $var) {
                 $vRate = (float)($var->pivot->value ?? 0);
                 $totalMillingRate += $vRate;
@@ -165,6 +202,11 @@ class ProductionCostingService
             ->latest('id')
             ->first();
 
+        // Already posted: new by-product rows use the rate list it was posted with
+        if ($saved['posted_at'] && $voucher->by_product_rate_id) {
+            $byProductRate = ByProductRate::with('items')->find($voucher->by_product_rate_id) ?? $byProductRate;
+        }
+
         $byProductRatesMap = [];
         if ($byProductRate && $byProductRate->items) {
             foreach ($byProductRate->items as $item) {
@@ -180,8 +222,10 @@ class ProductionCostingService
 
         foreach ($voucherOutputs as $output) {
             $prod = $output->product ?? Product::find($output->product_id);
-            $isHead = ($output->product_id == $voucher->product_id) 
-                      || ($prod && $prod->product_category_flags === 'head' && empty($output->cost_type));
+            // Head or by-product is decided by the product itself, never by the cost_type a previous sync
+            // saved: otherwise a re-sync turned the voucher's other head products into zero-value by-products.
+            $isHead = ($voucher->product_id && $output->product_id == $voucher->product_id)
+                      || ($prod && $prod->product_category_flags === 'head');
 
             // Also check if product is explicitly a by-product
             if ($prod && in_array($prod->product_category_flags, ['by', 'b2']) && $output->product_id != $voucher->product_id) {
@@ -189,8 +233,15 @@ class ProductionCostingService
             }
 
             if (!$isHead) {
-                // By-Product Output
-                $bRate = $byProductRatesMap[$output->product_id] ?? (float)($prod?->price ?? 0);
+                // By-Product Output: the rate it was already posted with stays (its own row, or another
+                // row of the same product in this voucher); otherwise the by-product rate list / product price
+                if ($output->cost_type === 'by_product' && (float)$output->rate > 0) {
+                    $bRate = (float)$output->rate;
+                } elseif (isset($saved['by_products'][$output->product_id])) {
+                    $bRate = $saved['by_products'][$output->product_id];
+                } else {
+                    $bRate = $byProductRatesMap[$output->product_id] ?? (float)($prod?->price ?? 0);
+                }
                 $bAmount = round((float)$output->qty * $bRate, 2);
                 $totalByProductCost += $bAmount;
 
@@ -328,10 +379,8 @@ class ProductionCostingService
         // ─────────────────────────────────────────────────────────────
         // DEBIT 1: Finished Goods Inventory (Each Head Product Individually)
         // ─────────────────────────────────────────────────────────────
-        $headProductOutputs = $voucher->outputs()->where(function ($q) use ($voucher) {
-            $q->where('product_id', $voucher->product_id)
-              ->orWhere('cost_type', 'head_product');
-        })->get();
+        // calculateAndSaveCosting() has just set cost_type on every output row
+        $headProductOutputs = $voucher->outputs()->where('cost_type', 'head_product')->get();
 
         if ($headProductOutputs->isNotEmpty()) {
             foreach ($headProductOutputs as $fgOut) {
@@ -510,13 +559,24 @@ class ProductionCostingService
         $voucherId = $voucher->id;
 
         // 1. Remove previous stock records for this production voucher
-        Stock::where(function ($q) use ($voucherId, $prodNo) {
+        $previousStock = Stock::where(function ($q) use ($voucherId, $prodNo) {
             $q->where('production_voucher_id', $voucherId)
               ->orWhere(function ($sq) use ($prodNo) {
                   $sq->where('voucher_no', $prodNo)
                      ->where('voucher_type', 'production_voucher');
               });
-        })->delete();
+        });
+        // A re-post (edit) keeps the date of the first posting, so date-wise stock reports do not move, and
+        // puts the rows back under their old ids, so the voucher keeps its place among other stock rows
+        // ("latest stock-in" lookups go by id). Its average cost is worked out on the stock as it was then.
+        $previousRows = (clone $previousStock)->orderBy('id')->get(['id', 'created_at', 'type', 'product_id']);
+        $isRepost = $previousRows->isNotEmpty();
+        $postedAt = $previousRows->min('created_at') ?? now();
+        $wacAsOf = $isRepost ? $previousRows->max('created_at') : null; // up to (and with) its own old rows
+        // each re-posted row takes back the id and time of an old row of the same type and product;
+        // a row with no old counterpart gets a new id and the first posting's time
+        $reuseIds = $previousRows->map(fn($r) => ['id' => $r->id, 'created_at' => $r->created_at, 'key' => $r->type . '|' . $r->product_id])->all();
+        $previousStock->delete();
 
         $firstInput = $voucher->inputs->first();
         $defaultSubArrivalId = $firstInput?->location_id;
@@ -534,7 +594,7 @@ class ProductionCostingService
                 $arrivalId = $subLoc?->arrival_location_id ?? $defaultArrivalId;
                 $companyLocId = $locationId ?? $subLoc?->company_location_id;
 
-                Stock::create([
+                $this->createStockRow($reuseIds, [
                     'company_id' => $companyId,
                     'product_id' => $input->product_id,
                     'production_voucher_id' => $voucherId,
@@ -552,7 +612,7 @@ class ProductionCostingService
                     'parentable_id' => $voucherId,
                     'parentable_type' => ProductionVoucher::class,
                     'narration' => "Production Voucher Raw Material Consumed: {$prodNo}",
-                    'created_at' => now(),
+                    'created_at' => $postedAt,
                     'updated_at' => now(),
                 ]);
             }
@@ -560,24 +620,22 @@ class ProductionCostingService
 
         // 3. Stock-IN: Finished Goods Produced
         $fgRate = (float)($costing['finished_good_rate'] ?? 0);
-        $headProductOutputs = $voucher->outputs()->where(function ($q) use ($voucher) {
-            $q->where('product_id', $voucher->product_id)
-              ->orWhere('cost_type', 'head_product');
-        })->get();
+        // Same split as the costing: cost_type was set by calculateAndSaveCosting()
+        $headProductOutputs = $voucher->outputs()->where('cost_type', 'head_product')->orderBy('id')->get();
 
         foreach ($headProductOutputs as $fgOut) {
             $qty = (float)$fgOut->qty;
             if ($qty > 0) {
                 $brandId = $fgOut->brand_id ?? $fgOut->jobOrderPackingItem?->brand_id ?? null;
                 $amount = (float)($fgOut->amount ?? ($qty * $fgRate));
-                $avgCostPrice = $this->calculateStockInWac($fgOut->product_id, $qty, $amount, $fgRate, $prodNo, $brandId, $locationId);
+                $avgCostPrice = $this->calculateStockInWac($fgOut->product_id, $qty, $amount, $fgRate, $prodNo, $brandId, $locationId, $wacAsOf);
 
                 $subArrivalId = $fgOut->arrival_sub_location_id ?: $defaultSubArrivalId;
                 $subLoc = $subArrivalId ? \App\Models\Master\ArrivalSubLocation::find($subArrivalId) : null;
                 $arrivalId = $subLoc?->arrival_location_id ?? $defaultArrivalId;
                 $companyLocId = $locationId ?? $subLoc?->company_location_id;
 
-                Stock::create([
+                $this->createStockRow($reuseIds, [
                     'company_id' => $companyId,
                     'product_id' => $fgOut->product_id,
                     'production_voucher_id' => $voucherId,
@@ -596,17 +654,14 @@ class ProductionCostingService
                     'parentable_id' => $voucherId,
                     'parentable_type' => ProductionVoucher::class,
                     'narration' => "Production Voucher Finished Goods Capitalized: {$prodNo}",
-                    'created_at' => now(),
+                    'created_at' => $postedAt,
                     'updated_at' => now(),
                 ]);
             }
         }
 
         // 4. Stock-IN: By-Products Recovered
-        $byProductOutputs = $voucher->outputs()->where(function ($q) use ($voucher) {
-            $q->where('product_id', '!=', $voucher->product_id)
-              ->where('cost_type', '!=', 'head_product');
-        })->get();
+        $byProductOutputs = $voucher->outputs()->where('cost_type', 'by_product')->orderBy('id')->get();
 
         foreach ($byProductOutputs as $bpOut) {
             $qty = (float)$bpOut->qty;
@@ -614,14 +669,14 @@ class ProductionCostingService
                 $bpBrandId = $bpOut->brand_id ?? $bpOut->jobOrderPackingItem?->brand_id ?? null;
                 $rate = (float)($bpOut->rate ?? 0);
                 $amount = (float)($bpOut->amount ?? ($qty * $rate));
-                $avgCostPrice = $this->calculateStockInWac($bpOut->product_id, $qty, $amount, $rate, $prodNo, $bpBrandId, $locationId);
+                $avgCostPrice = $this->calculateStockInWac($bpOut->product_id, $qty, $amount, $rate, $prodNo, $bpBrandId, $locationId, $wacAsOf);
 
                 $bpSubArrivalId = $bpOut->arrival_sub_location_id ?: $defaultSubArrivalId;
                 $bpSubLoc = $bpSubArrivalId ? \App\Models\Master\ArrivalSubLocation::find($bpSubArrivalId) : null;
                 $bpArrivalId = $bpSubLoc?->arrival_location_id ?? $defaultArrivalId;
                 $bpCompanyLocId = $locationId ?? $bpSubLoc?->company_location_id;
 
-                Stock::create([
+                $this->createStockRow($reuseIds, [
                     'company_id' => $companyId,
                     'product_id' => $bpOut->product_id,
                     'production_voucher_id' => $voucherId,
@@ -640,7 +695,7 @@ class ProductionCostingService
                     'parentable_id' => $voucherId,
                     'parentable_type' => ProductionVoucher::class,
                     'narration' => "Production Voucher By-Product Recovered: {$prodNo}",
-                    'created_at' => now(),
+                    'created_at' => $postedAt,
                     'updated_at' => now(),
                 ]);
             }
@@ -654,15 +709,12 @@ class ProductionCostingService
      * 2. If not found or avg_cost_price is null/0, calculate Weighted Average Cost (WAC) across stock-in records for that product at that location.
      * 3. No fallback to products table price.
      */
-    public function getRawMaterialRateFromStock(int $productId, ?int $locationId = null): float
+    public function getRawMaterialRateFromStock(int $productId, ?int $locationId = null, $asOf = null): float
     {
-        // Resolve company_location_id if an ArrivalSubLocation ID was passed
-        if ($locationId) {
-            $subLoc = \App\Models\Master\ArrivalSubLocation::find($locationId);
-            if ($subLoc && $subLoc->company_location_id) {
-                $locationId = (int)$subLoc->company_location_id;
-            }
-        }
+        // $locationId is the voucher's company location (every caller passes that). It used to be looked up
+        // as a sub-location id too, which picked another location's stock when both ids were the same number.
+
+        // $asOf (an edit of a posted voucher): only the stock that existed when the voucher was first posted
 
         // 1. Try to get latest stock-in avg_cost_price at location
         $latestStockIn = Stock::where('product_id', $productId)
@@ -670,6 +722,7 @@ class ProductionCostingService
             ->when($locationId, function ($q) use ($locationId) {
                 $q->where('company_location_id', $locationId);
             })
+            ->when($asOf, fn($q) => $q->where('created_at', '<=', $asOf))
             ->whereNotNull('avg_cost_price')
             ->where('avg_cost_price', '>', 0)
             ->latest('id')
@@ -685,6 +738,7 @@ class ProductionCostingService
             ->when($locationId, function ($q) use ($locationId) {
                 $q->where('company_location_id', $locationId);
             })
+            ->when($asOf, fn($q) => $q->where('created_at', '<=', $asOf))
             ->where(function ($q) {
                 $q->where('price', '>', 0)
                   ->orWhere('avg_price_per_kg', '>', 0);
@@ -713,20 +767,24 @@ class ProductionCostingService
     }
 
     /**
-     * Calculate Weighted Average Cost (WAC) for incoming stock
+     * Calculate Weighted Average Cost (WAC) for incoming stock.
+     *
+     * postStockLedger() deletes this voucher's old stock rows before posting, so every row still in the
+     * table is real stock: rows this voucher has just posted (e.g. an earlier output row of the same
+     * product / brand) count too, which keeps the running average right when one voucher has several rows.
      */
     protected function calculateStockInWac(
         int $productId,
         float $incomingQty,
         float $incomingAmount,
         float $unitRate,
-        string $excludeVoucherNo,
+        string $voucherNo,
         ?int $brandId = null,
-        ?int $locationId = null
+        ?int $locationId = null,
+        $asOf = null
     ): float {
         $latestStockInQuery = Stock::where('product_id', $productId)
             ->where('type', 'stock-in')
-            ->where('voucher_no', '!=', $excludeVoucherNo)
             ->whereNotNull('avg_cost_price')
             ->where('avg_cost_price', '>', 0);
 
@@ -738,18 +796,25 @@ class ProductionCostingService
             $latestStockInQuery->where('brand_id', $brandId);
         }
 
+        if ($asOf) {
+            $latestStockInQuery->where('created_at', '<=', $asOf);
+        }
+
         $latestStockIn = $latestStockInQuery->latest('id')->first();
 
         // Fallback to product level without brand if no previous stock for this brand
         if (!$latestStockIn && $brandId) {
             $fallbackQuery = Stock::where('product_id', $productId)
                 ->where('type', 'stock-in')
-                ->where('voucher_no', '!=', $excludeVoucherNo)
                 ->whereNotNull('avg_cost_price')
                 ->where('avg_cost_price', '>', 0);
 
             if ($locationId) {
                 $fallbackQuery->where('company_location_id', $locationId);
+            }
+
+            if ($asOf) {
+                $fallbackQuery->where('created_at', '<=', $asOf);
             }
 
             $latestStockIn = $fallbackQuery->latest('id')->first();
@@ -758,11 +823,9 @@ class ProductionCostingService
         $currentWac = $latestStockIn ? (float)$latestStockIn->avg_cost_price : $unitRate;
 
         $inQuery = Stock::where('product_id', $productId)
-            ->where('type', 'stock-in')
-            ->where('voucher_no', '!=', $excludeVoucherNo);
+            ->where('type', 'stock-in');
         $outQuery = Stock::where('product_id', $productId)
-            ->where('type', 'stock-out')
-            ->where('voucher_no', '!=', $excludeVoucherNo);
+            ->where('type', 'stock-out');
 
         if ($locationId) {
             $inQuery->where('company_location_id', $locationId);
@@ -772,6 +835,12 @@ class ProductionCostingService
         if ($brandId) {
             $inQuery->where('brand_id', $brandId);
             $outQuery->where('brand_id', $brandId);
+        }
+
+        if ($asOf) {
+            // re-post: the stock on hand when the voucher was first posted, not today's
+            $inQuery->where('created_at', '<=', $asOf);
+            $outQuery->where('created_at', '<=', $asOf);
         }
 
         $totalStockInQty = $inQuery->sum('qty');
@@ -788,6 +857,76 @@ class ProductionCostingService
         }
 
         return $unitRate;
+    }
+
+    /**
+     * The rates a voucher is currently posted with, so an edit can keep them:
+     *  - inputs:      product_id => raw material rate (first row of the product with a rate)
+     *  - by_products: product_id => by-product rate
+     *  - variables:   the milling overhead rates (Electricity, Labour, ...) it was costed with
+     *  - posted_at:   when its stock was first posted (null: never posted)
+     * Used by the edit (read before the rows are replaced), the costing and the edit page's preview.
+     */
+    public function savedCostRates(ProductionVoucher $voucher): array
+    {
+        $inputs = [];
+        foreach ($voucher->inputs()->orderBy('id')->get(['product_id', 'rate']) as $in) {
+            if ((float) $in->rate > 0 && !isset($inputs[$in->product_id])) {
+                $inputs[$in->product_id] = (float) $in->rate;
+            }
+        }
+
+        $byProducts = [];
+        foreach ($voucher->outputs()->where('cost_type', 'by_product')->orderBy('id')->get(['product_id', 'rate']) as $out) {
+            if ((float) $out->rate > 0 && !isset($byProducts[$out->product_id])) {
+                $byProducts[$out->product_id] = (float) $out->rate;
+            }
+        }
+
+        $titles = Variable::pluck('title', 'id');
+        $variables = ProductionVoucherVariable::where('production_voucher_id', $voucher->id)->orderBy('id')->get()
+            ->map(fn($v) => [
+                'variable_id' => $v->variable_id,
+                'title' => $titles[$v->variable_id] ?? 'Overhead',
+                'rate' => (float) $v->rate,
+                'account_id' => $v->account_id,
+            ])->all();
+
+        return [
+            'inputs' => $inputs,
+            'by_products' => $byProducts,
+            'variables' => $variables,
+            'posted_at' => $this->postedAt($voucher),
+        ];
+    }
+
+    /** When the voucher's stock was first posted (null: it has no stock rows yet) */
+    public function postedAt(ProductionVoucher $voucher): ?string
+    {
+        return Stock::where(function ($q) use ($voucher) {
+            $q->where('production_voucher_id', $voucher->id)
+              ->orWhere(function ($sq) use ($voucher) {
+                  $sq->where('voucher_no', $voucher->prod_no)->where('voucher_type', 'production_voucher');
+              });
+        })->min('created_at');
+    }
+
+    /** Insert a voucher stock row, under the id and time of a previous row of the same type and product if one is left */
+    private function createStockRow(array &$reuseIds, array $data): Stock
+    {
+        $row = new Stock();
+        $row->forceFill($data);
+        $key = $data['type'] . '|' . $data['product_id'];
+        foreach ($reuseIds as $i => $previous) {
+            if ($previous['key'] === $key) {
+                $row->id = $previous['id'];
+                $row->created_at = $previous['created_at'];
+                unset($reuseIds[$i]);
+                break;
+            }
+        }
+        $row->save();
+        return $row;
     }
 
     /**

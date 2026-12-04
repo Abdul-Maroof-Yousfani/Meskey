@@ -30,6 +30,50 @@ use Illuminate\Support\Facades\DB;
 class SalesLedgerService
 {
     /**
+     * Where a DC line's stock leaves from: the DC's company location, and the loading ticket's
+     * arrival / storage location and brand (the DC's own single arrival / section, when there is no ticket).
+     */
+    protected function deliveryChallanStockPlace(DeliveryChallan $deliveryChallan, DeliveryChallanData $dcData): array
+    {
+        $ticket = $dcData->ticket_id ? LoadingProgramItem::find($dcData->ticket_id) : null;
+        $single = function ($csv) {
+            $csv = trim((string) $csv);
+            return ctype_digit($csv) ? (int) $csv : null; // only one id, not a comma list
+        };
+
+        return [
+            'company_location_id' => $deliveryChallan->location_id ?: null,
+            'arrival_id' => $ticket?->arrival_location_id ?: $single($deliveryChallan->arrival_id),
+            'subarrival_id' => $ticket?->sub_arrival_location_id ?: $single($deliveryChallan->section_id),
+            'brand_id' => $dcData->brand_id ?: ($ticket?->brand_id ?: null),
+        ];
+    }
+
+    /**
+     * COGS amount per item of a DC: each line's qty at the cost price of its own stock-out row,
+     * summed per item (the COGS / inventory entries are one pair per item).
+     */
+    protected function deliveryChallanCogsByItem(DeliveryChallan $deliveryChallan): array
+    {
+        $byItem = [];
+        foreach ($deliveryChallan->delivery_challan_data as $dcData) {
+            $itemId = $dcData->item_id ?? $dcData->product_id;
+            $stock = Stock::where('voucher_no', $deliveryChallan->dc_no)
+                ->where('voucher_type', 'delivery_challan')
+                ->where('parentable_type', DeliveryChallanData::class)
+                ->where('parentable_id', $dcData->id)
+                ->first()
+                ?? Stock::where('voucher_no', $deliveryChallan->dc_no)
+                    ->where('voucher_type', 'delivery_challan')
+                    ->where('product_id', $itemId)
+                    ->first();
+
+            $byItem[$itemId] = ($byItem[$itemId] ?? 0) + (float) $dcData->qty * (float) ($stock?->avg_cost_price ?? 0);
+        }
+        return $byItem;
+    }
+
+    /**
      * Handle Delivery Challan Approval: Tickets, Stock, and Ledger Transactions
      */
     public function handleDeliveryChallanApproval(DeliveryChallan $deliveryChallan): void
@@ -44,10 +88,14 @@ class SalesLedgerService
             }
         }
 
-        // 2. Stock Out Transaction upon DC Approval
+        // 2. Stock Out Transaction upon DC Approval: one stock-out row per DC line (linked to the line),
+        // with the location / storage / brand it leaves from, so location- and brand-wise stock goes down too.
+        $dcLineIds = [];
         foreach ($deliveryChallan->delivery_challan_data as $dcData) {
             $itemId = $dcData->item_id ?? $dcData->product_id;
             if ($itemId && $dcData->qty > 0) {
+                $dcLineIds[] = $dcData->id;
+
                 // 1. Current cost price of product from latest Stock-In (Warehouse Inventory Weighted Average Cost)
                 $latestStockIn = Stock::where('product_id', $itemId)
                     ->where('type', 'stock-in')
@@ -59,9 +107,18 @@ class SalesLedgerService
                 // Tareeqa 1: Sale is valued at the current warehouse stock's Weighted Average Cost
                 $avgCostPrice = $latestStockIn ? (float)$latestStockIn->avg_cost_price : 0;
 
+                $stockFields = [
+                    'qty' => $dcData->qty,
+                    'price' => $dcData->qty * $dcData->rate,
+                    'avg_price_per_kg' => $dcData->rate,
+                    'avg_cost_price' => $avgCostPrice,
+                    'narration' => $deliveryChallan->remarks ?? "DC Stock Out: {$deliveryChallan->dc_no}",
+                ] + $this->deliveryChallanStockPlace($deliveryChallan, $dcData);
+
                 $existingStock = Stock::where('voucher_no', $deliveryChallan->dc_no)
                     ->where('voucher_type', 'delivery_challan')
-                    ->where('product_id', $itemId)
+                    ->where('parentable_type', DeliveryChallanData::class)
+                    ->where('parentable_id', $dcData->id)
                     ->first();
 
                 if (!$existingStock) {
@@ -73,21 +130,30 @@ class SalesLedgerService
                         'stock-out',
                         $dcData->qty * $dcData->rate,
                         $dcData->rate,
-                        $deliveryChallan->remarks ?? "DC Stock Out: {$deliveryChallan->dc_no}",
-                        ['avg_cost_price' => $avgCostPrice],
+                        $stockFields['narration'],
+                        $stockFields + [
+                            'company_id' => $deliveryChallan->company_id,
+                            'parentable_type' => DeliveryChallanData::class,
+                            'parentable_id' => $dcData->id,
+                        ],
                         $avgCostPrice
                     );
                 } else {
-                    $existingStock->update([
-                        'qty' => $dcData->qty,
-                        'price' => $dcData->qty * $dcData->rate,
-                        'avg_price_per_kg' => $dcData->rate,
-                        'avg_cost_price' => $avgCostPrice,
-                        'narration' => $deliveryChallan->remarks ?? "DC Stock Out: {$deliveryChallan->dc_no}"
-                    ]);
+                    $existingStock->update(['product_id' => $itemId] + $stockFields);
                 }
             }
         }
+
+        // Rows of this DC not linked to a current line (older per-item rows, rows of removed lines) are
+        // replaced by the per-line rows above.
+        Stock::where('voucher_no', $deliveryChallan->dc_no)
+            ->where('voucher_type', 'delivery_challan')
+            ->where(function ($q) use ($dcLineIds) {
+                $q->whereNull('parentable_type')
+                    ->orWhere('parentable_type', '!=', DeliveryChallanData::class)
+                    ->orWhereNotIn('parentable_id', $dcLineIds ?: [0]);
+            })
+            ->delete();
 
         // 3. Create / Sync Receiving Request upon DC Approval (for Pohanch)
         if (strtolower($deliveryChallan->sauda_type ?? '') == 'pohanch') {
@@ -226,15 +292,8 @@ class SalesLedgerService
 
                 // 1.1 Cost of Goods Sold (COGS) & Inventory Asset Entry
                 $cogsAccount = Account::where('hierarchy_path', '6-2')->first();
-                foreach ($deliveryChallan->delivery_challan_data as $dcData) {
-                    $itemId = $dcData->item_id ?? $dcData->product_id;
-                    $stock = Stock::where('voucher_no', $dc_no)
-                        ->where('voucher_type', 'delivery_challan')
-                        ->where('product_id', $itemId)
-                        ->first();
-
-                    $costRate = (float)($stock?->avg_cost_price ?? 0);
-                    $itemCogsAmount = (float)$dcData->qty * $costRate;
+                // One COGS pair per item (its entries are keyed by item): all of the item's lines are summed
+                foreach ($this->deliveryChallanCogsByItem($deliveryChallan) as $itemId => $itemCogsAmount) {
 
                     $product = \App\Models\Product::find($itemId);
                     $productInventoryAccountId = $product?->account_id ?? Account::where('hierarchy_path', '1-2')->first()?->id;
@@ -421,15 +480,8 @@ class SalesLedgerService
 
                     // 1.1 Cost of Goods Sold (COGS) & Inventory Asset Entry
                     $cogsAccount = Account::where('hierarchy_path', '6-2')->first();
-                    foreach ($deliveryChallan->delivery_challan_data as $dcData) {
-                        $itemId = $dcData->item_id ?? $dcData->product_id;
-                        $stock = Stock::where('voucher_no', $dc_no)
-                            ->where('voucher_type', 'delivery_challan')
-                            ->where('product_id', $itemId)
-                            ->first();
-
-                        $costRate = (float)($stock?->avg_cost_price ?? 0);
-                        $itemCogsAmount = (float)$dcData->qty * $costRate;
+                    // One COGS pair per item (its entries are keyed by item): all of the item's lines are summed
+                    foreach ($this->deliveryChallanCogsByItem($deliveryChallan) as $itemId => $itemCogsAmount) {
 
                         $product = \App\Models\Product::find($itemId);
                         $productInventoryAccountId = $product?->account_id ?? Account::where('hierarchy_path', '1-2')->first()?->id;

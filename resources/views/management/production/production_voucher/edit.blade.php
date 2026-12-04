@@ -845,6 +845,7 @@
                 type: "POST",
                 data: {
                     _token: "{{ csrf_token() }}",
+                    production_voucher_id: "{{ $productionVoucher->id }}", // preview with the rates this voucher is posted with
                     location_id: locationId,
                     plant_id: plantId,
                     product_id: productId,
