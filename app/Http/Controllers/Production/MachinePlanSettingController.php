@@ -485,6 +485,13 @@ class MachinePlanSettingController extends Controller
         return response()->json(['machines' => $machines, 'shift' => $shift, 'source' => $source]);
     }
 
+    /** 'b2' or 'by' for B2 / By products, otherwise 'head' (same split as the Production Voucher). */
+    public static function jobOrderProductType($jobOrder): string
+    {
+        $flag = strtolower((string) ($jobOrder->product->product_category_flags ?? ''));
+        return in_array($flag, ['b2', 'by'], true) ? $flag : 'head';
+    }
+
     public function getJobOrdersByLocation(Request $request)
     {
         if (!$request->filled('company_location_id')) {
@@ -502,6 +509,8 @@ class MachinePlanSettingController extends Controller
                     'text' => $jo->job_order_no . ($jo->ref_no ? ' (' . $jo->ref_no . ')' : '') . ($jo->product ? ' - ' . $jo->product->name : ''),
                     'category_id' => $mainCategory?->id,
                     'category_name' => $mainCategory?->name,
+                    // Primary dropdown: head products only; secondary dropdown: B2 and By products
+                    'product_type' => self::jobOrderProductType($jo),
                 ];
             })
             ->values();

@@ -127,6 +127,18 @@
                                         {{-- The Machine Plan this voucher is for: picker (several plans) + plan card with "View Plan Logs" --}}
                                         <div class="col-md-12">
                                             @include('management.production.production_voucher.partials.plan_picker')
+                                            {{-- QC requests / QC done of the plan (Input, Output, Machine) with View --}}
+                                            @include('management.production.production_voucher.partials.plan_qc_section')
+                                        </div>
+
+                                        {{-- Job Order Details (packing items of the selected job orders), right after QC Analysis --}}
+                                        <div class="col-md-12 mt-1" id="packingItemsSection" style="display: none;">
+                                            <div class="pv-acc-card">
+                                                <h6 class="pv-acc-head pv-acc-toggle" data-acc-target="#packingItemsContainer" data-acc-key="packing"><span><i class="ft-file-text mr-1"></i> Job Order Details <small>(of the selected Job Orders)</small></span><i class="ft-chevron-down pv-acc-icon"></i></h6>
+                                                <div id="packingItemsContainer" class="pv-acc-body">
+                                                    <!-- Packing items will be loaded here via fetchDynamicHTML -->
+                                                </div>
+                                            </div>
                                         </div>
 
                                         <div class="col-md-12">
@@ -135,14 +147,6 @@
                                                 <textarea name="remarks" class="form-control" rows="3"></textarea>
                                             </div>
                                         </div>
-                                    </div>
-                                </div>
-
-                                <!-- Packing Items Display Section -->
-                                <div class="col-md-12 mt-3" id="packingItemsSection" style="display: none;">
-                                    <h6 class="header-heading-sepration">Packing Items</h6>
-                                    <div id="packingItemsContainer">
-                                        <!-- Packing items will be loaded here via fetchDynamicHTML -->
                                     </div>
                                 </div>
                             </div>
@@ -1087,14 +1091,14 @@
         var isPopulatingJobOrders = false;
         var outputTablesReloadTimer = null;
 
-        function triggerOutputTablesReload(delay) {
+        function triggerOutputTablesReload(delay, tablesMode) {
             if (delay === undefined) delay = 100;
             clearTimeout(outputTablesReloadTimer);
             outputTablesReloadTimer = setTimeout(function() {
                 loadPackingItems();
-                loadHeadProductsData();
-                loadB2ProductsData();
-                loadData();
+                loadHeadProductsData(tablesMode);
+                loadB2ProductsData(tablesMode);
+                loadData(tablesMode);
             }, delay);
         }
 
@@ -1102,7 +1106,8 @@
             if (isPopulatingJobOrders) {
                 return;
             }
-            triggerOutputTablesReload(100);
+            // Only the job orders changed: merge the tables so values typed in other rows stay
+            triggerOutputTablesReload(100, 'merge');
         }
 
         function populateJobOrderSelect($select, list, prevVal) {
@@ -1622,7 +1627,7 @@
         }
 
         var loadDataTimer = null;
-        function loadData() {
+        function loadData(tablesMode) {
             clearTimeout(loadDataTimer);
             loadDataTimer = setTimeout(function() {
                 const byProductId = $('[name="by_product_id"]').val();
@@ -1646,8 +1651,10 @@
                         head_product_id: headProductId
                     }, {
                         method: 'POST',
+                        // merge keeps the current rows on screen until the new ones are merged in (no loading spinner)
+                        loader: tablesMode !== 'merge',
                         onSuccess: function(response, target) {
-                            target.html(response);
+                            pvApplyTableHtml(target, response, tablesMode); // merge on job order change, else replace
                             target.find('select.select2').each(function() {
                                 if ($(this).hasClass('select2-hidden-accessible')) {
                                     $(this).select2('destroy');
@@ -1668,7 +1675,7 @@
         }
 
         var loadHeadProductsTimer = null;
-        function loadHeadProductsData() {
+        function loadHeadProductsData(tablesMode) {
             clearTimeout(loadHeadProductsTimer);
             loadHeadProductsTimer = setTimeout(function() {
                 const productId = $('[name="product_id"]').val();
@@ -1691,8 +1698,10 @@
                         job_order_ids: jobOrderIds
                     }, {
                         method: 'POST',
+                        // merge keeps the current rows on screen until the new ones are merged in (no loading spinner)
+                        loader: tablesMode !== 'merge',
                         onSuccess: function(response, target) {
-                            target.html(response);
+                            pvApplyTableHtml(target, response, tablesMode); // merge on job order change, else replace
                             target.find('select.select2').each(function() {
                                 if ($(this).hasClass('select2-hidden-accessible')) {
                                     $(this).select2('destroy');
@@ -1713,7 +1722,7 @@
         }
 
         var loadB2ProductsTimer = null;
-        function loadB2ProductsData() {
+        function loadB2ProductsData(tablesMode) {
             clearTimeout(loadB2ProductsTimer);
             loadB2ProductsTimer = setTimeout(function() {
                 const productId = $('[name="product_id"]').val();
@@ -1736,8 +1745,10 @@
                         job_order_ids: jobOrderIds
                     }, {
                         method: 'POST',
+                        // merge keeps the current rows on screen until the new ones are merged in (no loading spinner)
+                        loader: tablesMode !== 'merge',
                         onSuccess: function(response, target) {
-                            target.html(response);
+                            pvApplyTableHtml(target, response, tablesMode); // merge on job order change, else replace
                             target.find('select.select2').each(function() {
                                 if ($(this).hasClass('select2-hidden-accessible')) {
                                     $(this).select2('destroy');
@@ -2590,4 +2601,7 @@
     @include('management.production.production_voucher.partials.rm_qc_inputs_script')
     @include('management.production.production_voucher.partials.job_order_unique_script')
     @include('management.production.production_voucher.partials.confirm_save_script')
+    @include('management.production.production_voucher.partials.output_tables_merge_script')
+    @include('management.production.production_voucher.partials.accordion_script')
+    @include('management.production.production_voucher.partials.plan_job_orders_script')
 @endsection

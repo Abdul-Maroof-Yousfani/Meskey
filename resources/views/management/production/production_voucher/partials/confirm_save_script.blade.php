@@ -43,6 +43,18 @@
                     '<tr><th class="bg-light">Difference (Input - Output)</th><td class="text-right font-weight-bold ' + (diff > 0 ? 'text-danger' : 'text-success') + '">' + kg(diff) + '</td></tr>' +
                 '</table>';
 
+            // The voucher's Machine Plan cannot be changed once it is saved
+            var planSel = document.getElementById('machine_plan_setting_id');
+            var planId = planSel && planSel.value ? planSel.value : '';
+            if (planId) {
+                var isEdit = !!$form.find('input[name="_method"][value="PUT"], input[name="_method"][value="put"]').length;
+                html += '<div class="alert alert-warning text-left mt-2 mb-0 py-2" style="font-size: 13px;"><i class="ft-lock mr-1"></i>'
+                    + (isEdit
+                        ? 'This voucher is saved on <strong>Machine Plan #' + planId + '</strong>; the plan cannot be changed.'
+                        : 'This voucher will be saved on <strong>Machine Plan #' + planId + '</strong>. Once saved, the Machine Plan cannot be changed (only job orders can).')
+                    + '</div>';
+            }
+
             if (typeof Swal === 'undefined') {
                 if (window.confirm('Total Input: ' + kg(input) + '\nTotal Output: ' + kg(output) + '\nDifference: ' + kg(diff) + '\n\nSave this Production Voucher?')) {
                     $form.data('pvConfirmed', true).trigger('submit');

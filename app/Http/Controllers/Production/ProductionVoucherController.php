@@ -1398,7 +1398,9 @@ class ProductionVoucherController extends Controller
                 $productionVoucher->jobOrders()->sync($jobOrderIds);
             }
 
-            // The picked plan of this plant and date (it has no voucher of its own yet)
+            // The picked plan of this plant and date (it has no voucher of its own yet); the request
+            // already validated this choice (ProductionVoucherRequest::planChoice)
+            $choicePlan = $request->planChoice()['plan'];
             $planSetting = $choicePlan;
             if ($planSetting) {
                 app(\App\Services\Production\Milling\ProductionDayPlanService::class)->attachVoucherToPlan($productionVoucher, $planSetting);
@@ -3146,6 +3148,100 @@ class ProductionVoucherController extends Controller
         ->orderBy('created_at', 'asc')
         ->get();
 
+        $qcGroups = $this->buildQcGroups($analyses, $machineAnalyses);
+
+        return view('management.production.production_voucher.partials.qc_checklist_modal', compact(
+            'productionVoucher',
+            'qcGroups'
+        ));
+    }
+
+    /**
+     * QC of a Machine Plan (and of the voucher on it): the analysis requests made for the plan / voucher and
+     * the analyses performed for them. Input and output analyses are production_analysis rows, machine
+     * analyses production_machine_analysis rows.
+     */
+    private function planQcRecords(?int $planId, ?int $voucherId): array
+    {
+        if (!$planId && !$voucherId) {
+            return ['requests' => collect(), 'analyses' => collect(), 'machineAnalyses' => collect()];
+        }
+
+        $requests = \App\Models\Production\ProductionAnalysisRequest::query()
+            ->where(function ($q) use ($planId, $voucherId) {
+                if ($planId) $q->orWhere('machine_plan_setting_id', $planId);
+                if ($voucherId) $q->orWhere('production_voucher_id', $voucherId);
+            })
+            ->get(['id', 'type', 'status']);
+        $requestIds = $requests->pluck('id')->all();
+
+        $scope = function ($q) use ($requestIds, $voucherId) {
+            $q->whereIn('analysis_request_id', $requestIds ?: [0]);
+            if ($voucherId) $q->orWhere('production_voucher_id', $voucherId);
+        };
+
+        $analyses = \App\Models\Production\ProductionAnalysis::with([
+            'items.slabs.slabType', 'items.unit', 'product', 'brand', 'plant', 'location', 'analysisRequest.jobOrder',
+        ])->where($scope)->orderBy('created_at', 'asc')->get();
+
+        $machineAnalyses = \App\Models\Production\ProductionMachineAnalysis::with([
+            'items.slabs.slabType', 'machine', 'plant', 'companyLocation', 'analysisRequest', 'product',
+        ])->where($scope)->orderBy('created_at', 'asc')->get();
+
+        return compact('requests', 'analyses', 'machineAnalyses');
+    }
+
+    /** Counts for the voucher form's "QC Analysis" section: requests made / QC done, per type. */
+    public function planQcSummary(Request $request)
+    {
+        $records = $this->planQcRecords(
+            $request->filled('plan_id') ? (int) $request->plan_id : null,
+            $request->filled('voucher_id') ? (int) $request->voucher_id : null
+        );
+        $requestsOf = fn ($type) => $records['requests']->where('type', $type)->count();
+        $analysesOf = fn ($type) => $records['analyses']->where('production_analysis_type', $type)->count();
+
+        return response()->json([
+            'input' => ['requests' => $requestsOf(\App\Models\Production\ProductionAnalysisRequest::TYPE_INPUT), 'done' => $analysesOf('input')],
+            'output' => ['requests' => $requestsOf(\App\Models\Production\ProductionAnalysisRequest::TYPE_OUTPUT), 'done' => $analysesOf('output')],
+            'machine' => ['requests' => $requestsOf(\App\Models\Production\ProductionAnalysisRequest::TYPE_MACHINE), 'done' => $records['machineAnalyses']->count()],
+        ]);
+    }
+
+    /** Results of one QC type (input / output / machine) of the plan / voucher, in the QC Checklist modal. */
+    public function planQcView(Request $request)
+    {
+        $planId = $request->filled('plan_id') ? (int) $request->plan_id : null;
+        $voucherId = $request->filled('voucher_id') ? (int) $request->voucher_id : null;
+        $type = in_array($request->type, ['input', 'output', 'machine'], true) ? $request->type : null;
+
+        $records = $this->planQcRecords($planId, $voucherId);
+        $qcGroups = $this->buildQcGroups($records['analyses'], $records['machineAnalyses']);
+        if ($type) {
+            $qcGroups = $qcGroups->only([$type]);
+        }
+
+        // Header of the modal: the voucher, or the Machine Plan when the voucher is not saved yet
+        $productionVoucher = $voucherId ? ProductionVoucher::with(['plant', 'location'])->find($voucherId) : null;
+        if (!$productionVoucher) {
+            $plan = $planId ? \App\Models\Production\MachinePlanSetting::with(['plant', 'companyLocation'])->find($planId) : null;
+            $productionVoucher = new ProductionVoucher([
+                'prod_no' => $plan ? 'Machine Plan #' . $plan->id : '-',
+                'prod_date' => $plan?->date ?? now(),
+            ]);
+            $productionVoucher->setRelation('plant', $plan?->plant);
+            $productionVoucher->setRelation('location', $plan?->companyLocation);
+        }
+
+        return view('management.production.production_voucher.partials.qc_checklist_modal', compact('productionVoucher', 'qcGroups'));
+    }
+
+    /**
+     * Tabs of the QC Checklist modal (Input / Output / Machine QC) from performed analyses.
+     * Used by the voucher QC view and the Machine Plan QC view.
+     */
+    private function buildQcGroups($analyses, $machineAnalyses)
+    {
         $inputTabs = collect();
         $outputTabs = collect();
         $machineTabs = collect();
@@ -3295,10 +3391,7 @@ class ProductionVoucherController extends Controller
             ],
         ])->filter(fn($g) => $g['items']->isNotEmpty());
 
-        return view('management.production.production_voucher.partials.qc_checklist_modal', compact(
-            'productionVoucher',
-            'qcGroups'
-        ));
+        return $qcGroups;
     }
 
     /** Difference = Total Input - Total Output (KG), from the voucher's saved totals (not from the browser). */

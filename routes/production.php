@@ -53,6 +53,9 @@ Route::get('load-qc-commodities-tables', [JobOrderRawMaterialQcController::class
 
 Route::get('production-voucher/get-number', [ProductionVoucherController::class, 'getNumber'])->name('production-voucher.get-number');
 Route::post('production-voucher/rm-qc-inputs', [ProductionVoucherController::class, 'rmQcInputs'])->name('production-voucher.rm-qc-inputs');
+// QC of the voucher's Machine Plan (requests and performed analyses): counts + view (before the resource's {id} routes)
+Route::get('production-voucher/plan-qc-summary', [ProductionVoucherController::class, 'planQcSummary'])->name('production-voucher.plan-qc-summary');
+Route::get('production-voucher/plan-qc-view', [ProductionVoucherController::class, 'planQcView'])->name('production-voucher.plan-qc-view');
 Route::resource('production-voucher', ProductionVoucherController::class);
 Route::post('get-production-voucher', [ProductionVoucherController::class, 'getList'])->name('get.production-voucher');
 Route::get('production-voucher/{id}/analysis-qc-view', [ProductionVoucherController::class, 'getAnalysisQcView'])->name('production-voucher.analysis-qc-view');

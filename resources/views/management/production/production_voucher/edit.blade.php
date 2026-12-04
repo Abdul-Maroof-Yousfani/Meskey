@@ -308,18 +308,11 @@
                         'planOptions' => $voucherPlanOptions ?? [],
                         'selectedPlanId' => isset($machinePlanSetting) && $machinePlanSetting ? $machinePlanSetting->id : null,
                     ])
+                    {{-- QC requests / QC done of the plan and this voucher (Input, Output, Machine) with View --}}
+                    @include('management.production.production_voucher.partials.plan_qc_section', ['qcVoucherId' => $productionVoucher->id])
                 </div>
 
-                <div class="col-md-12">
-                    <div class="form-group">
-                        <label>Remarks:</label>
-                        <textarea name="remarks" class="form-control" rows="3">{{ $productionVoucher->remarks }}</textarea>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Packing Items Display Section -->
+        <!-- Job Order Details (packing items of the selected job orders), right after QC Analysis -->
         @php
             $locationId = $productionVoucher->location_id ?? null;
             $selectedJobOrderIds = $productionVoucher->jobOrders->pluck('id')->toArray();
@@ -367,27 +360,41 @@
             }
         @endphp
         @if(count($packingItems) > 0)
-        <div class="col-md-12 mt-3" id="packingItemsSection">
-            <h6 class="header-heading-sepration">Packing Items</h6>
-            {{-- Same container as create: job order changes reload the packing items into it --}}
-            <div id="packingItemsContainer">
-                @include('management.production.production_voucher.partials.packing_items_table', [
-                    'packingItems' => $packingItems,
-                    'producedByJobOrder' => $producedByJobOrder,
-                    'producedDetailsByJobOrder' => $producedDetailsByJobOrder,
-                    'locationId' => $locationId,
-                    'currentProductionVoucherId' => $productionVoucher->id ?? null
-                ])
+        <div class="col-md-12 mt-1" id="packingItemsSection">
+            <div class="pv-acc-card">
+                <h6 class="pv-acc-head pv-acc-toggle" data-acc-target="#packingItemsContainer" data-acc-key="packing"><span><i class="ft-file-text mr-1"></i> Job Order Details <small>(of the selected Job Orders)</small></span><i class="ft-chevron-down pv-acc-icon"></i></h6>
+                {{-- Same container as create: job order changes reload the packing items into it --}}
+                <div id="packingItemsContainer" class="pv-acc-body">
+                    @include('management.production.production_voucher.partials.packing_items_table', [
+                        'packingItems' => $packingItems,
+                        'producedByJobOrder' => $producedByJobOrder,
+                        'producedDetailsByJobOrder' => $producedDetailsByJobOrder,
+                        'locationId' => $locationId,
+                        'currentProductionVoucherId' => $productionVoucher->id ?? null
+                    ])
+                </div>
             </div>
         </div>
         @else
-        <div class="col-md-12 mt-3" id="packingItemsSection" style="display: none;">
-            <h6 class="header-heading-sepration">Packing Items</h6>
-            <div id="packingItemsContainer">
-                <!-- Packing items will be loaded here via fetchDynamicHTML -->
+        <div class="col-md-12 mt-1" id="packingItemsSection" style="display: none;">
+            <div class="pv-acc-card">
+                <h6 class="pv-acc-head pv-acc-toggle" data-acc-target="#packingItemsContainer" data-acc-key="packing"><span><i class="ft-file-text mr-1"></i> Job Order Details <small>(of the selected Job Orders)</small></span><i class="ft-chevron-down pv-acc-icon"></i></h6>
+                <div id="packingItemsContainer" class="pv-acc-body">
+                    <!-- Packing items will be loaded here via fetchDynamicHTML -->
+                </div>
             </div>
         </div>
         @endif
+
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label>Remarks:</label>
+                        <textarea name="remarks" class="form-control" rows="3">{{ $productionVoucher->remarks }}</textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
 
        
 
@@ -1301,14 +1308,14 @@
     var isPopulatingJobOrders = false;
     var outputTablesReloadTimer = null;
 
-    function triggerOutputTablesReload(delay) {
+    function triggerOutputTablesReload(delay, tablesMode) {
         if (delay === undefined) delay = 100;
         clearTimeout(outputTablesReloadTimer);
         outputTablesReloadTimer = setTimeout(function() {
             loadPackingItems();
-            loadHeadProductsData();
-            loadB2ProductsData();
-            loadData();
+            loadHeadProductsData(tablesMode);
+            loadB2ProductsData(tablesMode);
+            loadData(tablesMode);
         }, delay);
     }
 
@@ -1316,7 +1323,8 @@
         if (isPopulatingJobOrders) {
             return;
         }
-        triggerOutputTablesReload(100);
+        // Only the job orders changed: merge the tables so values typed in other rows stay
+        triggerOutputTablesReload(100, 'merge');
     }
 
     function populateJobOrderSelect($select, list, prevVal) {
@@ -1823,7 +1831,7 @@
     }
 
     var loadDataTimer = null;
-    function loadData() {
+    function loadData(tablesMode) {
         clearTimeout(loadDataTimer);
         loadDataTimer = setTimeout(function() {
             const byProductId = $('[name="by_product_id"]').val();
@@ -1848,8 +1856,10 @@
                     head_product_id: headProductId
                 }, {
                     method: 'POST',
+                    // merge keeps the current rows on screen until the new ones are merged in (no loading spinner)
+                    loader: tablesMode !== 'merge',
                     onSuccess: function(response, target) {
-                        target.html(response);
+                        pvApplyTableHtml(target, response, tablesMode); // merge on job order change, else replace
                         reinitOutputTableSelect2(target);
                         // Reinitialize calculations after table loads
                         setTimeout(function() {
@@ -1862,7 +1872,7 @@
     }
 
     var loadHeadProductsTimer = null;
-    function loadHeadProductsData() {
+    function loadHeadProductsData(tablesMode) {
         clearTimeout(loadHeadProductsTimer);
         loadHeadProductsTimer = setTimeout(function() {
             const productId = $('[name="product_id"]').val();
@@ -1886,8 +1896,10 @@
                     production_voucher_id: {{ $productionVoucher->id ?? 'null' }}
                 }, {
                     method: 'POST',
+                    // merge keeps the current rows on screen until the new ones are merged in (no loading spinner)
+                    loader: tablesMode !== 'merge',
                     onSuccess: function(response, target) {
-                        target.html(response);
+                        pvApplyTableHtml(target, response, tablesMode); // merge on job order change, else replace
                         reinitOutputTableSelect2(target);
                         // Reinitialize calculations after table loads
                         setTimeout(function() {
@@ -1900,7 +1912,7 @@
     }
 
     var loadB2ProductsTimer = null;
-    function loadB2ProductsData() {
+    function loadB2ProductsData(tablesMode) {
         clearTimeout(loadB2ProductsTimer);
         loadB2ProductsTimer = setTimeout(function() {
             const productId = $('[name="product_id"]').val();
@@ -1924,8 +1936,10 @@
                     production_voucher_id: {{ $productionVoucher->id ?? 'null' }}
                 }, {
                     method: 'POST',
+                    // merge keeps the current rows on screen until the new ones are merged in (no loading spinner)
+                    loader: tablesMode !== 'merge',
                     onSuccess: function(response, target) {
-                        target.html(response);
+                        pvApplyTableHtml(target, response, tablesMode); // merge on job order change, else replace
                         reinitOutputTableSelect2(target);
                         setTimeout(function() {
                             initializeCalculations();
@@ -2924,4 +2938,9 @@
     @include('management.production.production_voucher.partials.rm_qc_inputs_script')
     @include('management.production.production_voucher.partials.job_order_unique_script')
     @include('management.production.production_voucher.partials.confirm_save_script')
+    @include('management.production.production_voucher.partials.output_tables_merge_script')
+    @include('management.production.production_voucher.partials.accordion_script')
+    @include('management.production.production_voucher.partials.plan_lock_script', [
+        'lockedPlanId' => \App\Models\Production\MachinePlanSetting::where('production_voucher_id', $productionVoucher->id)->value('id'),
+    ])
 @endsection

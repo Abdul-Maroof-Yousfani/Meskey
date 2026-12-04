@@ -221,6 +221,8 @@ class ProductionVoucherRequest extends FormRequest
     public function withValidator($validator)
     {
         $validator->after(function ($validator) {
+            $this->validatePlanUnchanged($validator);
+
             $outputQtys = $this->input('output_qty', []);
             $outputNoOfBags = $this->input('output_no_of_bags', []);
             $outputProductIds = $this->input('output_product_id', []);
@@ -398,6 +400,35 @@ class ProductionVoucherRequest extends FormRequest
     {
         $id = $this->route('production_voucher');
         return $id ? (int) (is_object($id) ? $id->id : $id) : null;
+    }
+
+    /**
+     * A saved voucher stays on its Machine Plan: on edit the plan, and the plant and date it belongs to,
+     * cannot change (only the job orders and the rest of the voucher can). Vouchers without a plan are not held.
+     */
+    private function validatePlanUnchanged($validator): void
+    {
+        $voucherId = $this->voucherId();
+        if (!$voucherId) {
+            return;
+        }
+        $voucher = \App\Models\Production\ProductionVoucher::find($voucherId);
+        $plan = \App\Models\Production\MachinePlanSetting::where('production_voucher_id', $voucherId)->first();
+        if (!$voucher || !$plan) {
+            return;
+        }
+
+        $message = "Machine Plan #{$plan->id} of this voucher cannot be changed once the voucher is saved";
+        if ($this->filled('machine_plan_setting_id') && (int) $this->input('machine_plan_setting_id') !== (int) $plan->id) {
+            $validator->errors()->add('machine_plan_setting_id', $message . '.');
+        }
+        if ($this->filled('plant_id') && (int) $this->input('plant_id') !== (int) $voucher->plant_id) {
+            $validator->errors()->add('plant_id', $message . ' (so its plant cannot change either).');
+        }
+        if ($this->filled('prod_date') && $voucher->prod_date
+            && \Carbon\Carbon::parse($this->input('prod_date'))->toDateString() !== \Carbon\Carbon::parse($voucher->prod_date)->toDateString()) {
+            $validator->errors()->add('prod_date', $message . ' (so its date cannot change either).');
+        }
     }
 
     /** The day's Machine Plan this voucher is saved against; see ProductionDayPlanService::planChoiceForVoucher. */

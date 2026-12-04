@@ -116,6 +116,23 @@ class MachinePlanSettingRequest extends FormRequest
 
             // A job order that is also primary is simply left out of the secondaries (secondaryJobOrderIds())
 
+            // Primary job orders: Head products only; secondary job orders: B2 / By products only
+            $typeOf = fn ($jo) => \App\Http\Controllers\Production\MachinePlanSettingController::jobOrderProductType($jo);
+            $primaryIds = array_map('intval', array_filter((array) $this->input('job_order_ids', [])));
+            $secondaryIds = $this->secondaryJobOrderIds();
+            $jobOrders = \App\Models\Production\JobOrder\JobOrder::with('product:id,name,product_category_flags')
+                ->whereIn('id', array_merge($primaryIds, $secondaryIds))->get()->keyBy('id');
+            $wrongPrimary = collect($primaryIds)->map(fn ($id) => $jobOrders->get($id))->filter()
+                ->filter(fn ($jo) => $typeOf($jo) !== 'head')->pluck('job_order_no');
+            if ($wrongPrimary->isNotEmpty()) {
+                $validator->errors()->add('job_order_ids', 'Primary job orders must be of Head products. Not a Head product: ' . $wrongPrimary->implode(', ') . '.');
+            }
+            $wrongSecondary = collect($secondaryIds)->map(fn ($id) => $jobOrders->get($id))->filter()
+                ->filter(fn ($jo) => $typeOf($jo) === 'head')->pluck('job_order_no');
+            if ($wrongSecondary->isNotEmpty()) {
+                $validator->errors()->add('secondary_job_order_ids', 'Secondary job orders must be of B2 or By products. Head product: ' . $wrongSecondary->implode(', ') . '.');
+            }
+
             // Several job orders in one plan must all be of the same main product category
             // (sub-categories like Irri and Sella under Rice count as Rice)
             $jobOrderIds = array_filter((array) $this->input('job_order_ids', []));

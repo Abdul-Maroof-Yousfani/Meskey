@@ -227,10 +227,17 @@ class ProductionDayPlanService
 
         $joIds = $plans->flatMap(fn ($p) => array_merge($p->primaryJobOrderIds(), $p->secondaryJobOrderIds()))->unique()->values()->all();
         $jobOrders = $joIds
-            ? \App\Models\Production\JobOrder\JobOrder::with('product:id,name')->whereIn('id', $joIds)->get()->keyBy('id')
+            ? \App\Models\Production\JobOrder\JobOrder::with('product:id,name,product_category_flags')->whereIn('id', $joIds)->get()->keyBy('id')
             : collect();
+        // id / product / type let the voucher form pick the plan's job orders (head -> Head, b2 -> B2, by -> By)
         $joInfo = fn ($ids) => collect($ids)->map(fn ($id) => $jobOrders->get($id))->filter()
-            ->map(fn ($jo) => ['no' => $jo->job_order_no, 'product' => $jo->product->name ?? ''])->values()->all();
+            ->map(fn ($jo) => [
+                'id' => (int) $jo->id,
+                'no' => $jo->job_order_no,
+                'product' => $jo->product->name ?? '',
+                'product_id' => $jo->product_id ? (int) $jo->product_id : null,
+                'type' => \App\Http\Controllers\Production\MachinePlanSettingController::jobOrderProductType($jo),
+            ])->values()->all();
 
         return $plans->map(function ($p) use ($voucherId, $joInfo) {
             $available = self::planIsAvailable($p, $voucherId);

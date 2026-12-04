@@ -52,7 +52,7 @@
                     </select>
                 </div>
                 <div class="col-md-6">
-                    <label class="mpl-field-label">Primary Job Orders <span class="text-danger">*</span></label>
+                    <label class="mpl-field-label">Primary Job Orders <small class="text-muted text-lowercase">(head products)</small> <span class="text-danger">*</span></label>
                     <select name="job_order_ids[]" id="mps_job_orders" class="form-control" multiple required
                             data-selected='@json($isEdit ? $plan->primaryJobOrderIds() : [])'
                             data-placeholder="Select one or more Primary Job Orders">
@@ -60,11 +60,11 @@
                     <div class="mpl-hint" id="mps_job_order_hint">Job orders of the selected location.</div>
                 </div>
                 <div class="col-md-6 mt-2">
-                    <label class="mpl-field-label">Secondary Job Orders</label>
+                    <label class="mpl-field-label">Secondary Job Orders <small class="text-muted text-lowercase">(b2 / by products)</small></label>
                     <select name="secondary_job_order_ids[]" id="mps_secondary_job_order" class="form-control" multiple
                             data-selected='@json($isEdit ? $plan->secondaryJobOrderIds() : [])' data-placeholder="Select Secondary Job Orders (optional)">
                     </select>
-                    <div class="mpl-hint">Optional. Job orders picked as primary are not listed here. {{ $isEdit ? 'Saved on this plan.' : 'Saved on the plan of every selected plant.' }}</div>
+                    <div class="mpl-hint">Optional. Only job orders of B2 and By products. {{ $isEdit ? 'Saved on this plan.' : 'Saved on the plan of every selected plant.' }}</div>
                 </div>
                 <div class="col-md-6 mt-2">
                     <label class="mpl-field-label">{{ $isEdit ? 'Plant' : 'Plants' }} <span class="text-danger">*</span></label>
@@ -158,11 +158,17 @@
             if (!locId) { $jo.trigger('change'); $sec.trigger('change.select2'); return; }
             $.get('{{ route('machine-plan-setting.job-orders-by-location') }}', { company_location_id: locId }, function (res) {
                 // (multiple select: no empty option)
+                // Primary: Head product job orders only. Secondary: B2 / By product job orders only.
                 (res.jobOrders || []).forEach(function (j) {
-                    var cat = j.category_id == null ? '' : String(j.category_id);
-                    $jo.append($('<option>', { value: j.id, text: j.text, selected: keep.map(String).indexOf(String(j.id)) !== -1 })
-                        .attr('data-category', cat).attr('data-category-name', j.category_name || ''));
-                    $sec.append($('<option>', { value: j.id, text: j.text, selected: keepSec.indexOf(String(j.id)) !== -1 }));
+                    var isHead = !j.product_type || j.product_type === 'head';
+                    if (isHead) {
+                        var cat = j.category_id == null ? '' : String(j.category_id);
+                        $jo.append($('<option>', { value: j.id, text: j.text, selected: keep.map(String).indexOf(String(j.id)) !== -1 })
+                            .attr('data-category', cat).attr('data-category-name', j.category_name || ''));
+                    } else {
+                        var label = j.text + ' [' + String(j.product_type).toUpperCase() + ']';
+                        $sec.append($('<option>', { value: j.id, text: label, selected: keepSec.indexOf(String(j.id)) !== -1 }));
+                    }
                 });
                 $sec.trigger('change.select2');
                 $jo.trigger('change');
