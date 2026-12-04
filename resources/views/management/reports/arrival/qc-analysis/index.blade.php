@@ -47,7 +47,7 @@
                                                 <div class="form-group mb-0">
                                                     <label>Date:</label>
                                                     <input type="text" name="daterange" class="form-control"
-                                                        value="{{ request('daterange', \Carbon\Carbon::now()->subMonth()->format('m/d/Y') . ' - ' . \Carbon\Carbon::now()->format('m/d/Y')) }}" />
+                                                        value="{{ request('daterange', \Carbon\Carbon::now()->format('m/d/Y') . ' - ' . \Carbon\Carbon::now()->format('m/d/Y')) }}" />
                                                 </div>
                                             </div>
 
@@ -163,6 +163,14 @@
                                             <th>Arrival Slip</th> --}}
                                         </tr>
                                     </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td colspan="{{ 8 + count($arrival_compulsory_qc_params) + count($product_slab_types) }}"
+                                                class="text-center text-muted py-4">
+                                                <i class="ft-filter"></i> Filters select karke <strong>Generate</strong> par click karein.
+                                            </td>
+                                        </tr>
+                                    </tbody>
                                 </table>
                             </div>
                         </div>
@@ -177,7 +185,11 @@
 
 
         $(document).ready(function () {
-            
+
+            // Select2 pehle data load hone par lagta tha; ab data sirf Generate par aata hai, is liye yahin lagao
+            $('#cmpany_location').select2({ width: '100%', placeholder: 'Location' });
+            $('#commodity_id').select2({ width: '100%', placeholder: 'Select Commodity', closeOnSelect: false });
+
             const runFilter = filterationCommon_withbtn(
                 `{{ route('reports.arrival.get.qc-analysis') }}`
             );
@@ -214,7 +226,7 @@
                 // Dependent supplier request
                 fetchSuppliers();
             });
-            runFilter();
+            // Data sirf Generate click par aata hai (page load par nahi)
         });
     </script>
 @endsection

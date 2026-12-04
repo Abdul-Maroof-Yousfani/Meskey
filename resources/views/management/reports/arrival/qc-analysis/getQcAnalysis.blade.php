@@ -27,37 +27,11 @@
             @php
                 $sampling = $row->lastInitialSampling;
                 $firstInitialSampling = $row->firstInitialSampling;
-                $innerSampleCount = $row->arrivalSamplingRequests
-                    ? $row->arrivalSamplingRequests->where('sampling_type', 'inner')->count()
-                    : 0;
+                $innerSampleCount = (int) ($row->inner_samples_count ?? 0);
 
-                // Slab Deductions
-                $deductionValueSlabinitial = [];
-                if ($sampling && isset($sampling->slabResults)) {
-                    foreach ($sampling->slabResults as $result) {
-                        if ($result->slabType) {
-                            $deductionValueSlabinitial[$result->slabType->id] = [
-                                'checklist_value' => $result->actual_checklist_value,
-                                'name' => $result->slabType->name,
-                                'deduction' => $result->applied_deduction,
-                                'symbol' => $result->slabType->qc_symbol ?? '',
-                            ];
-                        }
-                    }
-                }
-
-                // Compulsory Deductions
-                $compulsoryDeductionValueSlab = [];
-                if ($sampling && isset($sampling->compulsoryResults)) {
-                    foreach ($sampling->compulsoryResults as $result) {
-                        if ($result->qcParam) {
-                            $compulsoryDeductionValueSlab[$result->qcParam->id] = [
-                                'checklist_value' => $result->compulsory_checklist_value,
-                                'name' => $result->qcParam->name,
-                            ];
-                        }
-                    }
-                }
+                // QC values of the last sampling, keyed by slab type id / qc param id (built in the controller)
+                $rowSlabValues = $sampling ? ($slabValues[$sampling->id] ?? []) : [];
+                $rowCompulsoryValues = $sampling ? ($compulsoryValues[$sampling->id] ?? []) : [];
 
                 $qcAdvice = $sampling?->decision_making ?? '';
                 if (empty($qcAdvice)) {
@@ -83,7 +57,7 @@
                 <!-- SLAB DEDUCTIONS -->
                 @foreach ($product_slab_types as $slab)
                     @php
-                        $initialValue = $deductionValueSlabinitial[$slab->id]['checklist_value'] ?? 0;
+                        $initialValue = $rowSlabValues[$slab->id] ?? 0;
                         $slabSymbol = $slab->qc_symbol ?? '';
                     @endphp
                     <td>
@@ -99,8 +73,7 @@
                 <!-- COMPULSORY QC DEDUCTIONS -->
                 @foreach ($arrival_compulsory_qc_params as $compulsory_param)
                     @php
-                        $compulsoryValue =
-                            $compulsoryDeductionValueSlab[$compulsory_param->id]['checklist_value'] ?? null;
+                        $compulsoryValue = $rowCompulsoryValues[$compulsory_param->id] ?? null;
                     @endphp
                     <td>
                         @if ($compulsoryValue !== null && $compulsoryValue !== '')
