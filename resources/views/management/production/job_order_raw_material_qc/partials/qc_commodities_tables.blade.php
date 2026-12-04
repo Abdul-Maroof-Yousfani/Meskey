@@ -41,6 +41,7 @@
                                     @endif
                                 </th>
                             @endforeach
+                            <th width="8%" class="text-center">Fumigation Required</th>
                             <th width="10%">Action</th>
                         </tr>
                     </thead>
@@ -98,6 +99,13 @@
                                     @endif
                                 </td>
                             @endforeach
+                            <td class="text-center">
+                                <label class="rmqc-switch mb-0" title="Fumigation Required">
+                                    <input type="checkbox" class="fumigation-required" value="1"
+                                           name="qc_data[{{ $commodityId }}][locations][0][fumigation_required]">
+                                    <span class="rmqc-slider"></span>
+                                </label>
+                            </td>
                             <td>
                                 <button type="button" class="btn btn-sm btn-danger remove-row" disabled>
                                     <i class="ft-x"></i>
@@ -116,6 +124,7 @@
                                 @endphp
                                 <td class="avg-{{ $paramField }}"><strong>0.0000</strong></td>
                             @endforeach
+                            <td></td>
                             <td></td>
                         </tr>
                     </tfoot>
@@ -220,3 +229,4 @@
 @include('management.production.job_order_raw_material_qc.partials.row_select_script')
 @include('management.production.job_order_raw_material_qc.partials.qty_percentage_script')
 @include('management.production.job_order_raw_material_qc.partials.stock_script')
+@include('management.production.job_order_raw_material_qc.partials.fumigation_toggle_style')

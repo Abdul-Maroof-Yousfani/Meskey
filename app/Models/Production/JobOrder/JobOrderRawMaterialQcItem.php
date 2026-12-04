@@ -19,11 +19,18 @@ class JobOrderRawMaterialQcItem extends Model
         'suggested_quantity',
         'commodity_stock',
         'location_stock',
-        'fumigation_required'
+        'fumigation_required',
+        'fumigation_decision',
+        'fumigation_decided_by',
+        'fumigation_decided_at'
     ];
+
+    /** Compliance Decision "No": fumigation of this row will not be done. */
+    public const FUMIGATION_DECISION_NO = 'no';
 
     protected $casts = [
         'fumigation_required' => 'boolean',
+        'fumigation_decided_at' => 'datetime',
     ];
 
     public function qc()

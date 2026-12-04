@@ -33,6 +33,17 @@ class ComplianceDecisionController extends Controller
             'fumigationWorkOrder:id,reference_type,reference_id,work_order_no',
         ])->whereHas('qc');
 
+        // Decision filter: generate (default) = rows not marked "No"; no = only "No"; all = everything
+        $decision = $request->input('decision', 'generate');
+        if ($decision === 'no') {
+            $query->where('fumigation_decision', JobOrderRawMaterialQcItem::FUMIGATION_DECISION_NO);
+        } elseif ($decision !== 'all') {
+            $query->where(function ($q) {
+                $q->whereNull('fumigation_decision')
+                    ->orWhere('fumigation_decision', '!=', JobOrderRawMaterialQcItem::FUMIGATION_DECISION_NO);
+            });
+        }
+
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -69,6 +80,9 @@ class ComplianceDecisionController extends Controller
             return '<div class="alert alert-warning">Work order <strong>' . e($existing->work_order_no)
                 . '</strong> is already generated for this row.</div>';
         }
+        if (JobOrderRawMaterialQcItem::whereKey($id)->value('fumigation_decision') === JobOrderRawMaterialQcItem::FUMIGATION_DECISION_NO) {
+            return '<div class="alert alert-warning">This row is marked <strong>No</strong> (fumigation not required).</div>';
+        }
 
         $fumigationCompanies = FumigationCompany::where('status', 'active')->orderBy('name')->get(['id', 'name']);
 
@@ -79,6 +93,37 @@ class ComplianceDecisionController extends Controller
             'workOrderDate' => date('Y-m-d'),
             'workOrderNo' => self::generateWorkOrderNumber(date('Y-m-d')),
         ]);
+    }
+
+    /** "No": the row will not be fumigated. Not allowed once a work order is generated. */
+    public function markNo($id)
+    {
+        try {
+            $item = DB::transaction(function () use ($id) {
+                $item = JobOrderRawMaterialQcItem::whereKey($id)->lockForUpdate()->firstOrFail();
+
+                $workOrderNo = FumigationWorkOrder::where('reference_type', JobOrderRawMaterialQcItem::class)
+                    ->where('reference_id', $item->id)->value('work_order_no');
+                if ($workOrderNo) {
+                    throw new \RuntimeException("Work order {$workOrderNo} is already generated for this row.");
+                }
+                if ($item->fumigation_decision === JobOrderRawMaterialQcItem::FUMIGATION_DECISION_NO) {
+                    throw new \RuntimeException('This row is already marked No.');
+                }
+
+                $item->update([
+                    'fumigation_decision' => JobOrderRawMaterialQcItem::FUMIGATION_DECISION_NO,
+                    'fumigation_decided_by' => auth()->user()->id,
+                    'fumigation_decided_at' => now(),
+                ]);
+
+                return $item;
+            });
+        } catch (\Throwable $e) {
+            return response()->json(['catchError' => $e->getMessage()]);
+        }
+
+        return response()->json(['success' => 'Marked as No: fumigation will not be done for this row.', 'data' => ['id' => $item->id]]);
     }
 
     /** Next work order number for the picked date (shown in the form). */
@@ -120,7 +165,10 @@ class ComplianceDecisionController extends Controller
             $workOrder = DB::transaction(function () use ($request, $isExternal) {
                 // One work order per row: checked under a lock so a double click / two users can't both save
                 $model = $request->reference_type;
-                $model::whereKey($request->reference_id)->lockForUpdate()->first();
+                $reference = $model::whereKey($request->reference_id)->lockForUpdate()->first();
+                if (($reference->fumigation_decision ?? null) === JobOrderRawMaterialQcItem::FUMIGATION_DECISION_NO) {
+                    throw new \RuntimeException('This row is marked No (fumigation not required).');
+                }
                 $existing = FumigationWorkOrder::where('reference_type', $model)
                     ->where('reference_id', $request->reference_id)->first();
                 if ($existing) {

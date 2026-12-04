@@ -55,16 +55,21 @@
                                 title="Work Order: {{ $item->fumigationWorkOrder->work_order_no }}">
                                 <i class="ft-check-circle"></i> Generated
                             </button>
+                        @elseif($item->fumigation_decision === \App\Models\Production\JobOrder\JobOrderRawMaterialQcItem::FUMIGATION_DECISION_NO)
+                            <button type="button" class="btn btn-danger" disabled
+                                title="Fumigation not required{{ $item->fumigation_decided_at ? ' (' . $item->fumigation_decided_at->format('d-m-Y h:i A') . ')' : '' }}">
+                                <i class="ft-x-circle"></i> Marked No
+                            </button>
                         @else
                             <button type="button" class="btn btn-outline-success" title="Generate"
                                 onclick="openModal(this,'{{ route('fumigation.compliance-decision.generate', $item->id) }}','Generate Compliance Decision',false,'90%')">
                                 <i class="ft-check"></i> Generate Job Order
                             </button>
+                            <button type="button" class="btn btn-outline-danger cd-mark-no" title="No"
+                                data-url="{{ route('fumigation.compliance-decision.no', $item->id) }}">
+                                <i class="ft-x"></i> No
+                            </button>
                         @endif
-                        <button type="button" class="btn btn-outline-danger" title="No"
-                            data-item-id="{{ $item->id }}">
-                            <i class="ft-x"></i> No
-                        </button>
                     </div>
                 </td>
             </tr>

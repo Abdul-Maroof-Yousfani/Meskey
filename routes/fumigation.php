@@ -10,6 +10,7 @@ Route::get('compliance-decision/work-order-number', [ComplianceDecisionControlle
 Route::post('compliance-decision', [ComplianceDecisionController::class, 'store'])->name('fumigation.compliance-decision.store');
 Route::get('compliance-decision/{id}',[ComplianceDecisionController::class, 'show'])->name('fumigation.compliance-decision.show');
 Route::get('compliance-decision/{id}/generate', [ComplianceDecisionController::class, 'generate'])->name('fumigation.compliance-decision.generate');
+Route::post('compliance-decision/{id}/no', [ComplianceDecisionController::class, 'markNo'])->name('fumigation.compliance-decision.no');
 Route::post('get-compliance-decision', [ComplianceDecisionController::class, 'getList'])->name('get.fumigation.compliance-decision');
 
 Route::get('work-order', [WorkOrderController::class, 'index'])->name('fumigation.work-order.index');
