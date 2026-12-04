@@ -15,6 +15,9 @@
     (function () {
         if (window.meskeyAlarm) return;
 
+        // Alarm paused for now: set to true to turn the beep-beep sound back on
+        var ALARM_ENABLED = false;
+
         // Notification titles that ring the alarm (NotificationService::send title)
         var ALARM_TITLES = ['Output QC Alert'];
         var MAX_RING_MS = 10000; // rings for 10 seconds at most
@@ -63,7 +66,7 @@
             var p = a.play();
             if (p && p.then) p.then(function () { if (!ringing) { a.pause(); a.currentTime = 0; } a.muted = false; }).catch(function () { a.muted = false; });
         }
-        addListeners(unlock);
+        if (ALARM_ENABLED) addListeners(unlock);
 
         function stopAlarm() {
             ringing = false; pending = false;
@@ -121,6 +124,7 @@
         function textOf(data) { return (data && (data.clean_text || $('<div>').html(data.message || '').text())) || ''; }
 
         function ring(data) {
+            if (!ALARM_ENABLED) return;
             if (data) markSeen(textOf(data));
             if (ringing || pending) return;
             startSound();

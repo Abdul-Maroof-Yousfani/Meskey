@@ -660,7 +660,8 @@
                         if (res.latest && res.latest.id !== previousLatestId) {
                             if ("Notification" in window && Notification.permission === "granted") {
                                 let desktopNoti = new Notification("Meskey", {
-                                    body: res.latest.message
+                                    body: res.latest.message,
+                                    silent: true // sound paused for now
                                 });
                                 
                                 desktopNoti.onclick = function() {
@@ -894,7 +895,8 @@
                     if ("Notification" in window) {
                         if (Notification.permission === "granted") {
                             let desktopNoti = new Notification("Meskey", {
-                                body: notifBody
+                                body: notifBody,
+                                silent: true // sound paused for now
                             });
                             desktopNoti.onclick = function() {
                                 window.focus();
@@ -907,7 +909,8 @@
                             Notification.requestPermission().then(function(perm) {
                                 if (perm === "granted") {
                                     let desktopNoti = new Notification("Meskey", {
-                                        body: notifBody
+                                        body: notifBody,
+                                        silent: true // sound paused for now
                                     });
                                     desktopNoti.onclick = function() {
                                         window.focus();
