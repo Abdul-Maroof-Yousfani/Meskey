@@ -125,6 +125,26 @@
                 Loading Program Items
                 <button type="button" class="btn btn-sm btn-primary float-right" id="addItemBtn">Add Item</button>
             </h6>
+            {{-- WhatsApp message paste: har truck TRU: se shuru, baqi prefix kisi bhi order me --}}
+            <div class="border rounded p-2 mb-2" id="whatsappPasteBox" style="background:#fbfbfb;">
+                <label class="mb-1"><b>Paste Trucks (WhatsApp Message)</b></label>
+                <div class="mb-2" style="color:#333; font-size:13px; line-height:1.6;">
+                    <div>Start every truck with <b>TRU:</b>. The other lines of that truck can come in any order.</div>
+                    <div>
+                        <b>Required:</b> <b>TRU:</b> Truck Number, <b>CON:</b> Container Number, <b>BER:</b> Berth No
+                        &nbsp;|&nbsp;
+                        <b>Optional:</b> <b>PH:</b> Phone, <b>CNIC:</b> CNIC, <b>NAM:</b> Driver Name
+                    </div>
+                    <div>Enter the Marking and Qty in the table after the trucks are added.</div>
+                </div>
+                <textarea id="whatsappTrucksText" class="form-control form-control-sm" rows="6" autocomplete="off"
+                    placeholder="TRU: ABC-123&#10;CON: ABCD1234567&#10;BER: 1&#10;PH: 03001234567&#10;CNIC: 12345-1234567-1&#10;NAM: Driver Name&#10;&#10;TRU: XYZ-456&#10;CON: WXYZ7654321&#10;BER: 2"></textarea>
+                <div class="mt-2">
+                    <button type="button" class="btn btn-sm btn-success" id="parseTrucksBtn">Parse &amp; Add Trucks</button>
+                    <button type="button" class="btn btn-sm btn-light" id="clearTrucksTextBtn">Clear</button>
+                </div>
+                <div id="parseTrucksResult" class="mt-2" style="display:none;"></div>
+            </div>
             <div class="table-responsive">
                 <table class="table table-bordered table-striped" id="itemsTable">
                     <thead class="thead-light">
@@ -133,8 +153,9 @@
                             <th style="width: 10%">Container Number *</th>
                             <th style="width: 7%">Berth No *</th>
                             <th style="width: 8%">S.Bill No</th>
-                            <th style="width: 10%">Driver Name</th>
-                            <th style="width: 10%">Contact Details</th>
+                            <th style="width: 9%">Driver Name</th>
+                            <th style="width: 9%">Contact Details</th>
+                            <th style="width: 9%">Driver CNIC</th>
                             <th style="width: 12%">Transporter</th>
                             @if ($markingOptions->isNotEmpty())
                                 <th style="width: 15%">Marking *</th>
@@ -174,6 +195,10 @@
                                 <td>
                                     <input type="text" name="loading_program_items[{{ $index }}][contact_details]"
                                         class="form-control form-control-sm" value="{{ $item->contact_details }}" @disabled($item->exportFirstWeighbridge)>
+                                </td>
+                                <td>
+                                    <input type="text" name="loading_program_items[{{ $index }}][driver_cnic]"
+                                        class="form-control form-control-sm" value="{{ $item->driver_cnic }}" @disabled($item->exportFirstWeighbridge)>
                                 </td>
                                 <td>
                                     @php
@@ -245,6 +270,10 @@
                                         class="form-control form-control-sm" value="">
                                 </td>
                                 <td>
+                                    <input type="text" name="loading_program_items[0][driver_cnic]"
+                                        class="form-control form-control-sm" value="">
+                                </td>
+                                <td>
                                     <select name="loading_program_items[0][transporter_id]" class="form-control form-control-sm select2 transporter-select {{ $logisticsTransporterId ? 'autofill-locked' : '' }}" @disabled($logisticsTransporterId)>
                                         <option value="">Select Transporter</option>
                                         @foreach($Transporters as $transporter)
@@ -313,6 +342,14 @@
 
         // Locked transporter selects are disabled, so enable them for the submit and lock them again right after
         $('#ajaxSubmit').on('submit', function(e) {
+            // Duplicate truck / container: warning aur save nahi
+            const duplicateErrors = tableDuplicateErrors();
+            if (duplicateErrors.length) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                showErrorList('Duplicate Truck / Container', duplicateErrors);
+                return false;
+            }
             const markingError = checkMarkings();
             if (markingError) {
                 e.preventDefault();
@@ -550,7 +587,8 @@
             });
         }
 
-        function addItemRow(index) {
+        // data: paste se aayi values (optional). skipCheck: bulk add me balance check aakhir me ek baar
+        function addItemRow(index, data = {}, skipCheck = false) {
             const transporterOptions = `@foreach($Transporters as $transporter)<option value="{{ $transporter->id }}">{{ $transporter->name }}</option>@endforeach`;
             const itemHtml = `
                 <tr class="item-row" data-index="${index}">
@@ -560,6 +598,7 @@
                     <td><input type="text" class="form-control form-control-sm item-sbill-display" value="${$('#s_bill_no').val()}" readonly style="background:#f8f9fa; color:#555;" tabindex="-1"></td>
                     <td><input type="text" name="loading_program_items[${index}][driver_name]" class="form-control form-control-sm"></td>
                     <td><input type="text" name="loading_program_items[${index}][contact_details]" class="form-control form-control-sm"></td>
+                    <td><input type="text" name="loading_program_items[${index}][driver_cnic]" class="form-control form-control-sm"></td>
                     <td><select name="loading_program_items[${index}][transporter_id]" class="form-control form-control-sm select2 transporter-select"><option value="">Select Transporter</option>${transporterOptions}</select></td>
                     ${markingOptions.length ? `<td><select name="loading_program_items[${index}][export_delivery_order_packing_item_id]" class="form-control form-control-sm select2 marking-select" data-value=""><option value="">Select Marking</option></select></td>` : ''}
                     <td><input type="number" name="loading_program_items[${index}][qty]" class="form-control form-control-sm item-qty" step="0.001" min="0" value="0"></td>
@@ -568,13 +607,17 @@
             `;
             $('#itemsList').append(itemHtml);
             const $newRow = $('#itemsList tr.item-row').last();
+            // Values .val() se (HTML me nahi jodte, taake message ka koi bhi text safe rahe)
+            ['truck_number', 'container_number', 'berth_no', 'driver_name', 'contact_details', 'driver_cnic'].forEach(function(field) {
+                if (data[field]) $newRow.find(`input[name="loading_program_items[${index}][${field}]"]`).val(data[field]);
+            });
             // New rows also get the export order's logistics transporter, locked
             if (logisticsTransporterId) {
                 $newRow.find('.transporter-select').val(logisticsTransporterId)
                     .prop('disabled', true).addClass('autofill-locked');
             }
             $newRow.find('.select2').select2({ width: '100%' });
-            checkQtyBalance();
+            if (!skipCheck) checkQtyBalance();
         }
 
         // --- Marking (DO packing row): only markings with qty left; a single one is auto-selected and locked ---
@@ -668,6 +711,209 @@
         $(document).on('click', '.remove-item-btn', function() {
             $(this).closest('tr').remove();
             checkQtyBalance();
+        });
+
+        // --- WhatsApp paste: message se trucks ---
+        // Same export order ke doosre loading programs ke containers: { NORMALIZED: program id }
+        const usedContainers = @json($usedContainers);
+        // Logistics se is program me kitne trucks aa sakte hain (null = koi limit nahi)
+        const truckLimit = @json($truckLimit);
+
+        const PASTE_PREFIXES = {
+            TRU: 'truck_number', CON: 'container_number', BER: 'berth_no',
+            PH: 'contact_details', CNIC: 'driver_cnic', NAM: 'driver_name'
+        };
+        const FIELD_LABELS = {
+            truck_number: 'Truck Number (TRU:)', container_number: 'Container Number (CON:)', berth_no: 'Berth No (BER:)',
+            contact_details: 'Phone (PH:)', driver_cnic: 'CNIC (CNIC:)', driver_name: 'Driver Name (NAM:)'
+        };
+        const REQUIRED_FIELDS = ['truck_number', 'container_number', 'berth_no'];
+
+        // Compare ke liye: spaces hata kar uppercase (backend jaisa)
+        function normCode(value) {
+            return String(value || '').replace(/\s+/g, '').toUpperCase();
+        }
+
+        function escapeHtml(text) {
+            return $('<div>').text(String(text)).html();
+        }
+
+        function showErrorList(title, list) {
+            const html = '<div style="text-align:left; max-height:300px; overflow:auto;"><ul class="pl-3 mb-0">'
+                + list.map(m => '<li>' + escapeHtml(m) + '</li>').join('') + '</ul></div>';
+            if (typeof Swal !== 'undefined') Swal.fire({ icon: 'warning', title: title, html: html, confirmButtonColor: '#D95000' });
+            else alert(title + '\n\n' + list.join('\n'));
+        }
+
+        function rowField($row, field) {
+            return $.trim($row.find(`input[name$="[${field}]"]`).val() || '');
+        }
+
+        // Row jis me kuch bhi nahi bhara (default khali row) - paste par hat jati hai
+        function isBlankRow($row) {
+            if ($row.find('input[name$="[id]"]').val()) return false;
+            if (parseFloat($row.find('.item-qty').val()) || 0) return false;
+            let blank = true;
+            $row.find('input[type="text"][name]').each(function() {
+                if ($.trim($(this).val())) blank = false;
+            });
+            return blank;
+        }
+
+        function usedContainerError(container) {
+            return usedContainers && usedContainers[container]
+                ? `Container ${container} is already in Loading Program #${usedContainers[container]} of the same Export Order.`
+                : '';
+        }
+
+        // Table ki saari rows (locked bhi): truck / container dobara, ya container doosre program me
+        function tableDuplicateErrors() {
+            const errors = [], trucks = {}, containers = {};
+            $('#itemsList tr.item-row').each(function(i) {
+                const $row = $(this), rowNo = i + 1;
+                const truck = normCode(rowField($row, 'truck_number'));
+                const container = normCode(rowField($row, 'container_number'));
+                let bad = false;
+                if (truck) {
+                    if (trucks[truck]) { errors.push(`Truck ${truck} is entered more than once (row ${trucks[truck]} and row ${rowNo}).`); bad = true; }
+                    else trucks[truck] = rowNo;
+                }
+                if (container) {
+                    if (containers[container]) { errors.push(`Container ${container} is entered more than once (row ${containers[container]} and row ${rowNo}).`); bad = true; }
+                    else {
+                        containers[container] = rowNo;
+                        const usedError = usedContainerError(container);
+                        if (usedError) { errors.push(`Row ${rowNo}: ${usedError}`); bad = true; }
+                    }
+                }
+                $row.toggleClass('table-danger', bad);
+            });
+            return errors;
+        }
+
+        // Message -> { trucks: [{line, data}], errors: [], ignored: [] }
+        function parseWhatsappTrucks(text) {
+            const trucks = [], errors = [], ignored = [];
+            let current = null;
+
+            String(text || '').split(/\r?\n/).forEach(function(rawLine, i) {
+                const lineNo = i + 1;
+                // WhatsApp ke chhupe characters (direction marks, zero-width) hatao
+                let line = rawLine.replace(/[​-‏‪-‮⁦-⁩﻿ ]/g, ' ').trim();
+                // Copy kiye message ka header: "[07/12/26, 10:15 am] Naveed: TRU: ..."
+                line = line.replace(/^\[[^\]]{4,40}\]\s*[^:]{1,60}:\s*/, '').trim();
+                if (!line) return;
+
+                const match = line.match(/^[*_~\s]*(TRU|CON|BER|PH|CNIC|NAM)[*_~\s]*:\s*(.*)$/i);
+                if (!match) {
+                    // Sirf numbering ("1:", "2)", "3.", "4-") chup chaap ignore
+                    if (!/^\d+\s*[:.)\-]?$/.test(line)) ignored.push(`Line ${lineNo}: ${line}`);
+                    return;
+                }
+
+                const field = PASTE_PREFIXES[match[1].toUpperCase()];
+                let value = match[2].replace(/^[*_~\s]+|[*_~\s]+$/g, '');
+                if (field === 'truck_number' || field === 'container_number') value = normCode(value);
+
+                if (field === 'truck_number') {
+                    current = { line: lineNo, data: {} };
+                    trucks.push(current);
+                } else if (!current) {
+                    errors.push(`Line ${lineNo}: "${line}" comes before any TRU: line.`);
+                    return;
+                }
+
+                if (Object.prototype.hasOwnProperty.call(current.data, field)) {
+                    errors.push(`Line ${lineNo}: ${FIELD_LABELS[field]} is given twice for the truck at line ${current.line}. Is a TRU: line missing?`);
+                    return;
+                }
+                current.data[field] = value;
+            });
+
+            if (!trucks.length && !errors.length) errors.push('No truck found. Every truck must start with TRU:');
+
+            // Required fields
+            trucks.forEach(function(t, i) {
+                const name = `Truck ${i + 1} (line ${t.line}${t.data.truck_number ? ', ' + t.data.truck_number : ''})`;
+                REQUIRED_FIELDS.forEach(function(field) {
+                    if (!t.data[field]) errors.push(`${name}: ${FIELD_LABELS[field]} is missing.`);
+                });
+            });
+
+            // Duplicates: message ke andar, table me pehle se, aur container doosre program me
+            const tableTrucks = {}, tableContainers = {};
+            $('#itemsList tr.item-row').each(function(i) {
+                const truck = normCode(rowField($(this), 'truck_number'));
+                const container = normCode(rowField($(this), 'container_number'));
+                if (truck) tableTrucks[truck] = i + 1;
+                if (container) tableContainers[container] = i + 1;
+            });
+            const seenTrucks = {}, seenContainers = {};
+            trucks.forEach(function(t) {
+                const truck = t.data.truck_number, container = t.data.container_number;
+                if (truck) {
+                    if (seenTrucks[truck]) errors.push(`Truck ${truck} is in the message twice (line ${seenTrucks[truck]} and line ${t.line}).`);
+                    else seenTrucks[truck] = t.line;
+                    if (tableTrucks[truck]) errors.push(`Truck ${truck} (line ${t.line}) is already in the table (row ${tableTrucks[truck]}).`);
+                }
+                if (container) {
+                    if (seenContainers[container]) errors.push(`Container ${container} is in the message twice (line ${seenContainers[container]} and line ${t.line}).`);
+                    else seenContainers[container] = t.line;
+                    if (tableContainers[container]) errors.push(`Container ${container} (line ${t.line}) is already in the table (row ${tableContainers[container]}).`);
+                    const usedError = usedContainerError(container);
+                    if (usedError) errors.push(`Line ${t.line}: ${usedError}`);
+                }
+            });
+
+            // Logistics truck limit (kam chal sakte hain, zyada nahi)
+            if (truckLimit !== null && trucks.length) {
+                const keptRows = $('#itemsList tr.item-row').filter(function() { return !isBlankRow($(this)); }).length;
+                const total = keptRows + trucks.length;
+                if (total > truckLimit) {
+                    errors.push(`Logistics allows only ${truckLimit} truck(s) for this Loading Program. Table has ${keptRows} and the message has ${trucks.length} (total ${total}).`);
+                }
+            }
+
+            return { trucks: trucks, errors: errors, ignored: ignored };
+        }
+
+        $('#parseTrucksBtn').on('click', function() {
+            const $result = $('#parseTrucksResult');
+            const parsed = parseWhatsappTrucks($('#whatsappTrucksText').val());
+
+            if (parsed.errors.length) {
+                $result.hide();
+                showErrorList('Trucks not added (' + parsed.errors.length + ' problem' + (parsed.errors.length > 1 ? 's' : '') + ')', parsed.errors);
+                return;
+            }
+
+            // Khali default row hatao, phir har truck ki row
+            $('#itemsList tr.item-row').filter(function() { return isBlankRow($(this)); }).remove();
+            parsed.trucks.forEach(function(t) {
+                addItemRow(itemIndex, t.data, true);
+                itemIndex++;
+            });
+            syncSBillNo();
+            checkQtyBalance();
+            $('#whatsappTrucksText').val('');
+
+            let html = '<div class="alert alert-success mb-1 py-1"><i class="fa fa-check mr-1"></i> <b>' + parsed.trucks.length
+                + '</b> truck(s) added. Please select Marking and enter Qty for each truck.</div>';
+            if (parsed.ignored.length) {
+                html += '<div class="alert alert-warning mb-0 py-1"><b>' + parsed.ignored.length + ' line(s) without a prefix were ignored:</b><ul class="pl-3 mb-0">'
+                    + parsed.ignored.map(m => '<li>' + escapeHtml(m) + '</li>').join('') + '</ul></div>';
+            }
+            $result.html(html).show();
+        });
+
+        $('#clearTrucksTextBtn').on('click', function() {
+            $('#whatsappTrucksText').val('');
+            $('#parseTrucksResult').hide().html('');
+        });
+
+        // Row hatane / truck-container badalne par purana red highlight saaf
+        $(document).on('input', '#itemsList input[name$="[truck_number]"], #itemsList input[name$="[container_number]"]', function() {
+            $(this).closest('tr').removeClass('table-danger');
         });
 
         // --- S.Bill No Sync: header input → all item rows (readonly) ---

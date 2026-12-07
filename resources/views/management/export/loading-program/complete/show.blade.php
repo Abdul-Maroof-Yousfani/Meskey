@@ -210,6 +210,7 @@
                             <th>S.Bill No</th>
                             <th>Driver Name</th>
                             <th>Contact Details</th>
+                            <th>Driver CNIC</th>
                             <th>Transporter</th>
                             <th>Qty (MT)</th>
                             <th>QC Status</th>
@@ -239,6 +240,7 @@
                             <td>{{ $item->s_bill_no ?? '-' }}</td>
                             <td>{{ $item->driver_name ?? '-' }}</td>
                             <td>{{ $item->contact_details ?? '-' }}</td>
+                            <td>{{ $item->driver_cnic ?? '-' }}</td>
                             <td>{{ $item->transporter->name ?? '-' }}</td>
                             <td>{{ $item->qty ? number_format($item->qty, 3) : '-' }}</td>
                             <td>
@@ -254,7 +256,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="10" class="text-center">No items added yet.</td>
+                            <td colspan="11" class="text-center">No items added yet.</td>
                         </tr>
                         @endforelse
                     </tbody>

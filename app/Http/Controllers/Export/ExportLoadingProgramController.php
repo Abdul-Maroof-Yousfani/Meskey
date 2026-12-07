@@ -413,6 +413,10 @@ class ExportLoadingProgramController extends Controller
             'doBalanceQty' => round($doBalanceQty, 3),
             'sBillNo' => $sBillNo,
             'markingOptions' => $this->packingMarkingOptions($loadingProgram),
+            // Same export order ke doosre loading programs ke containers (WhatsApp paste duplicate check)
+            'usedContainers' => $this->containersInOtherPrograms($loadingProgram),
+            // Is program me logistics ke kitne trucks aa sakte hain (null = logistics nahi, koi limit nahi)
+            'truckLimit' => $truckAvailability === null ? null : (int) $truckAvailability->sum('available'),
         ]);
     }
 
@@ -425,11 +429,26 @@ class ExportLoadingProgramController extends Controller
             $validationRules = [
                 'loading_program_items' => 'required|array|min:1',
                 'loading_program_items.*.truck_number' => 'required|string',
+                'loading_program_items.*.container_number' => 'required|string',
+                'loading_program_items.*.berth_no' => 'required|string',
+                'loading_program_items.*.driver_cnic' => 'nullable|string|max:50',
+            ];
+            $validationMessages = [
+                'loading_program_items.*.truck_number.required' => 'Truck Number is required for every truck.',
+                'loading_program_items.*.container_number.required' => 'Container Number is required for every truck.',
+                'loading_program_items.*.berth_no.required' => 'Berth No is required for every truck.',
             ];
 
-            $validator = Validator::make($request->all(), $validationRules);
+            $validator = Validator::make($request->all(), $validationRules, $validationMessages);
             if ($validator->fails()) {
                 return response()->json(['errors' => $validator->errors()], 422);
+            }
+
+            // Truck / container duplicate: same program me dobara nahi, container same export order ke
+            // doosre loading program me bhi nahi (alag export order par chal sakta hai)
+            if ($duplicateErrors = $this->duplicateTruckContainerErrors($loadingProgram, $request->loading_program_items)) {
+                DB::rollBack();
+                return response()->json(['message' => collect($duplicateErrors)->flatten()->first(), 'errors' => $duplicateErrors], 422);
             }
 
             if ($truckErrors = $this->transporterTruckLimitErrors($loadingProgram, $request->loading_program_items)) {
@@ -482,6 +501,7 @@ class ExportLoadingProgramController extends Controller
                     'container_number' => $itemData['container_number'] ?? null,
                     'driver_name' => $itemData['driver_name'] ?? null,
                     'contact_details' => $itemData['contact_details'] ?? null,
+                    'driver_cnic' => $itemData['driver_cnic'] ?? null,
                     'transporter_id' => $itemData['transporter_id'] ?? null,
                     'berth_no' => $itemData['berth_no'] ?? null,
                     's_bill_no' => $request->s_bill_no ?? null,
@@ -516,6 +536,100 @@ class ExportLoadingProgramController extends Controller
         }
 
         return response()->json(['success' => 'Loading Program completed successfully.'], 200);
+    }
+
+    /**
+     * Truck / container compare karne ke liye: spaces hata kar uppercase ("oocu 0636293" = "OOCU0636293").
+     */
+    private function normalizeTruckOrContainer($value): string
+    {
+        return strtoupper(preg_replace('/\s+/', '', (string) $value));
+    }
+
+    /**
+     * Is program ke export order(s) ke DOOSRE loading programs me lage containers:
+     * [NORMALIZED CONTAINER => loading program id]. Alag export order ke programs nahi aate
+     * (wahan wahi container dobara aa sakta hai).
+     */
+    private function containersInOtherPrograms(LoadingProgram $loadingProgram): \Illuminate\Support\Collection
+    {
+        $exportOrderIds = $loadingProgram->exportOrders()->pluck('export_orders.id')
+            ->push($loadingProgram->export_order_id)
+            ->filter()->unique()->values();
+
+        if ($exportOrderIds->isEmpty()) {
+            return collect();
+        }
+
+        $otherProgramIds = LoadingProgram::where('id', '!=', $loadingProgram->id)
+            ->where(function ($q) use ($exportOrderIds) {
+                $q->whereIn('export_order_id', $exportOrderIds)
+                    ->orWhereHas('exportOrders', fn ($sq) => $sq->whereIn('export_orders.id', $exportOrderIds));
+            })
+            ->pluck('id');
+
+        if ($otherProgramIds->isEmpty()) {
+            return collect();
+        }
+
+        $used = collect();
+        LoadingProgramItem::whereIn('loading_program_id', $otherProgramIds)
+            ->whereNotNull('container_number')
+            ->get(['loading_program_id', 'container_number'])
+            ->each(function ($item) use ($used) {
+                $container = $this->normalizeTruckOrContainer($item->container_number);
+                if ($container !== '' && !$used->has($container)) {
+                    $used->put($container, (int) $item->loading_program_id);
+                }
+            });
+
+        return $used;
+    }
+
+    /**
+     * Duplicate truck / container errors:
+     *  - same truck ya container is program me do baar nahi
+     *  - container same export order ke doosre loading program me pehle se ho to nahi
+     * Locked rows (disabled inputs, kuch post nahi hota) ki saved values gini jati hain.
+     */
+    private function duplicateTruckContainerErrors(LoadingProgram $loadingProgram, array $items): array
+    {
+        $savedItems = LoadingProgramItem::where('loading_program_id', $loadingProgram->id)
+            ->get(['id', 'truck_number', 'container_number'])
+            ->keyBy('id');
+        $usedContainers = $this->containersInOtherPrograms($loadingProgram);
+
+        $errors = [];
+        $trucks = [];
+        $containers = [];
+        $rowNo = 0;
+        foreach ($items as $index => $item) {
+            $rowNo++;
+            $saved = !empty($item['id']) ? $savedItems->get((int) $item['id']) : null;
+            $truck = $this->normalizeTruckOrContainer(array_key_exists('truck_number', $item) ? $item['truck_number'] : $saved?->truck_number);
+            $container = $this->normalizeTruckOrContainer(array_key_exists('container_number', $item) ? $item['container_number'] : $saved?->container_number);
+
+            if ($truck !== '') {
+                if (isset($trucks[$truck])) {
+                    $errors["loading_program_items.{$index}.truck_number"] = ["Truck {$truck} is entered more than once (row {$trucks[$truck]} and row {$rowNo})."];
+                } else {
+                    $trucks[$truck] = $rowNo;
+                }
+            }
+
+            if ($container !== '') {
+                if (isset($containers[$container])) {
+                    $errors["loading_program_items.{$index}.container_number"] = ["Container {$container} is entered more than once (row {$containers[$container]} and row {$rowNo})."];
+                } else {
+                    $containers[$container] = $rowNo;
+                    if ($usedContainers->has($container)) {
+                        $errors["loading_program_items.{$index}.container_number"] = ["Container {$container} is already in Loading Program #{$usedContainers[$container]} of the same Export Order."];
+                    }
+                }
+            }
+        }
+
+        return $errors;
     }
 
     /**
