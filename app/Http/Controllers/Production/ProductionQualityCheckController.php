@@ -308,7 +308,10 @@ class ProductionQualityCheckController extends Controller
             }
             
             DB::commit();
-            
+
+            // Quality Check done: with its Utility Report also made, the voucher goes to approval
+            \App\Services\Production\ProductionVoucherApprovalService::submitIfReady($productionVoucher->id);
+
             return response()->json([
                 'success' => 'Production Quality Check updated successfully',
                 'error' => (object)[]

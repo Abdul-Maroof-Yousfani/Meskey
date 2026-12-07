@@ -88,7 +88,7 @@
                 @if ($pv->verifiedBy) by {{ $pv->verifiedBy->name }} @endif
                 @if ($pv->verified_at) on {{ $pv->verified_at->format('d-m-Y h:i A') }} @endif
             </span>
-            <small class="text-muted ml-1"><i class="ft-lock"></i> This voucher and its Machine Plan Setting are locked.</small>
+            <small class="text-muted ml-1"><i class="ft-lock"></i> Its Machine Plan Setting is locked (machine logs can still be updated).</small>
         @else
             <span class="badge badge-warning pv-verify-badge"><i class="ft-clock mr-1"></i> Verify Pending</span>
         @endif
@@ -108,6 +108,24 @@
 <style>
     .pv-verify-badge { font-size: 12px; padding: 6px 10px; }
 </style>
+
+{{-- Approval: starts once the voucher is verified and its Quality Check and Utility Report are done --}}
+<div class="d-print-none mb-2">
+    @if ($pv->am_approval_status === \App\Models\Production\ProductionVoucher::APPROVAL_AWAITING)
+        @php $missing = \App\Services\Production\ProductionVoucherApprovalService::missingSteps($pv); @endphp
+        <div class="alert alert-light border mb-0 py-2">
+            <i class="ft-clock mr-1 text-warning"></i>
+            <strong>Approval:</strong> not started yet. It goes to approval automatically when these are done:
+            @foreach (['Verification', 'Quality Check', 'Utility Report'] as $step)
+                <span class="badge {{ in_array($step, $missing, true) ? 'badge-light border' : 'badge-success' }} ml-1">
+                    <i class="{{ in_array($step, $missing, true) ? 'ft-circle' : 'ft-check' }}"></i> {{ $step }}
+                </span>
+            @endforeach
+        </div>
+    @elseif ($pv->getApprovalModule())
+        <x-approval-status :model="$pv" :list-refresh="route('get.production-voucher')" />
+    @endif
+</div>
 @if ($canVerifyPv)
     <script>
         (function () {
@@ -115,7 +133,7 @@
             $(document).off('click.pvVerify').on('click.pvVerify', '#pvVerifyBtn', function () {
                 var $btn = $(this);
                 var ask = 'Verify Production Voucher ' + $btn.data('no') + '?\n\n'
-                    + 'After verification this Production Voucher and its Machine Plan Setting can no longer be changed '
+                    + 'After verification its Machine Plan Setting can no longer be changed '
                     + '(only the plan\'s machine logs can still be updated).';
                 var send = function () {
                     $btn.prop('disabled', true);
@@ -126,7 +144,7 @@
                         success: function (res) {
                             $btn.remove();
                             $('#pvVerifyState').html('<span class="badge badge-success pv-verify-badge"><i class="ft-check-circle mr-1"></i> Verified</span>'
-                                + '<small class="text-muted ml-1"><i class="ft-lock"></i> This voucher and its Machine Plan Setting are locked.</small>');
+                                + '<small class="text-muted ml-1"><i class="ft-lock"></i> Its Machine Plan Setting is locked (machine logs can still be updated).</small>');
                             if (typeof Swal !== 'undefined') {
                                 Swal.fire({ icon: 'success', title: 'Verified', text: res.success, timer: 1800, showConfirmButton: false });
                             }
@@ -144,7 +162,7 @@
                     Swal.fire({
                         title: 'Verify Production Voucher?',
                         html: 'Verify <strong>' + $('<div>').text($btn.data('no')).html() + '</strong>?<br><br>'
-                            + 'After verification this Production Voucher and its Machine Plan Setting <strong>can no longer be changed</strong> '
+                            + 'After verification its Machine Plan Setting <strong>can no longer be changed</strong> '
                             + '(only the plan\'s machine logs can still be updated).',
                         icon: 'warning',
                         showCancelButton: true,

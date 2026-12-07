@@ -100,6 +100,19 @@ class ProductionVoucherController extends Controller
         return response()->json(['success' => "Production Voucher {$voucher->prod_no} verified."]);
     }
 
+    /**
+     * Post the voucher's ledger (Auto-JV) and stock through ProductionCostingService, right after it is
+     * saved; it does not wait for approval. A failure is logged and does not undo the saved voucher.
+     */
+    private function postLedger(ProductionVoucher $voucher): void
+    {
+        try {
+            app(\App\Services\Production\Milling\ProductionCostingService::class)->syncProductionVoucher($voucher->fresh());
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Production costing sync error for PV #' . $voucher->id . ': ' . $e->getMessage(), ['exception' => $e]);
+        }
+    }
+
     /** Plant users of the new voucher's plant (view / verify permission) get a notification (no alarm) */
     private function notifyPlantUsersOfNewVoucher(ProductionVoucher $voucher): void
     {
@@ -1485,8 +1498,9 @@ class ProductionVoucherController extends Controller
                 'labour_net_amount' => $request->input('labour_net_amount'),
                 // 'status' => 'active',
             ];
-            //  Reset am approval status and set am change made to 1
-            $productionVoucherData['am_approval_status'] = 'approved';
+            // Approval starts later: after verification, Quality Check and Utility Report
+            // (ProductionVoucherApprovalService); the ledger is posted below, on save
+            $productionVoucherData['am_approval_status'] = ProductionVoucher::APPROVAL_AWAITING;
             $productionVoucherData['am_change_made'] = 1;
 
             // Handle multiple job orders - store first one in job_order_id for backward compatibility
@@ -1777,15 +1791,8 @@ class ProductionVoucherController extends Controller
 
             DB::commit();
 
-            // If voucher is approved (current auto-approve mode), trigger onApprovalComplete
-            if ($productionVoucher->am_approval_status === 'approved') {
-                try {
-                    $productionVoucher->refresh();
-                    $productionVoucher->onApprovalComplete();
-                } catch (\Throwable $costEx) {
-                    \Illuminate\Support\Facades\Log::error('Production costing sync on approval error: ' . $costEx->getMessage());
-                }
-            }
+            // Ledger / stock are posted on save (not on approval)
+            $this->postLedger($productionVoucher);
 
             // The plant's users are told a new voucher is waiting for verification
             $this->notifyPlantUsersOfNewVoucher($productionVoucher);
@@ -2295,9 +2302,8 @@ class ProductionVoucherController extends Controller
                 : ($request->job_order_id ? [$request->job_order_id] : []);
             $productionVoucherData['job_order_id'] = !empty($jobOrderIds) ? $jobOrderIds[0] : null;
             
-            //  Reset am approval status and set am change made to 1
-            $productionVoucherData['am_approval_status'] = 'approved';
-            // $productionVoucherData['am_approval_status'] = 'pending';
+            // The approval status is not touched here: a reverted voucher is sent to approval again
+            // after saving (ProductionVoucherApprovalService::afterVoucherSaved)
             $productionVoucherData['am_change_made'] = 1;
 
             $productionVoucher->update($productionVoucherData);
@@ -2426,7 +2432,10 @@ class ProductionVoucherController extends Controller
                         }
                     }
                 }
-            } else {
+            } elseif (!$planSetting) {
+                // No machine inputs and no plan: the voucher has no machines. With a plan, its machine rows
+                // are the plan's (Machine Plan Setting): kept, and the voucher's machines are the plan's ON
+                // machines (synced above). Deleting them here wiped the plan's machines on every edit.
                 $productionVoucher->productionMachines()->sync([]);
                 $existingMachineTimeIds = \App\Models\Production\ProductionVoucherMachineTime::where('production_voucher_id', $productionVoucher->id)->pluck('id');
                 if ($existingMachineTimeIds->isNotEmpty()) {
@@ -2622,15 +2631,11 @@ class ProductionVoucherController extends Controller
 
             DB::commit();
 
-            // If voucher is approved (current auto-approve mode), trigger onApprovalComplete
-            if ($productionVoucher->am_approval_status === 'approved') {
-                try {
-                    $productionVoucher->refresh();
-                    $productionVoucher->onApprovalComplete();
-                } catch (\Throwable $costEx) {
-                    \Illuminate\Support\Facades\Log::error('Production costing sync on approval error: ' . $costEx->getMessage());
-                }
-            }
+            // Ledger / stock are posted on save (an edit keeps the rates it was posted with)
+            $this->postLedger($productionVoucher);
+
+            // A reverted voucher goes back to approval (its Quality Check and Utility Report are already done)
+            \App\Services\Production\ProductionVoucherApprovalService::afterVoucherSaved($productionVoucher);
 
             return response()->json([
                 'success' => 'Production Voucher updated successfully.',

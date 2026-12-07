@@ -216,21 +216,26 @@ class ProductionVoucher extends Model
     }
 
     /**
-     * Hook triggered automatically when the Production Voucher reaches 'approved' status.
-     * Hits Financial Ledger (Auto-JV) and Stock Ledger via ProductionCostingService.
+     * Approval flow of a voucher (am_approval_status):
+     *   awaiting  -> made / edited; waits for verification, Quality Check and Utility Report
+     *   pending   -> Quality Check and Utility Report both done: with the approvers (location-wise)
+     *   reverted  -> sent back by an approver: the voucher can be edited, saving sends it to approval again
+     *   approved  -> done
+     * There is no reject. The ledger / stock are posted when the voucher is saved, not on approval
+     * (ProductionVoucherController -> ProductionCostingService).
      */
+    public const APPROVAL_AWAITING = 'awaiting';
+
+    /** Read by ApprovalController and the approval-status component: no Reject / Decline for vouchers */
+    public function approvalAllowsReject(): bool
+    {
+        return false;
+    }
+
+    /** Approved: only the status changes (the ledger was posted when the voucher was saved) */
     public function onApprovalComplete()
     {
         $this->traitOnApprovalComplete();
-
-        try {
-            $costingService = app(\App\Services\Production\Milling\ProductionCostingService::class);
-            $costingService->syncProductionVoucher($this);
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('Production costing sync on approval complete failed for PV #' . $this->id . ': ' . $e->getMessage(), [
-                'exception' => $e
-            ]);
-        }
     }
 
     /**

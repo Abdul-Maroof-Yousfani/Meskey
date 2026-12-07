@@ -73,6 +73,9 @@ class UtilityReportController extends Controller
             $this->saveItems($powerBreakdown, $request->input('items', []));
         });
 
+        // Utility Report made: with its Quality Check also done, the voucher goes to approval
+        \App\Services\Production\ProductionVoucherApprovalService::submitIfReady($voucher->id);
+
         return response()->json(['success' => 'Utility report created successfully.'], 201);
     }
 
@@ -117,6 +120,8 @@ class UtilityReportController extends Controller
             $powerBreakdown->items()->delete();
             $this->saveItems($powerBreakdown, $request->input('items', []));
         });
+
+        \App\Services\Production\ProductionVoucherApprovalService::submitIfReady($voucher->id);
 
         return response()->json(['success' => 'Utility report updated successfully.'], 200);
     }

@@ -41,6 +41,8 @@
                     'pending' => 'warning',
                     'reverted' => 'info',
                 ][$approval] ?? 'secondary';
+                // awaiting: approval starts after verification + Quality Check + Utility Report
+                $approvalLabel = $approval === 'awaiting' ? 'Approval not started' : ($approval === 'pending' ? 'Approval pending' : $approval);
             @endphp
 
             <tr class="pv-row">
@@ -115,7 +117,8 @@
                     @endif
                     @if ($approval)
                         <div class="mt-1">
-                            <span class="badge badge-{{ $approvalClass }} pv-approval text-capitalize" title="Approval status">{{ $approval }}</span>
+                            <span class="badge badge-{{ $approvalClass }} pv-approval text-capitalize"
+                                title="{{ $approval === 'awaiting' ? 'Goes to approval when the voucher is verified and its Quality Check and Utility Report are done' : 'Approval status' }}">{{ $approvalLabel }}</span>
                         </div>
                     @endif
                     <div class="mt-1">
@@ -143,7 +146,7 @@
                             onclick="openModal(this, '{{ route('production-voucher.analysis-qc-view', $voucher->id) }}', 'QC Checklist - {{ $voucher->prod_no }}', false, '50%')">
                             <i class="ft-check-square"></i>
                         </button>
-                        {{-- Edit / delete: edit permission, the user's plant, and not verified (a verified voucher is locked) --}}
+                        {{-- Edit / delete: edit permission, the user's plant, and not with the approvers / approved --}}
                         @if (\App\Services\Production\ProductionAccessService::canEditVoucher($voucher))
                             <button type="button" class="btn btn-outline-primary" title="Edit"
                                 onclick="window.location.href='{{ route('production-voucher.edit', $voucher->id) }}'">
@@ -153,8 +156,9 @@
                                 onclick="deletemodal('{{ route('production-voucher.destroy', $voucher->id) }}','{{ route('get.production-voucher') }}')">
                                 <i class="ft-trash-2"></i>
                             </button>
-                        @elseif ($voucher->isVerified())
-                            <button type="button" class="btn btn-outline-secondary" disabled title="Verified: it can no longer be changed">
+                        @elseif (\App\Services\Production\ProductionAccessService::isInApproval($voucher))
+                            <button type="button" class="btn btn-outline-secondary" disabled
+                                title="{{ $approval === 'approved' ? 'Approved: it can no longer be changed' : 'With the approvers: it can be changed after an approver reverts it' }}">
                                 <i class="ft-lock"></i>
                             </button>
                         @endif

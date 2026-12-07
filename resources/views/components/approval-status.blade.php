@@ -316,11 +316,14 @@
                                     <i class="fa fa-return me-2"></i>
                                     Revert Request
                                 </button>
-                                <button type="button" class="btn btn-danger w-50 fw-semibold"
-                                    onclick="confirmApproval('reject')">
-                                    <i class="fa fa-times me-2"></i>
-                                    Decline Request
-                                </button>
+                                {{-- No decline for records that only approve / revert (e.g. Production Voucher) --}}
+                                @if (!method_exists($model, 'approvalAllowsReject') || $model->approvalAllowsReject())
+                                    <button type="button" class="btn btn-danger w-50 fw-semibold"
+                                        onclick="confirmApproval('reject')">
+                                        <i class="fa fa-times me-2"></i>
+                                        Decline Request
+                                    </button>
+                                @endif
                             </div>
                         </form>
                     </div>

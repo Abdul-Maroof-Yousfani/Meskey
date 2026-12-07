@@ -109,6 +109,14 @@ class ApprovalController extends Controller
 
 
         if ($reqType == 'reject') {
+            // Some records (e.g. Production Voucher) can only be approved or reverted
+            if (method_exists($record, 'approvalAllowsReject') && !$record->approvalAllowsReject()) {
+                return response()->json([
+                    'error' => 'This record cannot be declined: approve it, or revert it for changes.',
+                    'message' => 'This record cannot be declined: approve it, or revert it for changes.',
+                ], 422);
+            }
+
             $record->am_change_made = 0;
             $record->save();
 
@@ -480,6 +488,14 @@ class ApprovalController extends Controller
         }
 
         $record = $modelClass::findOrFail($id);
+
+        // Some records (e.g. Production Voucher) can only be approved or reverted
+        if (method_exists($record, 'approvalAllowsReject') && !$record->approvalAllowsReject()) {
+            return response()->json([
+                'error' => 'This record cannot be declined: approve it, or revert it for changes.',
+                'message' => 'This record cannot be declined: approve it, or revert it for changes.',
+            ], 422);
+        }
 
         $statusCol = $approvalModule->approval_column ?? 'am_approval_status';
         $currentStatus = strtolower($record->$statusCol ?? '');
