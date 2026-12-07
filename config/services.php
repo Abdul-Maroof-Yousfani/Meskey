@@ -35,6 +35,7 @@ return [
         'url' => env('LIVE_DATABASE_BACKUP_URL', 'https://meskay.inplsoftwares.online/live-database-backup-file'),
         'secret' => env('LIVE_DB_BACKUP_SECRET'),
         'remote_secret' => env('DB_BACKUP_SECRET'),
+        'ca_bundle' => env('LIVE_DATABASE_CA_BUNDLE'),
     ],
 
 ];

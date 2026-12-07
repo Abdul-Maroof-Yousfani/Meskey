@@ -178,6 +178,11 @@ class DatabaseBackupController extends Controller
             'confirmation' => 'required|in:REPLACE DATABASE',
         ]);
 
+        return $this->restoreUploadedZip($request, $validated['backup_zip']);
+    }
+
+    private function restoreUploadedZip(Request $request, UploadedFile $uploadedZip)
+    {
         $lock = Cache::lock('db_backup_process_lock', 10800);
         if (!$lock->get()) {
             return $this->restoreResponse($request, false, 'A database backup or restore is already running. Please wait and try again.', 429);
@@ -200,7 +205,7 @@ class DatabaseBackupController extends Controller
             }
 
             $zip = new ZipArchive();
-            if ($zip->open($validated['backup_zip']->getRealPath()) !== true) {
+            if ($zip->open($uploadedZip->getRealPath()) !== true) {
                 throw new \RuntimeException('The uploaded file is not a valid ZIP archive.');
             }
 
@@ -309,11 +314,15 @@ class DatabaseBackupController extends Controller
         $request->validate(['confirmation' => 'required|in:REPLACE DATABASE']);
         $secret = (string) config('services.live_database_backup.secret');
         $url = (string) config('services.live_database_backup.url');
+        $caBundle = $this->locateLiveBackupCaBundle();
         if ($secret === '' || $url === '') {
             return $this->restoreResponse($request, false, 'Configure LIVE_DB_BACKUP_SECRET and LIVE_DATABASE_BACKUP_URL in the local .env file.', 503);
         }
         if (strtolower((string) parse_url($url, PHP_URL_SCHEME)) !== 'https') {
             return $this->restoreResponse($request, false, 'The live backup URL must use HTTPS.', 503);
+        }
+        if (!$caBundle) {
+            return $this->restoreResponse($request, false, 'PHP could not find a trusted CA bundle. Set LIVE_DATABASE_CA_BUNDLE in the local .env file.', 503);
         }
 
         $zipPath = tempnam(storage_path('app'), 'live-database-');
@@ -330,6 +339,7 @@ class DatabaseBackupController extends Controller
                     'Accept' => 'application/zip',
                     'X-Backup-Secret' => $secret,
                 ],
+                'verify' => $caBundle,
                 'sink' => $zipPath,
                 'connect_timeout' => 15,
                 'timeout' => 0,
@@ -360,10 +370,7 @@ class DatabaseBackupController extends Controller
             }
 
             $uploadedZip = new UploadedFile($zipPath, 'live-database-backup.zip', 'application/zip', UPLOAD_ERR_OK, true);
-            $request->files->set('backup_zip', $uploadedZip);
-            $request->merge(['confirmation' => 'REPLACE DATABASE']);
-
-            return $this->restoreDatabaseZip($request);
+            return $this->restoreUploadedZip($request, $uploadedZip);
         } catch (\Throwable $e) {
             Log::error('Live database pull failed: ' . $e->getMessage(), ['exception' => $e]);
 
@@ -497,6 +504,32 @@ class DatabaseBackupController extends Controller
             $path = trim((string) @shell_exec('which mysql 2>/dev/null'));
             if ($path !== '' && is_file($path)) {
                 return $path;
+            }
+        }
+
+        return null;
+    }
+
+    private function locateLiveBackupCaBundle(): ?string
+    {
+        $candidates = [
+            config('services.live_database_backup.ca_bundle'),
+            ini_get('curl.cainfo'),
+            ini_get('openssl.cafile'),
+            base_path('vendor/composer/ca-bundle/res/cacert.pem'),
+        ];
+
+        if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
+            foreach (['D:/wamp64/apps/phpmyadmin*/vendor/composer/ca-bundle/res/cacert.pem', 'C:/wamp64/apps/phpmyadmin*/vendor/composer/ca-bundle/res/cacert.pem'] as $pattern) {
+                $matches = glob($pattern) ?: [];
+                rsort($matches);
+                $candidates = array_merge($candidates, $matches);
+            }
+        }
+
+        foreach ($candidates as $candidate) {
+            if (is_string($candidate) && $candidate !== '' && is_file($candidate) && is_readable($candidate)) {
+                return $candidate;
             }
         }
 
