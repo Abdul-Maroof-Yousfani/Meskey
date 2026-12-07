@@ -442,6 +442,7 @@ Route::group(['middleware' => ['auth']], function () {
     // Database Backup Route
     Route::get('/download-database-zip', [DatabaseBackupController::class, 'downloadDatabaseZip'])->name('database.download-zip');
     Route::get('/download-db-zip', [DatabaseBackupController::class, 'downloadDatabaseZip'])->name('database.download-db-zip');
+    Route::post('/download-database-zip/file', [DatabaseBackupController::class, 'downloadDatabaseZipFile'])->name('database.download-zip.file');
 });
 
 Route::get('/migrate-refresh', function () {

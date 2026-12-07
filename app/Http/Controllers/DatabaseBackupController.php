@@ -7,26 +7,30 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use ZipArchive;
 
 class DatabaseBackupController extends Controller
 {
     use DumpsDatabase;
 
-    /**
-     * Download the live database backup as a compressed ZIP file safely.
-     * Guaranteed zero-lock, read-only, non-blocking on live production data.
-     *
-     * @param Request $request
-     * @return BinaryFileResponse|\Illuminate\Http\JsonResponse
-     */
+    /** Show progress while the browser requests the generated backup. */
     public function downloadDatabaseZip(Request $request)
     {
-        // How to Use on Live
-        // Logged in as Super Admin: Visit /download-database-zip in your browser.
-        // Automated/External script: Add DB_BACKUP_SECRET=your_secret_passphrase to your .env and visit:
-        // https://your-domain.com/download-database-zip?token=your_secret_passphrase
+        if (!$this->isAuthorized($request)) {
+            abort(403, 'Unauthorized access. Please log in as Super Admin or provide a valid backup secret token (?token=...).');
+        }
+
+        return view('management.acl.backup.download-progress', [
+            'downloadUrl' => route('database.download-zip.file', $request->only(['token', 'secret', 'key'])),
+            'dashboardUrl' => route('home'),
+        ]);
+    }
+
+    /** Generate and return the live database backup ZIP. */
+    public function downloadDatabaseZipFile(Request $request)
+    {
+        // Browser users should open /download-database-zip for the progress page.
+        // Automated clients can POST to this endpoint with the configured backup secret.
 
         // 1. Authorization check for live production safety
         if (!$this->isAuthorized($request)) {
@@ -39,7 +43,7 @@ class DatabaseBackupController extends Controller
             return response()->json([
                 'status' => 'busy',
                 'message' => 'Another backup process is currently in progress. Please wait a few moments and try again.',
-            ], 429);
+            ], 429)->header('Retry-After', '5');
         }
 
         // Increase limits safely for background streaming
