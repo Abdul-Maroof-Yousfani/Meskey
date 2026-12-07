@@ -78,6 +78,56 @@
 </div>
 
 <div id="cdPrintArea">
+    @if(!$item)
+        {{-- Custom request: details saved on the request itself --}}
+        <div class="cd-card">
+            <h6 class="cd-card-head"><span><i class="ft-file-text mr-1"></i> Fumigation Request</span></h6>
+            <div class="cd-card-body">
+                <table class="table table-bordered cd-info mb-0">
+                    <tr>
+                        <td width="18%"><strong>Request No:</strong></td>
+                        <td width="32%">{{ $fumigationRequest->request_no ?? '-' }}</td>
+                        <td width="18%"><strong>Request Date:</strong></td>
+                        <td width="32%">{{ $fumigationRequest->request_date ? $fumigationRequest->request_date->format('d-m-Y') : '-' }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Location:</strong></td>
+                        <td>{{ $fumigationRequest->location->name ?? '-' }}</td>
+                        <td><strong>Sub Location:</strong></td>
+                        <td>{{ $fumigationRequest->sub_location->name ?? '-' }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Gala:</strong></td>
+                        <td>{{ $fumigationRequest->gala->name ?? '-' }}</td>
+                        <td><strong>Commodity:</strong></td>
+                        <td>{{ $fumigationRequest->commodity->name ?? '-' }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>QTY:</strong></td>
+                        <td>
+                            @if($fumigationRequest->qty !== null)
+                                {{ number_format($fumigationRequest->qty / 1000, 2) }} MT
+                                ({{ number_format($fumigationRequest->qty, 2) }} kgs)
+                            @else
+                                -
+                            @endif
+                        </td>
+                        <td><strong>Requested By:</strong></td>
+                        <td>
+                            {{ $fumigationRequest->createdBy->name ?? '-' }}
+                            @if($fumigationRequest->created_at)
+                                <br><small class="text-muted">{{ $fumigationRequest->created_at->format('d-m-Y h:i A') }}</small>
+                            @endif
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Remarks:</strong></td>
+                        <td colspan="3">{{ $fumigationRequest->remarks ?: '-' }}</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    @else
     <div class="cd-card">
     <h6 class="cd-card-head cd-card-toggle is-collapsed" role="button" tabindex="0">
         <span><i class="ft-file-text mr-1"></i> Job Order Raw Material QC</span>
@@ -152,6 +202,7 @@
     </div>
     </div>
     </div>
+    @endif
 </div>
 
 <script>
@@ -168,12 +219,11 @@
 </script>
 
 @if(!empty($generate))
-    <form action="{{ route('fumigation.compliance-decision.store') }}" method="POST" id="ajaxSubmit"
+    <form action="{{ route('fumigation.request.work-order.store') }}" method="POST" id="ajaxSubmit"
         class="cd-generate mt-3" autocomplete="off">
         @csrf
-        <input type="hidden" id="listRefresh" value="{{ route('get.fumigation.compliance-decision') }}">
-        <input type="hidden" name="reference_type" value="{{ get_class($item) }}">
-        <input type="hidden" name="reference_id" value="{{ $item->id }}">
+        <input type="hidden" id="listRefresh" value="{{ route('get.fumigation.request') }}">
+        <input type="hidden" name="fumigation_request_id" value="{{ $fumigationRequest->id }}">
 
         <h6 class="mb-2"><strong>Generate Job Order</strong></h6>
         <div class="row">
@@ -260,7 +310,7 @@
         </div>
         <div class="row">
             <div class="col-12 text-right">
-                <button type="submit" class="btn btn-primary" id="saveComplianceDecision">
+                <button type="submit" class="btn btn-primary" id="saveFumigationWorkOrder">
                     Save
                 </button>
             </div>
@@ -270,7 +320,7 @@
     <script>
         // New number whenever the date changes (the final number is made again on save)
         $('#work_order_date').on('change', function () {
-            $.get(@json(route('fumigation.compliance-decision.work-order-number')), { work_order_date: $(this).val() })
+            $.get(@json(route('fumigation.request.work-order-number')), { work_order_date: $(this).val() })
                 .done(function (res) {
                     if (res.success) $('#work_order_no').val(res.work_order_no);
                 });

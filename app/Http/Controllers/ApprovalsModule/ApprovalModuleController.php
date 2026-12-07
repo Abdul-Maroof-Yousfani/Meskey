@@ -170,6 +170,10 @@ class ApprovalModuleController extends Controller
                 'value' => 'App\Models\Production\ProductionVoucher',
                 'label' => 'Milling Production Voucher'
             ],
+            [
+                'value' => 'App\Models\Fumigation\FumigationWorkOrder',
+                'label' => 'Fumigation Exposure Alert'
+            ],
         ];
 
         $availableModels = collect($allModels)->reject(function ($model) use ($usedModels) {

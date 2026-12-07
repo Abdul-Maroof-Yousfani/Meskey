@@ -49,7 +49,7 @@ class ExportSodaFieldController extends Controller
     public function create(): View
     {
         $users = Customer::get();
-        $products = Product::where('status', 1)->where('product_type','finish_good')->get();
+        $products = Product::where('status', 'active')->where('product_type','finish_good')->get();
         $bagPackings = BagPacking::where('status', 1)->get();
         $incoterms = IncoTerm::where('status', 1)->get();
         $modeofterms = ModeOfTerm::where('status', 1)->get();
@@ -167,7 +167,7 @@ class ExportSodaFieldController extends Controller
         $exportSodaField = ExportSodaField::with(['product', 'buyer', 'packingItems', 'incoterm', 'modeOfTerm'])->findOrFail($id);
 
         $users = Customer::get();
-        $products = Product::where('status', 1)->get();
+        $products = Product::where('status', 'active')->get();
         $bagPackings = BagPacking::where('status', 1)->get();
         $incoterms = IncoTerm::where('status', 1)->get();
         $modeofterms = ModeOfTerm::where('status', 1)->get();
@@ -181,7 +181,7 @@ class ExportSodaFieldController extends Controller
         $exportSodaField = ExportSodaField::with('packingItems')->findOrFail($id);
 
         $users = Customer::get();
-        $products = Product::where('status', 1)->get();
+        $products = Product::where('status', 'active')->get();
         $bagPackings = BagPacking::where('status', 1)->get();
         $incoterms = IncoTerm::where('status', 1)->get();
         $modeofterms = ModeOfTerm::where('status', 1)->get();

@@ -18,10 +18,11 @@
     </thead>
     <tbody>
         @forelse ($workOrders as $wo)
-            @php $ref = $wo->reference; @endphp
+            @php $req = $wo->fumigationRequest; $ref = $req?->reference; @endphp
             <tr>
                 <td>
                     <strong>{{ $wo->work_order_no }}</strong>
+                    @include('management.fumigation.partials.work_order_links')
                     @if($wo->review)
                         <br><small class="text-muted" title="{{ $wo->review }}">{{ \Illuminate\Support\Str::limit($wo->review, 40) }}</small>
                     @endif
@@ -33,9 +34,9 @@
                         <br><span class="badge badge-primary">{{ $ref->qc->jobOrder->job_order_no }}</span>
                     @endif
                 </td>
-                <td>{{ $ref->product->name ?? '-' }}</td>
-                <td>{{ $ref->arrivalLocation->name ?? '-' }}</td>
-                <td>{{ $ref->arrivalSubLocation->name ?? '-' }}</td>
+                <td>{{ $req?->commodity?->name ?? '-' }}</td>
+                <td>{{ $req?->sub_location?->name ?? '-' }}</td>
+                <td>{{ $req?->gala?->name ?? '-' }}</td>
                 <td>
                     @if($wo->fumigation_by === 'external')
                         <span class="badge badge-warning">External</span>
@@ -66,16 +67,25 @@
                     <span class="badge {{ $statusClass }}">{{ ucfirst($wo->status ?? 'pending') }}</span>
                 </td>
                 <td>
-                    @if($wo->status === 'completed')
-                        <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="Completed work order cannot be edited">
-                            <i class="ft-edit"></i> Edit
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-outline-info" title="View"
+                            onclick="openModal(this,'{{ route('fumigation.work-order.show', $wo->id) }}','View Work Order',true,'90%')">
+                            <i class="ft-eye"></i> View
                         </button>
-                    @else
-                        <button type="button" class="btn btn-sm btn-outline-primary" title="Edit"
-                            onclick="openModal(this,'{{ route('fumigation.work-order.edit', $wo->id) }}','Edit Work Order',false,'90%')">
-                            <i class="ft-edit"></i> Edit
-                        </button>
-                    @endif
+                        {{-- Edit only with the manage permission --}}
+                        @if($canManage)
+                            @if($wo->status === 'completed')
+                                <button type="button" class="btn btn-outline-secondary" disabled title="Completed work order cannot be edited">
+                                    <i class="ft-edit"></i> Edit
+                                </button>
+                            @else
+                                <button type="button" class="btn btn-outline-primary" title="Edit"
+                                    onclick="openModal(this,'{{ route('fumigation.work-order.edit', $wo->id) }}','Edit Work Order',false,'90%')">
+                                    <i class="ft-edit"></i> Edit
+                                </button>
+                            @endif
+                        @endif
+                    </div>
                 </td>
             </tr>
         @empty

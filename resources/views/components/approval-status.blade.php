@@ -306,18 +306,23 @@
                                     formaction="{{ route('approval.reject', ['modelType' => class_basename($model), 'id' => $model->id]) }}">
                                 </button>
 
-                                <button type="button" class="btn btn-success w-50 fw-semibold"
-                                    onclick="confirmApproval('approve')">
-                                    <i class="fa fa-check me-2"></i>
-                                    Grant Approval
-                                </button>
-                                <button type="button" class="btn btn-primary w-50 fw-semibold"
-                                    onclick="confirmApproval('revert')">
-                                    <i class="fa fa-return me-2"></i>
-                                    Revert Request
-                                </button>
+                                {{-- Buttons can be hidden per page via :hide-buttons="['reject']" --}}
+                                @unless (in_array('approve', $hideButtons))
+                                    <button type="button" class="btn btn-success w-50 fw-semibold"
+                                        onclick="confirmApproval('approve')">
+                                        <i class="fa fa-check me-2"></i>
+                                        Grant Approval
+                                    </button>
+                                @endunless
+                                @unless (in_array('revert', $hideButtons))
+                                    <button type="button" class="btn btn-primary w-50 fw-semibold"
+                                        onclick="confirmApproval('revert')">
+                                        <i class="fa fa-return me-2"></i>
+                                        Revert Request
+                                    </button>
+                                @endunless
                                 {{-- No decline for records that only approve / revert (e.g. Production Voucher) --}}
-                                @if (!method_exists($model, 'approvalAllowsReject') || $model->approvalAllowsReject())
+                                @if (!in_array('reject', $hideButtons) && (!method_exists($model, 'approvalAllowsReject') || $model->approvalAllowsReject()))
                                     <button type="button" class="btn btn-danger w-50 fw-semibold"
                                         onclick="confirmApproval('reject')">
                                         <i class="fa fa-times me-2"></i>

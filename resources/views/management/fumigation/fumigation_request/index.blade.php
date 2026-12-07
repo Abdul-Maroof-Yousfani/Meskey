@@ -1,14 +1,22 @@
 @extends('management.layouts.master')
 @section('title')
-    Compliance Decision
+    Fumigation Request
 @endsection
 @section('content')
     <div class="content-wrapper">
         <section id="extended">
             <div class="row w-100 mx-auto">
-                <div class="col-12">
-                    <h2 class="page-title">Compliance Decision</h2>
+                <div class="col-6">
+                    <h2 class="page-title">Fumigation Request</h2>
                 </div>
+                @if($canCreate)
+                    <div class="col-6 text-right">
+                        <button type="button" class="btn btn-primary position-relative"
+                            onclick="openModal(this,'{{ route('fumigation.request.create') }}','Create Fumigation Request',false,'60%')">
+                            Create Request
+                        </button>
+                    </div>
+                @endif
             </div>
             <div class="row">
                 <div class="col-12">
@@ -43,12 +51,13 @@
                                 <table class="table m-0">
                                     <thead>
                                         <tr>
-                                            <th>QC No</th>
+                                            <th>QC / Request No</th>
                                             <th>Date</th>
                                             <th>Job Order</th>
                                             <th>Commodity</th>
                                             <th>Location</th>
                                             <th>Sub Location</th>
+                                            <th>Gala</th>
                                             <th class="text-right">Sugg. QTY (kgs)</th>
                                             <th class="text-right">%</th>
                                             <th>Actions</th>
@@ -67,7 +76,7 @@
 @section('script')
     <script>
         $(document).ready(function () {
-            filterationCommon(`{{ route('get.fumigation.compliance-decision') }}`)
+            filterationCommon(`{{ route('get.fumigation.request') }}`)
         });
 
         // "No" = fumigation of the row will not be done: confirm, save, reload the list

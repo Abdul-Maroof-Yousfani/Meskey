@@ -1,16 +1,21 @@
 @php
-    $ref = $workOrder->reference;
+    $req = $workOrder->fumigationRequest;
+    $ref = $req?->reference;
     $inventoryLabels = ['own' => 'Own Inventory', 'fumigation_company' => 'Fumigation Company Inventory'];
     // Saved item rows, or one empty row to start with
     $itemRows = $workOrder->items->isNotEmpty()
         ? $workOrder->items->map(fn ($i) => ['item_id' => $i->item_id, 'quantity' => $i->quantity])->all()
         : [['item_id' => null, 'quantity' => null]];
+    // View button (view permission): same popup, nothing editable, no Save
+    $readOnly = $readOnly ?? false;
 @endphp
 
 <form action="{{ route('fumigation.work-order.update', $workOrder->id) }}" method="POST" id="ajaxSubmit" autocomplete="off">
     @csrf
     @method('PUT')
     <input type="hidden" id="listRefresh" value="{{ route('get.fumigation.work-order') }}">
+    @include('management.fumigation.partials.work_order_chain')
+    <fieldset @disabled($readOnly)>
     <h6 class="header-heading-sepration">Work Order Details</h6>
     <div class="row">
         <div class="col-md-3">
@@ -42,26 +47,26 @@
         <div class="col-md-3">
             <div class="form-group">
                 <label>Commodity</label>
-                <input type="text" class="form-control" value="{{ $ref->product->name ?? '-' }}" disabled>
+                <input type="text" class="form-control" value="{{ $req?->commodity?->name ?? '-' }}" disabled>
             </div>
         </div>
         <div class="col-md-3">
             <div class="form-group">
                 <label>Location</label>
-                <input type="text" class="form-control" value="{{ $ref->arrivalLocation->name ?? '-' }}" disabled>
+                <input type="text" class="form-control" value="{{ $req?->sub_location?->name ?? '-' }}" disabled>
             </div>
         </div>
         <div class="col-md-3">
             <div class="form-group">
                 <label>Sub Location</label>
-                <input type="text" class="form-control" value="{{ $ref->arrivalSubLocation->name ?? '-' }}" disabled>
+                <input type="text" class="form-control" value="{{ $req?->gala?->name ?? '-' }}" disabled>
             </div>
         </div>
         <div class="col-md-3">
             <div class="form-group">
                 <label>Sugg. QTY (kgs)</label>
                 <input type="text" class="form-control"
-                    value="{{ isset($ref->suggested_quantity) ? number_format($ref->suggested_quantity, 2) : '-' }}" disabled>
+                    value="{{ $req?->qty !== null ? number_format($req->qty, 2) : '-' }}" disabled>
             </div>
         </div>
 
@@ -206,18 +211,23 @@
                 </tbody>
             </table>
         </div>
-        <div class="text-right mb-3">
-            <button type="button" class="btn btn-sm btn-success" id="woItemAddMore">
-                <i class="ft-plus mr-1"></i> Add More
-            </button>
-        </div>
+        @unless($readOnly)
+            <div class="text-right mb-3">
+                <button type="button" class="btn btn-sm btn-success" id="woItemAddMore">
+                    <i class="ft-plus mr-1"></i> Add More
+                </button>
+            </div>
+        @endunless
     </div>
+    </fieldset>
 
-    <div class="row">
-        <div class="col-12 text-right">
-            <button type="submit" class="btn btn-primary" id="saveWorkOrderStatus">Save</button>
+    @unless($readOnly)
+        <div class="row">
+            <div class="col-12 text-right">
+                <button type="submit" class="btn btn-primary" id="saveWorkOrderStatus">Save</button>
+            </div>
         </div>
-    </div>
+    @endunless
 </form>
 
 <script>

@@ -25,8 +25,11 @@ class JobOrderRawMaterialQcItem extends Model
         'fumigation_decided_at'
     ];
 
-    /** Compliance Decision "No": fumigation of this row will not be done. */
-    public const FUMIGATION_DECISION_NO = 'no';
+    protected static function booted()
+    {
+        // Every RM QC row goes to fumigation_requests (model + id), the Fumigation Request list
+        static::created(fn (self $item) => \App\Models\Fumigation\FumigationRequest::forRmQcItem($item));
+    }
 
     protected $casts = [
         'fumigation_required' => 'boolean',
@@ -58,10 +61,10 @@ class JobOrderRawMaterialQcItem extends Model
         return $this->belongsTo(\App\Models\Master\ArrivalLocation::class, 'arrival_location_id');
     }
 
-    /** Fumigation work order generated from this row (Compliance Decision). */
-    public function fumigationWorkOrder()
+    /** Fumigation request of this row (work orders hang on the request). */
+    public function fumigationRequest()
     {
-        return $this->morphOne(\App\Models\Fumigation\FumigationWorkOrder::class, 'reference', 'reference_type', 'reference_id');
+        return $this->morphOne(\App\Models\Fumigation\FumigationRequest::class, 'reference', 'reference_type', 'reference_id');
     }
 
     public function parameters()

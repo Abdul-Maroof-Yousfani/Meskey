@@ -64,7 +64,7 @@ class ExportOrderController extends Controller
 
     public function create(): View
     {
-        $products = Product::where('status', 1)->where('product_type','finish_good')->get();
+        $products = Product::where('status', 'active')->where('product_type','finish_good')->get();
         $bagTypes = BagType::where('status', 1)->get();
         $bagPackings = BagPacking::where('status', 1)->get();
         $brands = Brands::where('status', 1)->get();
