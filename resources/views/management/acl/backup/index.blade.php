@@ -44,6 +44,12 @@
                             Add them in Manage Company &gt; Edit &gt; Company Settings, in the group "backup".
                         </div>
                     @endif
+                    @if (session('status'))
+                        <div class="alert alert-success">{{ session('status') }}</div>
+                    @endif
+                    @if ($errors->has('backup_zip'))
+                        <div class="alert alert-danger">{{ $errors->first('backup_zip') }}</div>
+                    @endif
                     <div class="card bk-info-card">
                         <div class="card-body">
                             <div class="show-mobile tkc-grid bk-info">
@@ -106,6 +112,59 @@
                             @endif
                         </div>
                     </div>
+
+                    @if (app()->isLocal() && $canManage)
+                        <div class="card mt-3">
+                            <div class="card-header">
+                                <h5 class="mb-0">Replace Local Database</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="alert alert-danger">
+                                    This replaces the current local database schema and data. Only use a trusted ZIP backup.
+                                    This action is available only in the local environment.
+                                </div>
+                                <div class="d-flex flex-wrap mb-3" style="gap: 8px;">
+                                    <button id="updateDatabaseFromLive" type="button" class="btn btn-danger"
+                                        data-url="{{ route('database.update-from-live') }}" {{ $liveUpdateConfigured ? '' : 'disabled' }}>
+                                        <i class="ft-refresh-cw mr-1"></i> Update from Live Server
+                                    </button>
+                                    <a class="btn btn-outline-primary" href="https://meskay.inplsoftwares.online/download-database-zip" target="_blank" rel="noopener noreferrer">
+                                        <i class="ft-download mr-1"></i> Download from Live Project
+                                    </a>
+                                    <a class="btn btn-outline-secondary" href="https://meskay.inplsoftwares.online/dashboard" target="_blank" rel="noopener noreferrer">
+                                        <i class="ft-external-link mr-1"></i> Open Live Dashboard
+                                    </a>
+                                </div>
+                                @unless ($liveUpdateConfigured)
+                                    <p class="small text-warning">Set LIVE_DB_BACKUP_SECRET in local .env and DB_BACKUP_SECRET on the live server to enable automatic update.</p>
+                                @endunless
+                                <form id="databaseRestoreForm" action="{{ route('database.restore-zip') }}" method="POST" enctype="multipart/form-data">
+                                    @csrf
+                                    <div class="form-group">
+                                        <label for="restoreBackupZip">Backup ZIP</label>
+                                        <input id="restoreBackupZip" class="form-control-file" type="file" name="backup_zip" accept=".zip,application/zip" required>
+                                        <small class="form-text text-muted">Choose a ZIP containing exactly one SQL dump at its root (maximum upload: 1 GB).</small>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="restoreConfirmation">Type REPLACE DATABASE to confirm</label>
+                                        <input id="restoreConfirmation" class="form-control" type="text" name="confirmation" autocomplete="off" required>
+                                    </div>
+                                    <button id="restoreDatabaseButton" class="btn btn-danger" type="submit">
+                                        <i class="ft-upload mr-1"></i> Update Database
+                                    </button>
+                                </form>
+                                <div id="databaseRestoreProgress" class="mt-3" role="status" aria-live="polite" hidden>
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <span id="databaseRestoreStatus">Uploading backup...</span>
+                                        <span id="databaseRestorePercent">0%</span>
+                                    </div>
+                                    <div class="progress" style="height: 10px; overflow: hidden;">
+                                        <div id="databaseRestoreBar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" aria-valuemin="0" aria-valuemax="100" style="width: 0%;"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
 
                     <div class="card">
                         <div class="card-header">
@@ -183,6 +242,131 @@
             $('.backup-action').on('click', function() {
                 post($(this).data('url'), {}, $(this), function() {
                     filterationCommon(listUrl);
+                });
+            });
+
+            $('#databaseRestoreForm').on('submit', function(event) {
+                event.preventDefault();
+                const form = this;
+                const $button = $('#restoreDatabaseButton');
+                const $progress = $('#databaseRestoreProgress').prop('hidden', false);
+                const $bar = $('#databaseRestoreBar').css('width', '0%').removeClass('is-indeterminate');
+                const $status = $('#databaseRestoreStatus');
+                const $percent = $('#databaseRestorePercent');
+
+                if ($('#restoreConfirmation').val() !== 'REPLACE DATABASE') {
+                    toastr.error('Type REPLACE DATABASE exactly to continue.');
+                    return;
+                }
+
+                $button.prop('disabled', true);
+                $status.text('Uploading backup ZIP...');
+                $percent.text('0%');
+
+                const request = new XMLHttpRequest();
+                request.open('POST', form.action);
+                request.setRequestHeader('Accept', 'application/json');
+                request.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                request.upload.addEventListener('progress', function(progressEvent) {
+                    if (!progressEvent.lengthComputable) return;
+                    const percent = Math.floor(progressEvent.loaded / progressEvent.total * 100);
+                    $bar.css('width', percent + '%').attr('aria-valuenow', percent);
+                    $percent.text(percent + '%');
+                    if (percent >= 100) {
+                        $status.text('Upload complete. Replacing local database...');
+                        $bar.addClass('is-indeterminate');
+                        $percent.text('Importing');
+                    }
+                });
+                request.addEventListener('load', function() {
+                    let response = {};
+                    try { response = JSON.parse(request.responseText); } catch (error) {}
+                    if (request.status >= 200 && request.status < 300 && response.success) {
+                        $bar.removeClass('is-indeterminate').css('width', '100%').attr('aria-valuenow', 100);
+                        $status.text(response.message || 'Database replaced successfully.');
+                        $percent.text('Complete');
+                        $button.prop('disabled', true).html('<i class="ft-check mr-1"></i> Database replaced');
+                        return;
+                    }
+
+                    const validationMessage = response.errors && response.errors.backup_zip
+                        ? response.errors.backup_zip[0]
+                        : null;
+                    $status.text(response.message || validationMessage || 'Database restore failed.');
+                    $percent.text('Failed');
+                    $bar.removeClass('is-indeterminate').addClass('bg-danger');
+                    $button.prop('disabled', false);
+                });
+                request.addEventListener('error', function() {
+                    $status.text('Could not reach the server. Check the connection and try again.');
+                    $percent.text('Failed');
+                    $bar.removeClass('is-indeterminate').addClass('bg-danger');
+                    $button.prop('disabled', false);
+                });
+                request.send(new FormData(form));
+            });
+
+            $('#updateDatabaseFromLive').on('click', function() {
+                const button = this;
+                const $button = $(button);
+                const confirmation = $('#restoreConfirmation').val();
+                if (confirmation !== 'REPLACE DATABASE') {
+                    toastr.error('Type REPLACE DATABASE above to confirm the live update.');
+                    $('#restoreConfirmation').trigger('focus');
+                    return;
+                }
+
+                Swal.fire({
+                    title: 'Update local database from live?',
+                    text: 'The current local data will be replaced. A private safety copy is created first.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Update database',
+                    confirmButtonColor: '#c0392b'
+                }).then(function(result) {
+                    if (!result.isConfirmed) return;
+
+                    const $progress = $('#databaseRestoreProgress').prop('hidden', false);
+                    const $bar = $('#databaseRestoreBar').removeClass('bg-danger').addClass('is-indeterminate').css('width', '35%');
+                    const $status = $('#databaseRestoreStatus');
+                    const $percent = $('#databaseRestorePercent');
+                    $button.prop('disabled', true);
+                    $('#restoreDatabaseButton').prop('disabled', true);
+                    $status.text('Connecting to live project and downloading database...');
+                    $percent.text('Working');
+
+                    const request = new XMLHttpRequest();
+                    request.open('POST', $button.data('url'));
+                    request.setRequestHeader('Accept', 'application/json');
+                    request.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                    request.addEventListener('load', function() {
+                        let response = {};
+                        try { response = JSON.parse(request.responseText); } catch (error) {}
+                        if (request.status >= 200 && request.status < 300 && response.success) {
+                            $bar.removeClass('is-indeterminate').css('width', '100%').attr('aria-valuenow', 100);
+                            $status.text(response.message || 'Local database updated from live.');
+                            $percent.text('Complete');
+                            $button.html('<i class="ft-check mr-1"></i> Updated from Live');
+                            return;
+                        }
+
+                        $status.text(response.message || 'The live database update failed.');
+                        $percent.text('Failed');
+                        $bar.removeClass('is-indeterminate').addClass('bg-danger');
+                        $button.prop('disabled', false);
+                        $('#restoreDatabaseButton').prop('disabled', false);
+                    });
+                    request.addEventListener('error', function() {
+                        $status.text('Could not reach the local server. Try again.');
+                        $percent.text('Failed');
+                        $bar.removeClass('is-indeterminate').addClass('bg-danger');
+                        $button.prop('disabled', false);
+                        $('#restoreDatabaseButton').prop('disabled', false);
+                    });
+                    request.send(new URLSearchParams({
+                        _token: $('#databaseRestoreForm input[name="_token"]').val(),
+                        confirmation: confirmation
+                    }));
                 });
             });
 

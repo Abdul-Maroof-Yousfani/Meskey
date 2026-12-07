@@ -35,6 +35,7 @@ class BackupController extends Controller
             'canManage' => BackupSettings::canManage(),
             'missing' => $settings->missing(),
             'authorizeUrl' => $settings->has('dropbox_app_key') ? $dropbox->authorizeUrl() : null,
+            'liveUpdateConfigured' => (string) config('services.live_database_backup.secret') !== '',
         ]);
     }
 

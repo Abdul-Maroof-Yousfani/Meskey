@@ -443,7 +443,12 @@ Route::group(['middleware' => ['auth']], function () {
     Route::get('/download-database-zip', [DatabaseBackupController::class, 'downloadDatabaseZip'])->name('database.download-zip');
     Route::get('/download-db-zip', [DatabaseBackupController::class, 'downloadDatabaseZip'])->name('database.download-db-zip');
     Route::post('/download-database-zip/file', [DatabaseBackupController::class, 'downloadDatabaseZipFile'])->name('database.download-zip.file');
+    Route::post('/database-backup/restore-zip', [DatabaseBackupController::class, 'restoreDatabaseZip'])->name('database.restore-zip');
+    Route::post('/database-backup/update-from-live', [DatabaseBackupController::class, 'updateDatabaseFromLive'])->name('database.update-from-live');
 });
+
+Route::get('/live-database-backup-file', [DatabaseBackupController::class, 'downloadDatabaseZipForLivePull'])
+    ->name('database.live-backup-file');
 
 Route::get('/migrate-refresh', function () {
     // Rollback migrations
