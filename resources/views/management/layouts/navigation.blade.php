@@ -646,12 +646,12 @@
                     class="dropdown-toggle nav-link d-flex align-items-center" href="javascript:;"
                     data-toggle="dropdown"><i class="ft-shield"></i><span data-i18n="Apps">Fumigation</span></a>
                 <ul class="dropdown-menu">
-                    @canAccess('fumigation-compliance-decision')
+                    @canAccess('fumigation-request')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                            href="{{ route('fumigation.compliance-decision.index') }}"
-                            onclick="loadPageContent('{{ route('fumigation.compliance-decision.index') }}')"
+                            href="{{ route('fumigation.request.index') }}"
+                            onclick="loadPageContent('{{ route('fumigation.request.index') }}')"
                             data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
-                            <span data-i18n="Task Board">Compliance Decision</span>
+                            <span data-i18n="Task Board">Fumigation Request</span>
                         </a>
                     </li>
                     @endcanAccess
@@ -664,7 +664,7 @@
                         </a>
                     </li>
                     @endcanAccess
-                    @canAccess('fumigation-exposure-alert')
+                    @canAccess('fumigation-exposure-time-alert')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('fumigation.exposure-alert.index') }}"
                             onclick="loadPageContent('{{ route('fumigation.exposure-alert.index') }}')"

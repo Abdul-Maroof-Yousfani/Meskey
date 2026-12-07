@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Fumigation;
 
 use App\Http\Controllers\Controller;
+use App\Models\Fumigation\FumigationRequest;
 use App\Models\Fumigation\FumigationWorkOrder;
 use App\Models\Product;
-use App\Models\Production\JobOrder\JobOrderRawMaterialQcItem;
-use Illuminate\Database\Eloquent\Relations\MorphTo;
+use App\Traits\ChecksViewManagePermission;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,28 +14,30 @@ use Illuminate\Validation\Rule;
 
 class WorkOrderController extends Controller
 {
+    use ChecksViewManagePermission;
+
+    // View: list + View popup; manage: also Edit (status / completion)
+    protected const VIEW_PERMISSION = 'view_fumigation_work_order';
+    protected const MANAGE_PERMISSION = 'manage_fumigation_work_order';
+
     public function index()
     {
+        $this->authorizeView();
+
         return view('management.fumigation.work_order.index');
     }
 
-    /** Work orders generated from Compliance Decision. */
+    /** Work orders generated from Fumigation Request. */
     public function getList(Request $request)
     {
-        $query = FumigationWorkOrder::with([
+        $this->authorizeView();
+
+        $query = FumigationWorkOrder::with(array_merge([
             'fumigationCompany:id,name',
-            'reference' => function (MorphTo $morphTo) {
-                $morphTo->morphWith([
-                    JobOrderRawMaterialQcItem::class => [
-                        'qc:id,qc_no,job_order_id',
-                        'qc.jobOrder:id,job_order_no',
-                        'product:id,name',
-                        'arrivalLocation:id,name',
-                        'arrivalSubLocation:id,name',
-                    ],
-                ]);
-            },
-        ]);
+            'parentWorkOrder:id,work_order_no',
+            'childWorkOrders:id,parent_work_order_id,work_order_no',
+            'fumigationRequest',
+        ], FumigationRequest::detailRelations('fumigationRequest.')));
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -44,10 +46,7 @@ class WorkOrderController extends Controller
                     ->orWhere('fumigation_type', 'like', "%{$search}%")
                     ->orWhere('dosage', 'like', "%{$search}%")
                     ->orWhereHas('fumigationCompany', fn ($c) => $c->where('name', 'like', "%{$search}%"))
-                    ->orWhereHasMorph('reference', [JobOrderRawMaterialQcItem::class], function ($item) use ($search) {
-                        $item->whereHas('qc', fn ($qc) => $qc->where('qc_no', 'like', "%{$search}%"))
-                            ->orWhereHas('product', fn ($p) => $p->where('name', 'like', "%{$search}%"));
-                    });
+                    ->orWhereHas('fumigationRequest', fn ($r) => $r->search($search));
             });
         }
 
@@ -56,45 +55,64 @@ class WorkOrderController extends Controller
             ->paginate(request('per_page', 25))
             ->withQueryString();
 
-        return view('management.fumigation.work_order.getList', compact('workOrders'));
+        $canManage = $this->canManage();
+
+        return view('management.fumigation.work_order.getList', compact('workOrders', 'canManage'));
+    }
+
+    /** Same popup as edit, read only (completed work orders too). */
+    public function show($id)
+    {
+        $this->authorizeView();
+
+        $workOrder = $this->findWithDetails($id);
+        $items = $this->itemOptions();
+        $readOnly = true;
+
+        return view('management.fumigation.work_order.edit', compact('workOrder', 'items', 'readOnly'));
     }
 
     /** Work order details (read only) + status; on "completed" the completion / exposure inputs. */
     public function edit($id)
     {
-        $workOrder = FumigationWorkOrder::with([
-            'fumigationCompany:id,name',
-            'items',
-            'reference' => function (MorphTo $morphTo) {
-                $morphTo->morphWith([
-                    JobOrderRawMaterialQcItem::class => [
-                        'qc:id,qc_no,qc_date,job_order_id',
-                        'qc.jobOrder:id,job_order_no',
-                        'product:id,name',
-                        'arrivalLocation:id,name',
-                        'arrivalSubLocation:id,name',
-                    ],
-                ]);
-            },
-        ])->findOrFail($id);
+        $this->authorizeManage();
+
+        $workOrder = $this->findWithDetails($id);
 
         if ($workOrder->status === 'completed') {
             return '<div class="alert alert-warning">Work order <strong>' . e($workOrder->work_order_no)
                 . '</strong> is completed and cannot be edited.</div>';
         }
 
-        // Items for the line items (fumigation material is kept as general items)
-        $items = Product::where('product_type', 'general_items')
+        $items = $this->itemOptions();
+        $readOnly = false;
+
+        return view('management.fumigation.work_order.edit', compact('workOrder', 'items', 'readOnly'));
+    }
+
+    private function findWithDetails($id): FumigationWorkOrder
+    {
+        return FumigationWorkOrder::with(array_merge([
+            'fumigationCompany:id,name',
+            'items',
+            'fumigationRequest',
+        ], FumigationRequest::detailRelations('fumigationRequest.')))->findOrFail($id);
+    }
+
+    /** Items for the line items (fumigation material is kept as general items). */
+    private function itemOptions()
+    {
+        return Product::where('product_type', 'general_items')
             ->where('status', 'active')
             ->orderBy('name')
             ->get(['id', 'name']);
-
-        return view('management.fumigation.work_order.edit', compact('workOrder', 'items'));
     }
 
     /** Save the status; on "completed" also the completion, exposure, dosage and items used. */
     public function update(Request $request, $id)
     {
+        $this->authorizeManage();
+
         $workOrder = FumigationWorkOrder::findOrFail($id);
 
         if ($workOrder->status === 'completed') {
@@ -137,6 +155,8 @@ class WorkOrderController extends Controller
                         'exposure_days' => (int) $request->exposure_days,
                         'exposure_end_at' => $exposureEnd,
                         'completion_dosage' => $request->dosage,
+                        'completed_by' => auth()->user()->id,
+                        'completed_at' => now(),
                     ]);
                 } else {
                     // Back to pending: completion details no longer apply
@@ -147,6 +167,8 @@ class WorkOrderController extends Controller
                         'exposure_days' => null,
                         'exposure_end_at' => null,
                         'completion_dosage' => null,
+                        'completed_by' => null,
+                        'completed_at' => null,
                     ]);
                 }
 

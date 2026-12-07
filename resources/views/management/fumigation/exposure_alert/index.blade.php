@@ -33,18 +33,28 @@
                         <div class="card-header">
                             <form id="filterForm" class="form">
                                 <div class="row align-items-end">
-                                    <div class="col-md-10 my-1 ea-legend">
+                                    <div class="col-md-8 my-1 ea-legend">
                                         <span><i style="background:#f8d7da;border:1px solid #ff586b"></i>Exposure ended</span>
                                         <span><i style="background:#ffe1e4;border:1px solid #ff586b"></i>1 day or less left</span>
                                         <span><i style="background:#fff4e5;border:1px solid #ff9149"></i>Up to 3 days left</span>
                                         <span><i style="background:#e8f8ee;border:1px solid #40c057"></i>More than 3 days left</span>
+                                    </div>
+                                    <div class="col-md-2 my-1">
+                                        <label for="exposure_filter" class="form-label">Status</label>
+                                        <select class="form-control" id="exposure_filter" name="exposure_filter">
+                                            <option value="">All</option>
+                                            <option value="completed">Completed</option>
+                                            <option value="pending">Pending</option>
+                                            <option value="success">Successful</option>
+                                            <option value="un-success">Un-Successful</option>
+                                        </select>
                                     </div>
                                     <div class="col-md-2 my-1 text-right">
                                         <input type="hidden" name="page" value="{{ request('page', 1) }}">
                                         <input type="hidden" name="per_page" value="{{ request('per_page', 25) }}">
                                         <label for="search" class="form-label">Search</label>
                                         <input type="text" class="form-control" id="search"
-                                            placeholder="Search here" name="search" value="">
+                                            placeholder="Search here" name="search" value="{{ request('search') }}">
                                     </div>
                                 </div>
                             </form>
@@ -64,6 +74,8 @@
                                             <th>Exposure Days</th>
                                             <th>Exposure End</th>
                                             <th>Time Remaining</th>
+                                            <th>Approval Status</th>
+                                            <th>Action</th>
                                         </tr>
                                     </thead>
                                 </table>

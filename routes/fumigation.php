@@ -1,22 +1,28 @@
 <?php
 
-use App\Http\Controllers\Fumigation\ComplianceDecisionController;
+use App\Http\Controllers\Fumigation\FumigationRequestController;
 use App\Http\Controllers\Fumigation\ExposureAlertController;
 use App\Http\Controllers\Fumigation\WorkOrderController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('compliance-decision', [ComplianceDecisionController::class, 'index'])->name('fumigation.compliance-decision.index');
-Route::get('compliance-decision/work-order-number', [ComplianceDecisionController::class, 'getWorkOrderNumber'])->name('fumigation.compliance-decision.work-order-number');
-Route::post('compliance-decision', [ComplianceDecisionController::class, 'store'])->name('fumigation.compliance-decision.store');
-Route::get('compliance-decision/{id}',[ComplianceDecisionController::class, 'show'])->name('fumigation.compliance-decision.show');
-Route::get('compliance-decision/{id}/generate', [ComplianceDecisionController::class, 'generate'])->name('fumigation.compliance-decision.generate');
-Route::post('compliance-decision/{id}/no', [ComplianceDecisionController::class, 'markNo'])->name('fumigation.compliance-decision.no');
-Route::post('get-compliance-decision', [ComplianceDecisionController::class, 'getList'])->name('get.fumigation.compliance-decision');
+Route::get('fumigation-request', [FumigationRequestController::class, 'index'])->name('fumigation.request.index');
+Route::get('fumigation-request/create', [FumigationRequestController::class, 'create'])->name('fumigation.request.create');
+Route::get('fumigation-request/location-options', [FumigationRequestController::class, 'locationOptions'])->name('fumigation.request.location-options');
+Route::post('fumigation-request', [FumigationRequestController::class, 'store'])->name('fumigation.request.store');
+Route::get('fumigation-request/work-order-number', [FumigationRequestController::class, 'getWorkOrderNumber'])->name('fumigation.request.work-order-number');
+Route::post('fumigation-request/work-order', [FumigationRequestController::class, 'storeWorkOrder'])->name('fumigation.request.work-order.store');
+Route::get('fumigation-request/{id}', [FumigationRequestController::class, 'show'])->name('fumigation.request.show');
+Route::get('fumigation-request/{id}/generate', [FumigationRequestController::class, 'generate'])->name('fumigation.request.generate');
+Route::post('fumigation-request/{id}/no', [FumigationRequestController::class, 'markNo'])->name('fumigation.request.no');
+Route::post('get-fumigation-request', [FumigationRequestController::class, 'getList'])->name('get.fumigation.request');
 
 Route::get('work-order', [WorkOrderController::class, 'index'])->name('fumigation.work-order.index');
+Route::get('work-order/{id}', [WorkOrderController::class, 'show'])->name('fumigation.work-order.show');
 Route::get('work-order/{id}/edit', [WorkOrderController::class, 'edit'])->name('fumigation.work-order.edit');
 Route::put('work-order/{id}', [WorkOrderController::class, 'update'])->name('fumigation.work-order.update');
 Route::post('get-work-order',[WorkOrderController::class, 'getList'])->name('get.fumigation.work-order');
 
 Route::get('exposure-alert', [ExposureAlertController::class, 'index'])->name('fumigation.exposure-alert.index');
-Route::post('get-exposure-alert', [ExposureAlertController::class, 'getList'])->name('get.fumigation.exposure-alert');
+Route::get('exposure-alert/{id}/edit', [ExposureAlertController::class, 'edit'])->name('fumigation.exposure-alert.edit');
+Route::put('exposure-alert/{id}', [ExposureAlertController::class, 'update'])->name('fumigation.exposure-alert.update');
+Route::post('get-exposure-alert',[ExposureAlertController::class, 'getList'])->name('get.fumigation.exposure-alert');

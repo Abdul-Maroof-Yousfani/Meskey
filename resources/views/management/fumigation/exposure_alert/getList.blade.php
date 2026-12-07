@@ -11,27 +11,33 @@
             <th>Exposure Days</th>
             <th>Exposure End</th>
             <th>Time Remaining</th>
+            <th>Approval Status</th>
+            <th>Action</th>
         </tr>
     </thead>
     <tbody>
         @forelse ($workOrders as $wo)
             @php
-                $ref = $wo->reference;
+                $req = $wo->fumigationRequest;
+                $ref = $req?->reference;
                 // Seconds left until the exposure ends (negative once it has ended)
                 $remaining = now()->diffInSeconds($wo->exposure_end_at, false);
                 $rowClass = $remaining <= 0 ? 'ea-ended' : ($remaining <= 86400 ? 'ea-red' : ($remaining <= 259200 ? 'ea-orange' : 'ea-green'));
             @endphp
             <tr class="ea-row {{ $rowClass }}" data-remaining="{{ $remaining }}">
-                <td><strong>{{ $wo->work_order_no }}</strong></td>
+                <td>
+                    <strong>{{ $wo->work_order_no }}</strong>
+                    @include('management.fumigation.partials.work_order_links')
+                </td>
                 <td>
                     {{ $ref->qc->qc_no ?? '-' }}
                     @if(!empty($ref->qc->jobOrder))
                         <br><span class="badge badge-primary">{{ $ref->qc->jobOrder->job_order_no }}</span>
                     @endif
                 </td>
-                <td>{{ $ref->product->name ?? '-' }}</td>
-                <td>{{ $ref->arrivalLocation->name ?? '-' }}</td>
-                <td>{{ $ref->arrivalSubLocation->name ?? '-' }}</td>
+                <td>{{ $req?->commodity?->name ?? '-' }}</td>
+                <td>{{ $req?->sub_location?->name ?? '-' }}</td>
+                <td>{{ $req?->gala?->name ?? '-' }}</td>
                 <td>{{ $wo->fumigation_type ? ucfirst($wo->fumigation_type) : '-' }}</td>
                 <td>
                     {{ $wo->completion_date ? $wo->completion_date->format('d-m-Y') : '-' }}
@@ -45,10 +51,40 @@
                     <br><small>{{ $wo->exposure_end_at->format('h:i A') }}</small>
                 </td>
                 <td><span class="ea-timer">--:--:--</span></td>
+                <td>
+                    {{-- Approval applies to an un-success result only --}}
+                    @php
+                        $approvalClass = [
+                            'pending' => 'badge-warning',
+                            'approved' => 'badge-success',
+                            'reverted' => 'badge-info',
+                            'rejected' => 'badge-danger',
+                        ][$wo->exposure_approval_status] ?? null;
+                    @endphp
+                    @if($approvalClass)
+                        <span class="badge {{ $approvalClass }}">{{ ucfirst($wo->exposure_approval_status) }}</span>
+                    @else
+                        -
+                    @endif
+                </td>
+                <td>
+                    {{-- Manage: Edit; view only: same popup read only --}}
+                    @if($canManage)
+                        <button type="button" class="btn btn-sm btn-outline-primary" title="Edit"
+                            onclick="openModal(this,'{{ route('fumigation.exposure-alert.edit', $wo->id) }}','Edit Exposure Alert')">
+                            <i class="ft-edit"></i> Edit
+                        </button>
+                    @else
+                        <button type="button" class="btn btn-sm btn-outline-info" title="View"
+                            onclick="openModal(this,'{{ route('fumigation.exposure-alert.edit', $wo->id) }}','View Exposure Alert')">
+                            <i class="ft-eye"></i> View
+                        </button>
+                    @endif
+                </td>
             </tr>
         @empty
             <tr>
-                <td colspan="10" class="text-center py-4">
+                <td colspan="12" class="text-center py-4">
                      <div class="text-center my-5" style="position: sticky; left: 0;">
                         <svg width="64" height="41" viewBox="0 0 64 41" xmlns="http://www.w3.org/2000/svg">
                             <g transform="translate(0 1)" fill="none" fill-rule="evenodd">

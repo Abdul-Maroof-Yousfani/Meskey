@@ -13,6 +13,7 @@ use App\Models\Production\JobOrder\{
     JobOrderRawMaterialQcParameter
 };
 use App\Models\Product;
+use App\Models\Fumigation\FumigationRequest;
 use App\Models\Master\{
     ProductSlab,
     CompanyLocation,
@@ -511,7 +512,10 @@ class JobOrderRawMaterialQcController extends Controller
         ]);
 
         // Delete old items and parameters
+        $oldItemIds = $jobOrderRawMaterialQc->items()->pluck('id');
         $jobOrderRawMaterialQc->items()->delete();
+        // Their fumigation requests go too (unless a work order was already generated)
+        FumigationRequest::releaseReferences(JobOrderRawMaterialQcItem::class, $oldItemIds);
 
         // Create new QC items and parameters
         foreach ($request->qc_data as $productId => $productData) {

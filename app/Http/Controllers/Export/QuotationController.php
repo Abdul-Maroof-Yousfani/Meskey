@@ -60,7 +60,7 @@ class QuotationController extends Controller
 
     public function create(): View
     {
-        $products = Product::where('status', 1)->where('product_type','finish_good')->get();
+        $products = Product::where('status', 'active')->where('product_type','finish_good')->get();
         $buyers = Customer::where('status', 'active')->where('type','international')->get();
         $companies = Company::get();
         $bagTypes = BagType::where('status', 1)->get();
@@ -180,7 +180,7 @@ class QuotationController extends Controller
     {
         $quotation = Quotation::with(['packingItems.bagType', 'packingItems.bagPacking', 'specifications.slabType', 'product', 'buyer', 'company', 'incoterm', 'modeOfTerm', 'modeOfTransport', 'currency', 'originCountry', 'portOfLoading', 'portOfDischarge'])->findOrFail($id);
 
-        $products = Product::where('status', 1)->get();
+        $products = Product::where('status', 'active')->get();
         $bagTypes = BagType::where('status', 1)->get();
         $bagPackings = BagPacking::where('status', 1)->get();
         $incoterms = IncoTerm::where('status', 1)->get();
@@ -209,7 +209,7 @@ class QuotationController extends Controller
     {
         $quotation = Quotation::with(['packingItems', 'specifications.slabType', 'product', 'buyer', 'company', 'incoterm', 'modeOfTerm', 'modeOfTransport', 'currency', 'originCountry', 'portOfLoading', 'portOfDischarge'])->findOrFail($id);
 
-        $products = Product::where('status', 1)->get();
+        $products = Product::where('status', 'active')->get();
         $buyers = Customer::where('status', 'active')->get();
         $companies = Company::get();
         $bagTypes = BagType::where('status', 1)->get();

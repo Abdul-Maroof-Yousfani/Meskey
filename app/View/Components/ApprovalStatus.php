@@ -16,12 +16,18 @@ class ApprovalStatus extends Component
     public $approvalLogs;
     public $listRefresh;
     public $readOnly;
+    /** Action buttons to hide: any of 'approve', 'revert', 'reject' (array or comma separated string). */
+    public $hideButtons;
 
-    public function __construct($model, $listRefresh = null, $readOnly = false)
+    public function __construct($model, $listRefresh = null, $readOnly = false, $hideButtons = [])
     {
         $this->model = $model;
         $this->listRefresh = $listRefresh;
         $this->readOnly = (bool) $readOnly;
+        $this->hideButtons = array_map(
+            fn ($button) => strtolower(trim($button)),
+            is_array($hideButtons) ? $hideButtons : explode(',', (string) $hideButtons)
+        );
         $this->module = $model->getApprovalModule();
         // $this->requiredApprovals = $model->getRequiredApprovals();
         // $this->currentApprovals = $model->getCurrentApprovals();
