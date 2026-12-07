@@ -215,16 +215,25 @@
                                 </td>
                                 @if ($markingOptions->isNotEmpty())
                                     @php
-                                        $savedMarkingId = $item->export_delivery_order_packing_item_id;
-                                        $savedMarking = $markingOptions->firstWhere('id', $savedMarkingId);
+                                        // Saved markings: nayi list, warna purani single marking
+                                        $savedMarkingIds = collect(explode(',', (string) ($item->export_delivery_order_packing_item_ids ?: $item->export_delivery_order_packing_item_id)))
+                                            ->map(fn ($id) => (int) $id)->filter()->unique()->values();
                                     @endphp
                                     <td>
-                                        <select name="loading_program_items[{{ $index }}][export_delivery_order_packing_item_id]"
+                                        <select name="loading_program_items[{{ $index }}][export_delivery_order_packing_item_ids][]" multiple
+                                            data-placeholder="Select Marking"
                                             class="form-control form-control-sm select2 marking-select {{ $item->exportFirstWeighbridge ? 'marking-fixed' : '' }}"
-                                            data-value="{{ $savedMarkingId }}" @disabled($item->exportFirstWeighbridge)>
-                                            <option value="">Select Marking</option>
-                                            @if ($savedMarkingId)
-                                                <option value="{{ $savedMarkingId }}" selected>{{ $savedMarking['label'] ?? ($item->marking_labeling ?: 'Marking') }}</option>
+                                            @disabled($item->exportFirstWeighbridge)>
+                                            @if ($item->exportFirstWeighbridge)
+                                                {{-- Weighed truck: sirf saved markings, badal nahi sakte --}}
+                                                @foreach ($savedMarkingIds as $savedId)
+                                                    @php $savedMarking = $markingOptions->firstWhere('id', $savedId); @endphp
+                                                    <option value="{{ $savedId }}" selected>{{ $savedMarking['label'] ?? ($item->marking_labeling ?: 'Marking') }}</option>
+                                                @endforeach
+                                            @else
+                                                @foreach ($markingOptions as $option)
+                                                    <option value="{{ $option['id'] }}" @selected($savedMarkingIds->contains($option['id']))>{{ $option['label'] }}</option>
+                                                @endforeach
                                             @endif
                                         </select>
                                     </td>
@@ -283,9 +292,12 @@
                                 </td>
                                 @if ($markingOptions->isNotEmpty())
                                     <td>
-                                        <select name="loading_program_items[0][export_delivery_order_packing_item_id]"
-                                            class="form-control form-control-sm select2 marking-select" data-value="">
-                                            <option value="">Select Marking</option>
+                                        <select name="loading_program_items[0][export_delivery_order_packing_item_ids][]" multiple
+                                            data-placeholder="Select Marking"
+                                            class="form-control form-control-sm select2 marking-select">
+                                            @foreach ($markingOptions as $option)
+                                                <option value="{{ $option['id'] }}">{{ $option['label'] }}</option>
+                                            @endforeach
                                         </select>
                                     </td>
                                 @endif
@@ -600,13 +612,16 @@
                     <td><input type="text" name="loading_program_items[${index}][contact_details]" class="form-control form-control-sm"></td>
                     <td><input type="text" name="loading_program_items[${index}][driver_cnic]" class="form-control form-control-sm"></td>
                     <td><select name="loading_program_items[${index}][transporter_id]" class="form-control form-control-sm select2 transporter-select"><option value="">Select Transporter</option>${transporterOptions}</select></td>
-                    ${markingOptions.length ? `<td><select name="loading_program_items[${index}][export_delivery_order_packing_item_id]" class="form-control form-control-sm select2 marking-select" data-value=""><option value="">Select Marking</option></select></td>` : ''}
+                    ${markingOptions.length ? `<td><select name="loading_program_items[${index}][export_delivery_order_packing_item_ids][]" multiple data-placeholder="Select Marking" class="form-control form-control-sm select2 marking-select"></select></td>` : ''}
                     <td><input type="number" name="loading_program_items[${index}][qty]" class="form-control form-control-sm item-qty" step="0.001" min="0" value="0"></td>
                     <td class="text-center"><button type="button" class="btn btn-sm btn-danger remove-item-btn"><i class="ft-trash-2"></i></button></td>
                 </tr>
             `;
             $('#itemsList').append(itemHtml);
             const $newRow = $('#itemsList tr.item-row').last();
+            // Marking options (label text safe tareeqe se)
+            const $markingSel = $newRow.find('select.marking-select');
+            markingOptions.forEach(o => $markingSel.append(new Option(o.label, o.id, false, false)));
             // Values .val() se (HTML me nahi jodte, taake message ka koi bhi text safe rahe)
             ['truck_number', 'container_number', 'berth_no', 'driver_name', 'contact_details', 'driver_cnic'].forEach(function(field) {
                 if (data[field]) $newRow.find(`input[name="loading_program_items[${index}][${field}]"]`).val(data[field]);
@@ -620,62 +635,73 @@
             if (!skipCheck) checkQtyBalance();
         }
 
-        // --- Marking (DO packing row): only markings with qty left; a single one is auto-selected and locked ---
+        // --- Marking (DO packing rows, multi-select). Truck ki qty uski markings me order se bharti hai
+        // (pehli marking ka bacha MT pehle, phir agli) - backend jaisa. Sirf ek marking ho to auto-select aur lock ---
         function markingRows() {
             return $('#itemsList tr.item-row').filter(function() {
                 return $(this).find('select.marking-select:not(.marking-fixed)').length > 0;
             });
         }
 
-        function rowMarking($row) {
-            const $sel = $row.find('select.marking-select');
-            return String($sel.val() || $sel.data('value') || '');
-        }
+        const round3 = v => Math.round(v * 1000) / 1000;
 
-        // Qty left on a marking for a row (other editable rows on it are taken off)
-        function markingLeft(option, $row) {
-            let others = 0;
-            markingRows().not($row).each(function() {
-                if (rowMarking($(this)) === String(option.id)) others += parseFloat($(this).find('.item-qty').val()) || 0;
-            });
-            return Math.round((option.remaining - others) * 1000) / 1000;
-        }
-
-        // Rebuilds each row's options; returns the first problem (or '')
+        // Har editable truck par kam se kam ek marking aur marking ka MT kaafi ho; returns the first problem (or '')
         function checkMarkings() {
             if (!markingOptions.length) return '';
+            const single = markingOptions.length === 1;
+            const left = {};
+            markingOptions.forEach(o => { left[o.id] = parseFloat(o.remaining) || 0; });
+
+            // 1) Har row ki qty markings me order se bharo
+            const rows = [];
             let error = '';
             markingRows().each(function() {
                 const $row = $(this), $sel = $row.find('select.marking-select'), $qty = $row.find('.item-qty');
-                let value = rowMarking($row);
-                const available = markingOptions.filter(o => markingLeft(o, $row) > 0.0005 || String(o.id) === value);
-
-                if (value && !available.some(o => String(o.id) === value)) value = '';
-                const single = available.length === 1;
-                if (single && !value) value = String(available[0].id);
-
-                $sel.empty().append(new Option('Select Marking', '', false, false));
-                available.forEach(o => {
-                    $sel.append(new Option(o.label + ' - ' + Math.max(0, markingLeft(o, $row)).toFixed(3) + ' MT left', o.id, false, String(o.id) === value));
+                if (single && !$sel.hasClass('marking-auto')) {
+                    // Locked like the logistics transporter (re-enabled on submit)
+                    $sel.val([String(markingOptions[0].id)]).prop('disabled', true)
+                        .addClass('autofill-locked marking-auto').trigger('change.select2');
+                }
+                const ids = ($sel.val() || []).map(String);
+                const qty = round3(parseFloat($qty.val()) || 0);
+                const available = round3(ids.reduce((sum, id) => sum + Math.max(0, left[id] || 0), 0));
+                const split = {};
+                let need = qty;
+                ids.forEach(id => {
+                    const take = round3(Math.min(need, Math.max(0, left[id] || 0)));
+                    if (take > 0) { split[id] = take; left[id] = round3(left[id] - take); need = round3(need - take); }
                 });
-                $sel.val(value).data('value', value);
+                const over = ids.length > 0 && need > 0.0005;
+                $qty.toggleClass('is-invalid', over);
+                if (!error && !ids.length) error = 'Please select the Marking for every truck.';
+                if (!error && over) {
+                    const labels = ids.map(id => (markingOptions.find(o => String(o.id) === id) || {}).label).join('", "');
+                    error = 'Marking "' + labels + '" has only ' + available.toFixed(3) + ' MT left. You have entered ' + qty.toFixed(3) + ' MT.';
+                }
+                rows.push({ $sel: $sel, split: split });
+            });
 
-                // Locked like the logistics transporter (re-enabled on submit)
-                const lock = single && value === String(available[0].id);
-                $sel.prop('disabled', lock).toggleClass('autofill-locked marking-auto', lock).trigger('change.select2');
-
-                const option = markingOptions.find(o => String(o.id) === value);
-                const qty = parseFloat($qty.val()) || 0;
-                const over = option && qty > markingLeft(option, $row) + 0.0005;
-                $qty.toggleClass('is-invalid', !!over);
-                if (!error && !value) error = 'Please select the Marking for every truck.';
-                if (!error && over) error = 'Marking "' + option.label + '" has only ' + Math.max(0, markingLeft(option, $row)).toFixed(3) + ' MT left. You have entered ' + qty.toFixed(3) + ' MT.';
+            // 2) Dropdown me har marking ka "MT left" (doosri rows ka liya hua minus); khatam marking disabled
+            rows.forEach(function(r) {
+                let changed = false;
+                r.$sel.find('option').each(function() {
+                    const o = markingOptions.find(m => String(m.id) === this.value);
+                    if (!o) return;
+                    const rowLeft = Math.max(0, round3((left[o.id] || 0) + (r.split[this.value] || 0)));
+                    const text = o.label + ' - ' + rowLeft.toFixed(3) + ' MT left';
+                    const disable = rowLeft <= 0.0005 && !this.selected;
+                    if (this.text !== text || this.disabled !== disable) {
+                        this.text = text;
+                        this.disabled = disable;
+                        changed = true;
+                    }
+                });
+                if (changed) r.$sel.trigger('change.select2');
             });
             return error;
         }
 
         $(document).on('change', 'select.marking-select', function() {
-            $(this).data('value', $(this).val() || '');
             checkQtyBalance();
         });
 

@@ -456,7 +456,7 @@ class ExportLoadingProgramController extends Controller
                 return response()->json(['errors' => $truckErrors], 422);
             }
 
-            [$markingErrors, $markingOptions] = $this->packingMarkingErrors($loadingProgram, $request->loading_program_items);
+            [$markingErrors, $markingOptions, $markingSplits] = $this->packingMarkingErrors($loadingProgram, $request->loading_program_items);
             if ($markingErrors) {
                 DB::rollBack();
                 return response()->json(['message' => collect($markingErrors)->flatten()->first(), 'errors' => $markingErrors], 422);
@@ -494,6 +494,9 @@ class ExportLoadingProgramController extends Controller
                 $lastNum = max($lastNum, (int) end($maxParts) + 1);
             }
 
+            $hasMarkingIdsColumn = \Illuminate\Support\Facades\Schema::hasColumn('loading_program_items', 'export_delivery_order_packing_item_ids');
+            $hasMarkingSplitColumn = \Illuminate\Support\Facades\Schema::hasColumn('loading_program_items', 'marking_qty_split');
+
             foreach ($request->loading_program_items as $index => $itemData) {
                 $itemPayload = [
                     'loading_program_id' => $loadingProgram->id,
@@ -509,11 +512,21 @@ class ExportLoadingProgramController extends Controller
                     'delivery_order_id' => $loadingProgram->delivery_order_id,
                 ];
 
-                // Marking (DO packing row); locked rows post none and keep the saved one
-                $markingRowId = (int) ($itemData['export_delivery_order_packing_item_id'] ?? 0);
-                if ($markingRowId && $markingOptions->has($markingRowId)) {
-                    $itemPayload['export_delivery_order_packing_item_id'] = $markingRowId;
-                    $itemPayload['marking_labeling'] = $markingOptions[$markingRowId]['marking'] ?: null;
+                // Marking (DO packing rows, multiple); locked rows post none and keep the saved ones.
+                // Pehli marking purane column me bhi (purana code / qty hisaab isi par chalta hai)
+                $markingRowIds = collect($this->submittedMarkingIds($itemData))
+                    ->filter(fn ($rowId) => $markingOptions->has($rowId))->values();
+                if ($markingRowIds->isNotEmpty()) {
+                    $itemPayload['export_delivery_order_packing_item_id'] = $markingRowIds->first();
+                    if ($hasMarkingIdsColumn) {
+                        $itemPayload['export_delivery_order_packing_item_ids'] = $markingRowIds->implode(',');
+                    }
+                    if ($hasMarkingSplitColumn) {
+                        $itemPayload['marking_qty_split'] = json_encode((object) ($markingSplits[$index] ?? []));
+                    }
+                    $itemPayload['marking_labeling'] = $markingRowIds
+                        ->map(fn ($rowId) => $markingOptions[$rowId]['marking'])
+                        ->filter()->unique()->implode(', ') ?: null;
                 }
 
                 if (!empty($itemData['id'])) {
@@ -720,12 +733,35 @@ class ExportLoadingProgramController extends Controller
 
         $lockedIds = LoadingProgramItem::where('loading_program_id', $loadingProgram->id)
             ->whereHas('exportFirstWeighbridge')->pluck('id');
-        $used = LoadingProgramItem::whereIn('export_delivery_order_packing_item_id', $rowIds)
-            ->whereIn('loading_program_id', LoadingProgram::withoutGlobalScopes()->select('id'))
+        // Used qty per marking: marking_qty_split ho to us ke mutabiq (multi marking truck),
+        // warna poori qty pehli marking par (purane / single marking trucks)
+        $hasSplitColumn = \Illuminate\Support\Facades\Schema::hasColumn('loading_program_items', 'marking_qty_split');
+        $rowIdLookup = $rowIds->map(fn ($id) => (int) $id)->flip();
+        $used = collect();
+        LoadingProgramItem::whereIn('loading_program_id', LoadingProgram::withoutGlobalScopes()->select('id'))
             ->where(fn ($q) => $q->where('loading_program_id', '!=', $loadingProgram->id)->orWhereIn('id', $lockedIds))
-            ->get(['export_delivery_order_packing_item_id', 'qty'])
-            ->groupBy('export_delivery_order_packing_item_id')
-            ->map(fn ($rows) => (float) $rows->sum('qty'));
+            ->where(function ($q) use ($rowIds, $hasSplitColumn) {
+                $q->whereIn('export_delivery_order_packing_item_id', $rowIds);
+                if ($hasSplitColumn) {
+                    $q->orWhereNotNull('marking_qty_split');
+                }
+            })
+            ->get($hasSplitColumn
+                ? ['export_delivery_order_packing_item_id', 'qty', 'marking_qty_split']
+                : ['export_delivery_order_packing_item_id', 'qty'])
+            ->each(function ($item) use ($used, $rowIdLookup, $hasSplitColumn) {
+                $split = $hasSplitColumn && $item->marking_qty_split !== null
+                    ? json_decode($item->marking_qty_split, true)
+                    : null;
+                if (!is_array($split)) {
+                    $split = [(int) $item->export_delivery_order_packing_item_id => (float) $item->qty];
+                }
+                foreach ($split as $rowId => $qty) {
+                    if ($rowIdLookup->has((int) $rowId)) {
+                        $used->put((int) $rowId, $used->get((int) $rowId, 0) + (float) $qty);
+                    }
+                }
+            });
 
         $multipleDos = $deliveryOrders->count() > 1;
 
@@ -760,42 +796,73 @@ class ExportLoadingProgramController extends Controller
     }
 
     /**
-     * Each truck needs a marking (when the DOs have packing rows) and the trucks on one marking
-     * can't take more than its remaining qty. Returns [errors, options].
+     * Truck ki selected markings (multi-select). Purana single field bhi chalta hai.
+     */
+    private function submittedMarkingIds(array $item): array
+    {
+        $ids = $item['export_delivery_order_packing_item_ids'] ?? ($item['export_delivery_order_packing_item_id'] ?? []);
+
+        return collect(is_array($ids) ? $ids : explode(',', (string) $ids))
+            ->map(fn ($id) => (int) $id)->filter()->unique()->values()->all();
+    }
+
+    /**
+     * Each truck needs at least one marking (when the DOs have packing rows). A truck can carry
+     * several markings: its qty fills them in the selected order (first marking's remaining MT
+     * first, then the next). Trucks can't take more than the markings' remaining MT.
+     * Returns [errors, options, splits] - splits: [index => [packing_item_id => qty]].
      */
     private function packingMarkingErrors(LoadingProgram $loadingProgram, array $items): array
     {
         $options = $this->packingMarkingOptions($loadingProgram)->keyBy('id');
         if ($options->isEmpty()) {
-            return [[], $options];
+            return [[], $options, []];
         }
 
         $lockedIds = LoadingProgramItem::where('loading_program_id', $loadingProgram->id)
             ->whereHas('exportFirstWeighbridge')->pluck('id')->map(fn ($id) => (int) $id)->all();
 
+        $left = $options->map(fn ($option) => (float) $option['remaining']);
         $errors = [];
-        $totals = [];
+        $splits = [];
         foreach ($items as $index => $item) {
             if (!empty($item['id']) && in_array((int) $item['id'], $lockedIds, true)) {
                 continue;
             }
-            $rowId = (int) ($item['export_delivery_order_packing_item_id'] ?? 0);
-            if (!$rowId) {
-                $errors["loading_program_items.{$index}.export_delivery_order_packing_item_id"] = ['Please select the Marking for every truck.'];
+            $rowIds = $this->submittedMarkingIds($item);
+            $key = "loading_program_items.{$index}.export_delivery_order_packing_item_ids";
+            if (empty($rowIds)) {
+                $errors[$key] = ['Please select the Marking for every truck.'];
                 continue;
             }
-            if (!$options->has($rowId)) {
-                $errors["loading_program_items.{$index}.export_delivery_order_packing_item_id"] = ['The selected Marking is not in this program\'s Delivery Orders.'];
+            if (collect($rowIds)->contains(fn ($rowId) => !$options->has($rowId))) {
+                $errors[$key] = ['The selected Marking is not in this program\'s Delivery Orders.'];
                 continue;
             }
-            $totals[$rowId] = ($totals[$rowId] ?? 0) + (float) ($item['qty'] ?? 0);
-            if (round($totals[$rowId], 3) > $options[$rowId]['remaining'] + 0.0005) {
-                $errors["loading_program_items.{$index}.qty"] = ['Marking "' . $options[$rowId]['label'] . '" has only '
-                    . number_format($options[$rowId]['remaining'], 3) . ' MT left. You have entered ' . number_format($totals[$rowId], 3) . ' MT.'];
+
+            // Qty markings me order se bharo
+            $qty = round((float) ($item['qty'] ?? 0), 3);
+            $available = round(collect($rowIds)->sum(fn ($rowId) => max(0, $left[$rowId])), 3);
+            $need = $qty;
+            $split = [];
+            foreach ($rowIds as $rowId) {
+                $take = round(min($need, max(0, $left[$rowId])), 3);
+                if ($take > 0) {
+                    $split[$rowId] = $take;
+                    $left[$rowId] = round($left[$rowId] - $take, 3);
+                    $need = round($need - $take, 3);
+                }
+            }
+            $splits[$index] = $split;
+
+            if ($need > 0.0005) {
+                $labels = collect($rowIds)->map(fn ($rowId) => $options[$rowId]['label'])->implode('", "');
+                $errors["loading_program_items.{$index}.qty"] = ['Marking "' . $labels . '" has only '
+                    . number_format($available, 3) . ' MT left. You have entered ' . number_format($qty, 3) . ' MT.'];
             }
         }
 
-        return [$errors, $options];
+        return [$errors, $options, $splits];
     }
 
     /**
