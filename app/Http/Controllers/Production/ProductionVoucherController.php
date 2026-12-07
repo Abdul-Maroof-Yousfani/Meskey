@@ -23,6 +23,7 @@ use App\Models\Master\PlantBreakdownType;
 use App\Models\Production\PlantBreakdown;
 use App\Models\Production\PlantBreakdownItem;
 use App\Models\User;
+use App\Services\Production\ProductionAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -32,7 +33,98 @@ class ProductionVoucherController extends Controller
 {
     public function index()
     {
+        abort_unless(ProductionAccessService::canListVouchers(), 403, 'You do not have permission to view Production Vouchers.');
+
         return view('management.production.production_voucher.index');
+    }
+
+    /**
+     * JSON 403 when the voucher may not be changed (verified, another plant, no edit permission);
+     * null when it may. Used by every route that changes a voucher.
+     */
+    private function voucherLocked($voucherOrId): ?\Illuminate\Http\JsonResponse
+    {
+        $voucher = $voucherOrId instanceof ProductionVoucher ? $voucherOrId : ProductionVoucher::find($voucherOrId);
+        $block = ProductionAccessService::voucherEditBlock($voucher);
+        return $block ? response()->json(['error' => $block], 403) : null;
+    }
+
+    /** Page / form version of voucherLocked(): stops with a 403 page */
+    private function abortIfVoucherLocked($voucherOrId): void
+    {
+        $voucher = $voucherOrId instanceof ProductionVoucher ? $voucherOrId : ProductionVoucher::find($voucherOrId);
+        $block = ProductionAccessService::voucherEditBlock($voucher);
+        abort_if($block !== null, 403, (string) $block);
+    }
+
+    /** May open this voucher (view page, QC views) */
+    private function abortUnlessCanSee(ProductionVoucher $voucher): void
+    {
+        abort_unless(
+            ProductionAccessService::canListVouchers() && ProductionAccessService::canSeeVoucher($voucher),
+            403,
+            'You do not have access to this Production Voucher.'
+        );
+    }
+
+    /**
+     * Verify a voucher (plant user with production-voucher-verify). After this the voucher and its
+     * Machine Plan Setting are locked, except the plan's machine logs.
+     */
+    public function verify($id)
+    {
+        $voucher = ProductionVoucher::findOrFail($id);
+
+        if (!ProductionAccessService::canVerifyVoucher($voucher)) {
+            return response()->json([
+                'error' => $voucher->isVerified()
+                    ? "Production Voucher {$voucher->prod_no} is already verified."
+                    : 'You do not have permission to verify this Production Voucher (its plant must be assigned to you).',
+            ], 403);
+        }
+
+        // Only a still-pending voucher turns verified (two users clicking at once: one wins)
+        $updated = ProductionVoucher::where('id', $voucher->id)
+            ->where('verify_status', '!=', ProductionAccessService::VERIFIED)
+            ->update([
+                'verify_status' => ProductionAccessService::VERIFIED,
+                // auth()->id() returns the username in this app; verified_by needs the numeric id
+                'verified_by' => auth()->user()->id,
+                'verified_at' => now(),
+            ]);
+
+        if (!$updated) {
+            return response()->json(['error' => "Production Voucher {$voucher->prod_no} is already verified."], 422);
+        }
+
+        return response()->json(['success' => "Production Voucher {$voucher->prod_no} verified."]);
+    }
+
+    /** Plant users of the new voucher's plant (view / verify permission) get a notification (no alarm) */
+    private function notifyPlantUsersOfNewVoucher(ProductionVoucher $voucher): void
+    {
+        try {
+            $users = ProductionAccessService::plantUsersWithAny(
+                $voucher->company_id,
+                $voucher->plant_id,
+                ['production-voucher-view', 'production-voucher-verify']
+            )->reject(fn($u) => (int) $u->id === (int) auth()->user()?->id);
+            if ($users->isEmpty()) {
+                return;
+            }
+
+            $voucher->loadMissing('plant');
+            $url = route('production-voucher.index', ['view_id' => $voucher->id]);
+            $message = '<a href="' . $url . '" style="color: inherit; text-decoration: none;">'
+                . 'Production Voucher <strong>' . e($voucher->prod_no) . '</strong> was created on <strong>'
+                . e($voucher->plant?->name ?? '-') . '</strong>'
+                . ($voucher->prod_date ? ' for <strong>' . \Carbon\Carbon::parse($voucher->prod_date)->format('d-m-Y') . '</strong>' : '')
+                . '. It is pending verification.</a>';
+
+            \App\Services\NotificationService::send($users, $message, 'Production Voucher Created', $url, auth()->user()?->id, $voucher->company_id);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Production Voucher notification error: ' . $e->getMessage());
+        }
     }
 
     public function getByProductTable(Request $request)
@@ -494,14 +586,26 @@ class ProductionVoucherController extends Controller
 
     public function getList(Request $request)
     {
+        abort_unless(ProductionAccessService::canListVouchers(), 403, 'You do not have permission to view Production Vouchers.');
+
         $query = ProductionVoucher::with([
             'jobOrder',
             'jobOrders.packingItems.companyLocation',
             'jobOrders.product',
             'location',
+            'plant',
             'supervisor',
+            'verifiedBy',
             'outputs.jobOrder'
         ]);
+
+        // Only the vouchers of the user's plants (the super-admin sees all)
+        ProductionAccessService::scopeVouchers($query);
+
+        // Filter by verification status
+        if (in_array($request->input('verify_status'), ['pending', 'verified'], true)) {
+            $query->where('verify_status', $request->input('verify_status'));
+        }
 
         // Apply search filter
         if ($request->filled('search')) {
@@ -662,6 +766,8 @@ class ProductionVoucherController extends Controller
     }
     public function create()
     {
+        abort_unless(ProductionAccessService::canCreateVoucher(), 403, 'You do not have permission to create Production Vouchers.');
+
         $companyLocations = CompanyLocation::where('status', 'active')->get();
         $products = Product::where('status', 1)->get();
         $byheadsproducts = Product::where('status', 1)->where('parent_id', null)->get();
@@ -1351,6 +1457,10 @@ class ProductionVoucherController extends Controller
 
     public function store(ProductionVoucherRequest $request)
     {
+        if (!ProductionAccessService::canCreateVoucher()) {
+            return response()->json(['error' => 'You do not have permission to create Production Vouchers.'], 403);
+        }
+
         DB::beginTransaction();
 
         try {
@@ -1677,6 +1787,9 @@ class ProductionVoucherController extends Controller
                 }
             }
 
+            // The plant's users are told a new voucher is waiting for verification
+            $this->notifyPlantUsersOfNewVoucher($productionVoucher);
+
             // return response()->json([
             //     'success' => 'Production Voucher created successfully.',
             //     'redirect' => route('production-voucher.edit', $productionVoucher->id),
@@ -1785,6 +1898,8 @@ class ProductionVoucherController extends Controller
 
     public function edit($id)
     {
+        $this->abortIfVoucherLocked(ProductionVoucher::findOrFail($id));
+
         $productionVoucher = ProductionVoucher::with([
             'jobOrder.product',
             'jobOrders.product',
@@ -2148,6 +2263,9 @@ class ProductionVoucherController extends Controller
     public function update(ProductionVoucherRequest $request, $id)
     {
         $productionVoucher = ProductionVoucher::findOrFail($id);
+        if ($locked = $this->voucherLocked($productionVoucher)) {
+            return $locked;
+        }
 
         DB::beginTransaction();
 
@@ -2530,6 +2648,9 @@ class ProductionVoucherController extends Controller
     public function destroy($id)
     {
         $productionVoucher = ProductionVoucher::findOrFail($id);
+        if ($locked = $this->voucherLocked($productionVoucher)) {
+            return $locked;
+        }
 
         \App\Models\Production\MachinePlanSetting::where('production_voucher_id', $productionVoucher->id)
             ->update(['production_voucher_id' => null]);
@@ -2554,6 +2675,8 @@ class ProductionVoucherController extends Controller
     // Production Input Form
     public function getInputForm($id, $inputId = null)
     {
+        $this->abortIfVoucherLocked(ProductionVoucher::findOrFail($id));
+
         $productionVoucher = ProductionVoucher::findOrFail($id);
         $products = Product::where('status', 1)->get();
 
@@ -2595,6 +2718,8 @@ class ProductionVoucherController extends Controller
     // Production Output Form
     public function getOutputForm($id, $outputId = null)
     {
+        $this->abortIfVoucherLocked(ProductionVoucher::findOrFail($id));
+
         $productionVoucher = ProductionVoucher::with(['jobOrder.product', 'jobOrders.product'])->findOrFail($id);
 
         // Get head product (from first job order - backward compatibility)
@@ -2671,6 +2796,10 @@ class ProductionVoucherController extends Controller
     // Production Input Methods
     public function storeInput(Request $request, $id)
     {
+        if ($locked = $this->voucherLocked(ProductionVoucher::findOrFail($id))) {
+            return $locked;
+        }
+
         $request->validate([
             'product_id' => 'required|exists:products,id',
             'location_id' => 'required|exists:arrival_sub_locations,id',
@@ -2703,6 +2832,10 @@ class ProductionVoucherController extends Controller
 
     public function updateInput(Request $request, $id, $inputId)
     {
+        if ($locked = $this->voucherLocked(ProductionVoucher::findOrFail($id))) {
+            return $locked;
+        }
+
         $request->validate([
             'product_id' => 'required|exists:products,id',
             'location_id' => 'required|exists:arrival_sub_locations,id',
@@ -2735,6 +2868,10 @@ class ProductionVoucherController extends Controller
 
     public function destroyInput($id, $inputId)
     {
+        if ($locked = $this->voucherLocked(ProductionVoucher::findOrFail($id))) {
+            return $locked;
+        }
+
         $input = ProductionInput::where('production_voucher_id', $id)
             ->findOrFail($inputId);
         $input->delete();
@@ -2753,6 +2890,10 @@ class ProductionVoucherController extends Controller
     // Production Output Methods
     public function storeOutput(Request $request, $id)
     {
+        if ($locked = $this->voucherLocked(ProductionVoucher::findOrFail($id))) {
+            return $locked;
+        }
+
         $request->validate([
             'product_id' => 'required|exists:products,id',
             'qty' => 'required|numeric|min:0.01',
@@ -2795,6 +2936,10 @@ class ProductionVoucherController extends Controller
 
     public function updateOutput(Request $request, $id, $outputId)
     {
+        if ($locked = $this->voucherLocked(ProductionVoucher::findOrFail($id))) {
+            return $locked;
+        }
+
         $request->validate([
             'product_id' => 'required|exists:products,id',
             'qty' => 'required|numeric|min:0.01',
@@ -2832,6 +2977,10 @@ class ProductionVoucherController extends Controller
 
     public function destroyOutput($id, $outputId)
     {
+        if ($locked = $this->voucherLocked(ProductionVoucher::findOrFail($id))) {
+            return $locked;
+        }
+
         $output = ProductionOutput::where('production_voucher_id', $id)
             ->findOrFail($outputId);
         $output->delete();
@@ -2906,6 +3055,8 @@ class ProductionVoucherController extends Controller
     // Production Slot Form
     public function getSlotForm($id, $slotId = null)
     {
+        $this->abortIfVoucherLocked(ProductionVoucher::findOrFail($id));
+
         $productionVoucher = ProductionVoucher::findOrFail($id);
 
         $productionSlot = null;
@@ -2924,6 +3075,10 @@ class ProductionVoucherController extends Controller
     // Production Slot Methods
     public function storeSlot(Request $request, $id)
     {
+        if ($locked = $this->voucherLocked(ProductionVoucher::findOrFail($id))) {
+            return $locked;
+        }
+
         $validated = $request->validate([
             'date' => 'required|date',
             'start_time' => 'required',
@@ -2999,6 +3154,10 @@ class ProductionVoucherController extends Controller
 
     public function updateSlot(Request $request, $id, $slotId)
     {
+        if ($locked = $this->voucherLocked(ProductionVoucher::findOrFail($id))) {
+            return $locked;
+        }
+
         $validated = $request->validate([
             'date' => 'required|date',
             'start_time' => 'required|after:date',
@@ -3106,6 +3265,10 @@ class ProductionVoucherController extends Controller
 
     public function destroySlot($id, $slotId)
     {
+        if ($locked = $this->voucherLocked(ProductionVoucher::findOrFail($id))) {
+            return $locked;
+        }
+
         $productionSlot = ProductionSlot::where('production_voucher_id', $id)
             ->findOrFail($slotId);
         $productionSlot->delete();
@@ -3129,6 +3292,8 @@ class ProductionVoucherController extends Controller
 
     public function getAnalysisQcView($id)
     {
+        $this->abortUnlessCanSee(ProductionVoucher::findOrFail($id));
+
         $productionVoucher = ProductionVoucher::with([
             'product',
             'plant',
@@ -3446,7 +3611,9 @@ class ProductionVoucherController extends Controller
             'outputs.jobOrder',
             'productionVoucherMachineTimes.machine',
             'productionVoucherMachineTimes.breakdowns.breakdownType',
+            'verifiedBy',
         ])->findOrFail($id);
+        $this->abortUnlessCanSee($productionVoucher);
 
         // Extra data for the mill production report layout
         $subLocation = $productionVoucher->sub_location_id ? ArrivalLocation::find($productionVoucher->sub_location_id) : null;

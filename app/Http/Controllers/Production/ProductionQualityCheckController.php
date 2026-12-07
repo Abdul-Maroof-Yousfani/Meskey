@@ -29,7 +29,9 @@ class ProductionQualityCheckController extends Controller
             'location',
             'supervisor',
             'outputs.jobOrder'
-        ]);
+        ])
+            // Quality check comes after the plant has verified the voucher
+            ->where('verify_status', 'verified');
 
         // Apply search filter
         if ($request->filled('search')) {
@@ -153,6 +155,8 @@ class ProductionQualityCheckController extends Controller
 
     public function edit($id)
     {
+        abort_unless(ProductionVoucher::findOrFail($id)->isVerified(), 403, 'This Production Voucher is not verified yet: its quality check can be done after verification.');
+
         $productionVoucher = ProductionVoucher::with([
             'jobOrder.product',
             'jobOrders.product',
@@ -203,6 +207,10 @@ class ProductionQualityCheckController extends Controller
     }
     public function update(Request $request, $id)
     {
+        if (!ProductionVoucher::findOrFail($id)->isVerified()) {
+            return response()->json(['error' => 'This Production Voucher is not verified yet: its quality check can be done after verification.'], 422);
+        }
+
         DB::beginTransaction();
         
         try { 

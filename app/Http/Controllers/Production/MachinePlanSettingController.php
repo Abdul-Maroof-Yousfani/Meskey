@@ -16,6 +16,7 @@ use App\Models\Production\PlantBreakdown;
 use App\Models\Production\PlantBreakdownItem;
 use App\Models\Production\ProductionVoucher;
 use App\Models\Production\ProductionVoucherMachineTime;
+use App\Services\Production\ProductionAccessService as Access;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -30,6 +31,8 @@ class MachinePlanSettingController extends Controller
 {
     public function index()
     {
+        abort_unless(Access::canOpenPlans(), 403, 'You do not have permission to view Machine Plan Settings.');
+
         $companyLocations = $this->userCompanyLocations();
 
         return view('management.production.machine_plan_setting.index', compact('companyLocations'));
@@ -37,6 +40,8 @@ class MachinePlanSettingController extends Controller
 
     public function getList(Request $request)
     {
+        abort_unless(Access::canOpenPlans(), 403, 'You do not have permission to view Machine Plan Settings.');
+
         $plans = MachinePlanSetting::with([
             'plant.arrivalLocation', 'plant.companyLocation', 'companyLocation', 'productionVoucher', 'user',
             'jobOrder.product', 'secondaryJobOrder.product', 'items.machine', 'items.breakdowns',
@@ -67,6 +72,8 @@ class MachinePlanSettingController extends Controller
                         });
                 });
             })
+            // Only the plans of the user's plants (the super-admin sees all)
+            ->tap(fn ($q) => Access::scopePlans($q))
             ->when($request->filled('plant_id'), fn ($q) => $q->where('plant_id', $request->plant_id))
             ->when($request->filled('date_from'), fn ($q) => $q->whereDate('date', '>=', $request->date_from))
             ->when($request->filled('date_to'), fn ($q) => $q->whereDate('date', '<=', $request->date_to))
@@ -92,6 +99,8 @@ class MachinePlanSettingController extends Controller
 
     public function create(Request $request)
     {
+        abort_unless(Access::canCreatePlan(), 403, 'You do not have permission to create Machine Plan Settings.');
+
         $companyLocations = $this->userCompanyLocations();
         $plants = Plant::with('arrivalLocation')->where('status', 'active')->get();
         $breakdownTypes = PlantBreakdownType::where('status', 'active')->get(['id', 'name']);
@@ -105,6 +114,10 @@ class MachinePlanSettingController extends Controller
      */
     public function store(MachinePlanSettingRequest $request)
     {
+        if (!Access::canCreatePlan()) {
+            return response()->json(['error' => 'You do not have permission to create Machine Plan Settings.'], 403);
+        }
+
         $jobOrderIds = array_values(array_unique(array_filter(array_map('intval', (array) $request->job_order_ids))));
         $plantIds = $request->plantIds();
         $secondaryIds = $request->secondaryJobOrderIds();
@@ -151,6 +164,8 @@ class MachinePlanSettingController extends Controller
     public function edit(Request $request, $id)
     {
         $machinePlanSetting = MachinePlanSetting::with(['items.machine', 'productionVoucher', 'jobOrder'])->findOrFail($id);
+        $block = Access::planChangeBlock($machinePlanSetting, 'machine-plan-setting-edit');
+        abort_if($block !== null, 403, (string) $block);
 
         $companyLocations = $this->userCompanyLocations();
         $plants = Plant::with('arrivalLocation')->where('status', 'active')->get();
@@ -166,6 +181,9 @@ class MachinePlanSettingController extends Controller
     public function update(MachinePlanSettingRequest $request, $id)
     {
         $plan = MachinePlanSetting::findOrFail($id);
+        if ($block = Access::planChangeBlock($plan, 'machine-plan-setting-edit')) {
+            return response()->json(['error' => $block], 403);
+        }
         $jobOrderIds = array_values(array_unique(array_filter(array_map('intval', (array) $request->job_order_ids))));
         $secondaryIds = $request->secondaryJobOrderIds();
 
@@ -198,6 +216,10 @@ class MachinePlanSettingController extends Controller
 
     public function destroy($id)
     {
+        if ($block = Access::planChangeBlock(MachinePlanSetting::find($id), 'machine-plan-setting-delete')) {
+            return response()->json(['error' => $block], 403);
+        }
+
         DB::beginTransaction();
         try {
             $plan = MachinePlanSetting::with('productionVoucher')->findOrFail($id);
@@ -247,6 +269,15 @@ class MachinePlanSettingController extends Controller
             'items.machine', 'items.breakdowns' => fn ($q) => $q->orderBy('from'),
         ])->findOrFail($id);
 
+        // Plan logs users (their plant) may edit; Production Voucher users only see them (from the PV page)
+        $canUpdate = Access::canUpdatePlanLogs($plan);
+        abort_unless(
+            $canUpdate || (Access::canSeePlan($plan) && (Access::canOpenPlans() || Access::canListVouchers() || Access::canCreateVoucher())),
+            403,
+            'You do not have access to this Machine Plan Setting.'
+        );
+        $viewOnly = request()->boolean('view') || !$canUpdate;
+
         $plantBreakdown = PlantBreakdown::with('items')
             ->whereDate('date', $plan->date)
             ->where('plant_id', $plan->plant_id)
@@ -256,12 +287,16 @@ class MachinePlanSettingController extends Controller
 
         $this->attachPrimaryJobOrders(collect([$plan]));
 
-        return view('management.production.machine_plan_setting.logs', compact('plan', 'plantBreakdown', 'breakdownTypes'));
+        return view('management.production.machine_plan_setting.logs', compact('plan', 'plantBreakdown', 'breakdownTypes', 'viewOnly'));
     }
 
     public function saveLogs(Request $request, $id)
     {
         $plan = MachinePlanSetting::with('items.machine')->findOrFail($id);
+        // Machine logs stay editable after the plan's voucher is verified (only for its plant's users)
+        if (!Access::canUpdatePlanLogs($plan)) {
+            return response()->json(['error' => 'You do not have permission to update the logs of this Machine Plan Setting.'], 403);
+        }
         $items = $plan->items->keyBy('id');
 
         $rows = collect((array) $request->input('breakdowns', []))

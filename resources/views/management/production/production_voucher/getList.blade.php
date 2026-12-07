@@ -118,6 +118,18 @@
                             <span class="badge badge-{{ $approvalClass }} pv-approval text-capitalize" title="Approval status">{{ $approval }}</span>
                         </div>
                     @endif
+                    <div class="mt-1">
+                        @if ($voucher->isVerified())
+                            <span class="badge badge-success pv-verify"
+                                title="Verified{{ $voucher->verifiedBy ? ' by ' . $voucher->verifiedBy->name : '' }}{{ $voucher->verified_at ? ' on ' . $voucher->verified_at->format('d-m-Y h:i A') : '' }}">
+                                <i class="ft-check-circle"></i> Verified
+                            </span>
+                        @else
+                            <span class="badge badge-warning pv-verify" title="Waiting for the plant's verification">
+                                <i class="ft-clock"></i> Verify Pending
+                            </span>
+                        @endif
+                    </div>
                 </td>
 
                 {{-- Actions --}}
@@ -131,14 +143,21 @@
                             onclick="openModal(this, '{{ route('production-voucher.analysis-qc-view', $voucher->id) }}', 'QC Checklist - {{ $voucher->prod_no }}', false, '50%')">
                             <i class="ft-check-square"></i>
                         </button>
-                        <button type="button" class="btn btn-outline-primary" title="Edit"
-                            onclick="window.location.href='{{ route('production-voucher.edit', $voucher->id) }}'">
-                            <i class="ft-edit"></i>
-                        </button>
-                        <button type="button" class="btn btn-outline-danger" title="Delete"
-                            onclick="deletemodal('{{ route('production-voucher.destroy', $voucher->id) }}','{{ route('get.production-voucher') }}')">
-                            <i class="ft-trash-2"></i>
-                        </button>
+                        {{-- Edit / delete: edit permission, the user's plant, and not verified (a verified voucher is locked) --}}
+                        @if (\App\Services\Production\ProductionAccessService::canEditVoucher($voucher))
+                            <button type="button" class="btn btn-outline-primary" title="Edit"
+                                onclick="window.location.href='{{ route('production-voucher.edit', $voucher->id) }}'">
+                                <i class="ft-edit"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-danger" title="Delete"
+                                onclick="deletemodal('{{ route('production-voucher.destroy', $voucher->id) }}','{{ route('get.production-voucher') }}')">
+                                <i class="ft-trash-2"></i>
+                            </button>
+                        @elseif ($voucher->isVerified())
+                            <button type="button" class="btn btn-outline-secondary" disabled title="Verified: it can no longer be changed">
+                                <i class="ft-lock"></i>
+                            </button>
+                        @endif
                     </div>
                 </td>
             </tr>
@@ -200,10 +219,12 @@
                 <td colspan="7" class="text-center py-5">
                     <i class="ft-clipboard text-muted" style="font-size: 2.5rem;"></i>
                     <h5 class="text-muted mt-2">No Production Voucher Found</h5>
-                    <p class="text-muted mb-3">Get started by creating your first production voucher.</p>
-                    <button onclick="openModal(this,'{{ route('production-voucher.create') }}','Create Production Voucher',false,'90%')" class="btn btn-primary">
-                        <i class="ft-plus mr-1"></i> Create Production Voucher
-                    </button>
+                    @if (\App\Services\Production\ProductionAccessService::canCreateVoucher())
+                        <p class="text-muted mb-3">Get started by creating your first production voucher.</p>
+                        <button onclick="openModal(this,'{{ route('production-voucher.create') }}','Create Production Voucher',false,'90%')" class="btn btn-primary">
+                            <i class="ft-plus mr-1"></i> Create Production Voucher
+                        </button>
+                    @endif
                 </td>
             </tr>
         @endforelse
@@ -277,6 +298,7 @@
     }
     .pv-status { font-size: 11px; padding: 5px 10px; }
     .pv-approval { font-size: 10px; }
+    .pv-verify { font-size: 10px; white-space: nowrap; }
     .pv-actions .btn { padding: 4px 8px; }
     .job-order-details-row > td { background: #f8fafc; }
     .pv-details { padding: 14px 16px 8px; border-left: 3px solid #2563eb; }

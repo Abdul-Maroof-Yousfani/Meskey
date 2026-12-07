@@ -53,6 +53,9 @@ class ProductionVoucher extends Model
         'qc_remarks',
         'am_approval_status',
         'am_change_made',
+        'verify_status',
+        'verified_by',
+        'verified_at',
     ];
 
     protected $casts = [
@@ -66,7 +69,19 @@ class ProductionVoucher extends Model
         'by_product_cost' => 'decimal:2',
         'net_finished_good_cost' => 'decimal:2',
         'finished_good_rate' => 'decimal:4',
+        'verified_at' => 'datetime',
     ];
+
+    /** Verified (by a plant user): the voucher and its Machine Plan Setting are locked */
+    public function isVerified(): bool
+    {
+        return $this->verify_status === 'verified';
+    }
+
+    public function verifiedBy()
+    {
+        return $this->belongsTo(User::class, 'verified_by');
+    }
 
     public function getProducedQtyKgAttribute($value)
     {

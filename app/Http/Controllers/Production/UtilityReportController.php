@@ -47,6 +47,9 @@ class UtilityReportController extends Controller
     public function sections(Request $request)
     {
         $voucher = ProductionVoucher::where('company_id', $request->company_id)->findOrFail($request->production_voucher_id);
+        if (!$voucher->isVerified()) {
+            return response()->json(['error' => "Production Voucher {$voucher->prod_no} is not verified yet: its utility report can be made after verification."], 422);
+        }
 
         return response()->json([
             'produced_qty' => (float) $voucher->produced_qty_kg,
@@ -126,10 +129,11 @@ class UtilityReportController extends Controller
         return response()->json(['success' => 'Utility report deleted successfully.'], 200);
     }
 
-    /** Vouchers for the select: not draft, no utility report yet (except the one being edited). */
+    /** Vouchers for the select: verified, not draft, no utility report yet (except the one being edited). */
     private function voucherOptions($companyId, $exceptId = null)
     {
         return ProductionVoucher::where('company_id', $companyId)
+            ->where('verify_status', 'verified') // the utility report comes after the plant has verified the voucher
             ->where(fn($q) => $q->where('is_draft', 0)->orWhereNull('is_draft'))
             ->whereNotIn('id', PowerBreakdown::when($exceptId, fn($q) => $q->where('id', '!=', $exceptId))->pluck('production_voucher_id'))
             ->orderByDesc('prod_date')
@@ -169,6 +173,7 @@ class UtilityReportController extends Controller
             'production_voucher_id' => [
                 'required',
                 Rule::exists('production_vouchers', 'id')->where('company_id', $request->company_id),
+                Rule::exists('production_vouchers', 'id')->where('verify_status', 'verified'),
                 Rule::unique('power_breakdowns', 'production_voucher_id')->ignore($ignoreId),
             ],
             'items' => 'required|array|min:1',
@@ -182,6 +187,7 @@ class UtilityReportController extends Controller
         ], [
             'production_voucher_id.required' => 'Please select a Production Voucher.',
             'production_voucher_id.unique' => 'A utility report already exists for this Production Voucher.',
+            'production_voucher_id.exists' => 'The Production Voucher must be verified before its utility report is made.',
             'items.required' => 'Please turn on at least one utility variable and fill its values.',
             'items.min' => 'Please turn on at least one utility variable and fill its values.',
             'items.*.start_units.required' => 'Start Units/Kwh is required in every utility variable that is turned on.',

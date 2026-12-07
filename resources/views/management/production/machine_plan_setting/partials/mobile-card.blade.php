@@ -83,17 +83,17 @@
             onclick="openModal(this,'{{ $logsUrl }}','Manage Logs - {{ $title }}',false,'95%')">
             <i class="ft-clipboard"></i><span>Manage Logs</span>
         </a>
-        @canAccess('machine-plan-setting-edit')
+        @if (\App\Services\Production\ProductionAccessService::canEditPlan($row))
             <a href="javascript:;" class="tkc-sheet-item"
                 onclick="openModal(this,'{{ route('machine-plan-setting.edit', $row->id) }}','Edit Machine Plan',false,'95%')">
                 <i class="ft-edit"></i><span>Edit</span>
             </a>
-        @endcanAccess
-        @canAccess('machine-plan-setting-delete')
+        @endif
+        @if (\App\Services\Production\ProductionAccessService::canDeletePlan($row))
             <a href="javascript:;" class="tkc-sheet-item is-danger"
                 onclick="deletemodal('{{ route('machine-plan-setting.destroy', $row->id) }}','{{ route('get.machine-plan-setting') }}')">
                 <i class="ft-trash-2"></i><span>Delete</span>
             </a>
-        @endcanAccess
+        @endif
     </template>
 </div>

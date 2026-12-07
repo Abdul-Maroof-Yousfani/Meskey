@@ -79,14 +79,86 @@
 @endphp
 
 <!-- Action Bar (Hidden on Print) -->
-<div class="d-flex justify-content-end mb-2 d-print-none bg-light p-1 rounded">
+@php $canVerifyPv = \App\Services\Production\ProductionAccessService::canVerifyVoucher($pv); @endphp
+<div class="d-flex justify-content-between align-items-center mb-2 d-print-none bg-light p-1 rounded">
+    <div id="pvVerifyState">
+        @if ($pv->isVerified())
+            <span class="badge badge-success pv-verify-badge">
+                <i class="ft-check-circle mr-1"></i> Verified
+                @if ($pv->verifiedBy) by {{ $pv->verifiedBy->name }} @endif
+                @if ($pv->verified_at) on {{ $pv->verified_at->format('d-m-Y h:i A') }} @endif
+            </span>
+            <small class="text-muted ml-1"><i class="ft-lock"></i> This voucher and its Machine Plan Setting are locked.</small>
+        @else
+            <span class="badge badge-warning pv-verify-badge"><i class="ft-clock mr-1"></i> Verify Pending</span>
+        @endif
+    </div>
     <div>
+        @if ($canVerifyPv)
+            <button type="button" id="pvVerifyBtn" class="btn btn-success btn-sm mr-1"
+                data-url="{{ route('production-voucher.verify', $pv->id) }}" data-no="{{ $pv->prod_no }}">
+                <i class="ft-check-circle mr-1"></i> Verify
+            </button>
+        @endif
         <button onclick="pvPrintVoucher('print-area')" class="btn btn-primary btn-sm">
             <i class="ft-printer mr-1"></i> Print
         </button>
-
     </div>
 </div>
+<style>
+    .pv-verify-badge { font-size: 12px; padding: 6px 10px; }
+</style>
+@if ($canVerifyPv)
+    <script>
+        (function () {
+            var $ = window.jQuery;
+            $(document).off('click.pvVerify').on('click.pvVerify', '#pvVerifyBtn', function () {
+                var $btn = $(this);
+                var ask = 'Verify Production Voucher ' + $btn.data('no') + '?\n\n'
+                    + 'After verification this Production Voucher and its Machine Plan Setting can no longer be changed '
+                    + '(only the plan\'s machine logs can still be updated).';
+                var send = function () {
+                    $btn.prop('disabled', true);
+                    $.ajax({
+                        url: $btn.data('url'),
+                        type: 'POST',
+                        data: { _token: '{{ csrf_token() }}' },
+                        success: function (res) {
+                            $btn.remove();
+                            $('#pvVerifyState').html('<span class="badge badge-success pv-verify-badge"><i class="ft-check-circle mr-1"></i> Verified</span>'
+                                + '<small class="text-muted ml-1"><i class="ft-lock"></i> This voucher and its Machine Plan Setting are locked.</small>');
+                            if (typeof Swal !== 'undefined') {
+                                Swal.fire({ icon: 'success', title: 'Verified', text: res.success, timer: 1800, showConfirmButton: false });
+                            }
+                            // Refresh the list behind the drawer (badge / locked buttons)
+                            if ($('#filterForm').length) { $('#filterForm input[name="search"]').trigger('keyup'); }
+                        },
+                        error: function (xhr) {
+                            $btn.prop('disabled', false);
+                            var msg = (xhr.responseJSON && (xhr.responseJSON.error || xhr.responseJSON.message)) || 'Could not verify the voucher.';
+                            if (typeof Swal !== 'undefined') { Swal.fire({ icon: 'error', title: 'Not verified', text: msg }); } else { alert(msg); }
+                        }
+                    });
+                };
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        title: 'Verify Production Voucher?',
+                        html: 'Verify <strong>' + $('<div>').text($btn.data('no')).html() + '</strong>?<br><br>'
+                            + 'After verification this Production Voucher and its Machine Plan Setting <strong>can no longer be changed</strong> '
+                            + '(only the plan\'s machine logs can still be updated).',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: 'Yes, verify',
+                        cancelButtonText: 'Cancel',
+                        confirmButtonColor: '#28a745'
+                    }).then(function (r) { if (r.isConfirmed || r.value) { send(); } });
+                } else if (window.confirm(ask)) {
+                    send();
+                }
+            });
+        })();
+    </script>
+@endif
 
 <div class="mpr-scroll">
     <div class="print-ready-section" id="print-area">

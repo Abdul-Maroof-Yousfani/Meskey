@@ -15,7 +15,8 @@
     <input type="hidden" id="listRefresh" value="{{ route('get.machine-plan-setting') }}" />
 
     {{-- ?view=1 (e.g. opened from a Production Voucher): read only, no add / remove buttons --}}
-    <div class="mpl {{ request()->boolean('view') ? 'mpl-view-only' : '' }}">
+    {{-- $viewOnly: ?view=1, or the user may not update this plan's logs (MachinePlanSettingController::logs) --}}
+    <div class="mpl {{ ($viewOnly ?? request()->boolean('view')) ? 'mpl-view-only' : '' }}">
         <!-- Plan summary -->
         <div class="mpl-summary">
             <div class="mpl-stat">
@@ -192,7 +193,9 @@
     <div class="row bottom-button-bar">
         <div class="col-12 text-right">
             <a type="button" class="btn btn-danger modal-sidebar-close closebutton">Close</a>
-            <button type="submit" class="btn btn-primary submitbutton"><i class="ft-save mr-1"></i> Save Logs</button>
+            @unless ($viewOnly ?? false)
+                <button type="submit" class="btn btn-primary submitbutton"><i class="ft-save mr-1"></i> Save Logs</button>
+            @endunless
         </div>
     </div>
 </form>

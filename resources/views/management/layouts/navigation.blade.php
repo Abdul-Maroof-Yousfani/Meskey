@@ -605,6 +605,8 @@
 
 
                     @canAccess('production-machine-plan-setting')
+                    {{-- MPS permission, or a plant user with production-voucher-verify (their plants' plans) --}}
+                    @if (\App\Services\Production\ProductionAccessService::canOpenPlans())
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('machine-plan-setting.index') }}"
                             onclick="loadPageContent('{{ route('machine-plan-setting.index') }}')"
@@ -612,8 +614,8 @@
                             <span data-i18n="Machine Plan Setting">Machine Plan Setting</span>
                         </a>
                     </li>
+                    @endif
                     @endcanAccess
-
 
 
 

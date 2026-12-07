@@ -96,19 +96,24 @@
                                onclick="openModal(this,'{{ route('machine-plan-setting.logs', $row->id) }}','Manage Logs - {{ $row->plant->name ?? 'Plan #' . $row->id }} ({{ $row->date->format('d-m-Y') }})',false,'95%')">
                                 <span class="mps-menu-icon is-logs"><i class="ft-clipboard"></i></span> Manage Logs
                             </a>
-                            @canAccess('machine-plan-setting-edit')
+                            {{-- Edit / delete: permission, the user's plant, and its Production Voucher not verified --}}
+                            @if (\App\Services\Production\ProductionAccessService::canEditPlan($row))
                                 <a class="dropdown-item" href="javascript:;"
                                    onclick="openModal(this,'{{ route('machine-plan-setting.edit', $row->id) }}','Edit Machine Plan',false,'95%')">
                                     <span class="mps-menu-icon is-edit"><i class="ft-edit"></i></span> Edit
                                 </a>
-                            @endcanAccess
-                            @canAccess('machine-plan-setting-delete')
+                            @endif
+                            @if (\App\Services\Production\ProductionAccessService::canDeletePlan($row))
                                 <div class="dropdown-divider"></div>
                                 <a class="dropdown-item is-danger" href="javascript:;"
                                    onclick="deletemodal('{{ route('machine-plan-setting.destroy', $row->id) }}','{{ route('get.machine-plan-setting') }}')">
                                     <span class="mps-menu-icon is-delete"><i class="ft-trash-2"></i></span> Delete
                                 </a>
-                            @endcanAccess
+                            @endif
+                            @if ($row->productionVoucher && $row->productionVoucher->isVerified())
+                                <div class="dropdown-divider"></div>
+                                <div class="px-2 py-1 small text-muted"><i class="ft-lock"></i> Voucher verified: only logs can be updated</div>
+                            @endif
                         </div>
                     </div>
                 </td>
