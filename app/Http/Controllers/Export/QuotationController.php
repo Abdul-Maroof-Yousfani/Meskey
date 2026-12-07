@@ -93,7 +93,7 @@ class QuotationController extends Controller
         DB::beginTransaction();
 
         try {
-            $quotationData = $request->except(['specifications', 'packing_items']);
+            $quotationData = $request->except(['specifications', 'packing_items', 'role_id', 'permissions']);
 
             $quotation = Quotation::create(array_merge($quotationData, [
                 'created_by' => auth()->user()->id,
