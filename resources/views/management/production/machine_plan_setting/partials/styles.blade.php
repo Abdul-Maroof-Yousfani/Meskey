@@ -112,7 +112,7 @@
     .mpl-empty-box { padding: 24px; border: 1px dashed #d5dde8; border-radius: 12px; background: #fff; color: #94a3b8; text-align: center; }
     .mpl .is-invalid { border-color: #dc3545 !important; }
     /* ?view=1: read only */
-    .mpl-view-only .mpl-add-btn, .mpl-view-only .mpl-remove { display: none !important; }
+    .mpl-view-only .mpl-add-btn, .mpl-view-only .mpl-remove, .mpl-view-only .mpl-slot-remove { display: none !important; }
     .mpl-off { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 5px 12px; border-radius: 20px; background: #f1f5f9; color: #64748b; font-size: 12.5px; }
 
     /* Manage Logs: plan summary */

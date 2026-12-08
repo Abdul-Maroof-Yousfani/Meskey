@@ -88,7 +88,7 @@
                 @if ($pv->verifiedBy) by {{ $pv->verifiedBy->name }} @endif
                 @if ($pv->verified_at) on {{ $pv->verified_at->format('d-m-Y h:i A') }} @endif
             </span>
-            <small class="text-muted ml-1"><i class="ft-lock"></i> Its Machine Plan Setting is locked (machine logs can still be updated).</small>
+            <small class="text-danger font-weight-bold ml-1"><i class="ft-lock"></i> Machine Plan Setting and machine logs are locked.</small>
         @else
             <span class="badge badge-warning pv-verify-badge"><i class="ft-clock mr-1"></i> Verify Pending</span>
         @endif
@@ -133,8 +133,7 @@
             $(document).off('click.pvVerify').on('click.pvVerify', '#pvVerifyBtn', function () {
                 var $btn = $(this);
                 var ask = 'Verify Production Voucher ' + $btn.data('no') + '?\n\n'
-                    + 'After verification its Machine Plan Setting can no longer be changed '
-                    + '(only the plan\'s machine logs can still be updated).';
+                    + 'After verification, its Machine Plan Setting and machine logs can no longer be changed.';
                 var send = function () {
                     $btn.prop('disabled', true);
                     $.ajax({
@@ -144,7 +143,7 @@
                         success: function (res) {
                             $btn.remove();
                             $('#pvVerifyState').html('<span class="badge badge-success pv-verify-badge"><i class="ft-check-circle mr-1"></i> Verified</span>'
-                                + '<small class="text-muted ml-1"><i class="ft-lock"></i> Its Machine Plan Setting is locked (machine logs can still be updated).</small>');
+                                + '<small class="text-danger font-weight-bold ml-1"><i class="ft-lock"></i> Machine Plan Setting and machine logs are locked.</small>');
                             if (typeof Swal !== 'undefined') {
                                 Swal.fire({ icon: 'success', title: 'Verified', text: res.success, timer: 1800, showConfirmButton: false });
                             }
@@ -162,8 +161,7 @@
                     Swal.fire({
                         title: 'Verify Production Voucher?',
                         html: 'Verify <strong>' + $('<div>').text($btn.data('no')).html() + '</strong>?<br><br>'
-                            + 'After verification its Machine Plan Setting <strong>can no longer be changed</strong> '
-                            + '(only the plan\'s machine logs can still be updated).',
+                            + 'After verification, its Machine Plan Setting and machine logs <strong>can no longer be changed</strong>.',
                         icon: 'warning',
                         showCancelButton: true,
                         confirmButtonText: 'Yes, verify',

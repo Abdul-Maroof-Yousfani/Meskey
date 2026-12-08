@@ -30,7 +30,9 @@
     <tbody>
         @forelse ($machinePlanSettings as $row)
             @php
-                $onItems = $row->items->where('is_enabled', true);
+                $onItems = $row->items->groupBy('production_machine_id')
+                    ->filter(fn ($slots) => $slots->contains(fn ($slot) => (bool) $slot->is_enabled))
+                    ->flatten();
                 $breakdowns = $row->items->flatMap->breakdowns;
             @endphp
             <tr>
