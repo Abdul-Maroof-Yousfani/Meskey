@@ -26,17 +26,17 @@
                         <a class="primary p-1 text-center position-relative mr-1" style="cursor: pointer;" title="View Audit Logs"
                             onclick="openModal(this,'{{ route('bank.audit-logs', $bank->id) }}','Audit Logs: {{ $bank->bank_name }} ({{ $bank->branch }})', false, '55%')">
                             <i class="fa fa-history font-medium-3"></i></a>
-                        @canAccess('bank-edit')
+                        @canAccess('manage banks')
                         <a class="info p-1 text-center position-relative "
                             onclick="openModal(this,'{{ route('bank.edit', $bank->id) }}','Edit Bank Account')">
                             <i class="ft-edit font-medium-3"></i></a>
                         @endcanAccess
-                        @canAccess('bank-show')
+                        @if (canAccess('manage banks') || canAccess('view banks'))
                         <a class="info p-1 text-center position-relative "
                             onclick="openModal(this,'{{ route('bank.show', $bank->id) }}','Show Bank Account')">
                             <i class="ft-eye font-medium-3"></i></a>
-                        @endcanAccess
-                        @canAccess('bank-delete')
+                        @endif
+                        @canAccess('manage banks')
                         <a onclick="deletemodal('{{ route('bank.destroy', $bank->id) }}','{{ route('get.bank') }}')"
                             class="danger p-1 text-center mr-2 position-relative ">
 

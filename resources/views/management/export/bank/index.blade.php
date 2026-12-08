@@ -11,10 +11,12 @@
                     <h2 class="page-title"> Bank Accounts</h2>
                 </div>
                 <div class="col-xs-6 col-sm-6 col-md-6 col-lg-6 text-right">
+                    @canAccess('manage banks')
                     <button onclick="openModal(this,'{{ route('bank.create') }}','Add Bank Account')" type="button"
                         class="btn btn-primary position-relative ">
                         Create Bank Account
                     </button>
+                    @endcanAccess
                 </div>
             </div>
             <div class="row">

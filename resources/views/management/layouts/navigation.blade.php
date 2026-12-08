@@ -1942,7 +1942,7 @@
                     </li>
                     @endcanAccess
 
-                    @canAccess('bank')
+                    @if (canAccess('manage banks') || canAccess('view banks'))
                     <li data-menu="">
                         <a class="dropdown-item d-flex align-items-center" href="{{ route('bank.index') }}"
                             onclick="loadPageContent('{{ route('bank.index') }}')" data-toggle="dropdown"><i
@@ -1950,7 +1950,7 @@
                             <span data-i18n="Task Board">Manage Banks</span>
                         </a>
                     </li>
-                    @endcanAccess
+                    @endif
 
                     @canAccess('raw-material-broker')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"

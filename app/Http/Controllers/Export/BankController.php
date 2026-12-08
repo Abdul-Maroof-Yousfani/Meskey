@@ -17,11 +17,17 @@ class BankController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('check.company:bank-list', ['only' => ['index']]);
-        $this->middleware('check.company:bank-list', ['only' => ['getTable']]);
-        $this->middleware('check.company:bank-create', ['only' => ['create', 'store']]);
-        $this->middleware('check.company:bank-edit', ['only' => ['edit', 'update']]);
-        $this->middleware('check.company:bank-delete', ['only' => ['destroy']]);
+        // Manage Banks: create / edit / delete (list aur view bhi). View Banks: sirf list aur view.
+        $this->middleware('check.company:manage banks', ['only' => ['create', 'store', 'edit', 'update', 'destroy']]);
+
+        // List / view: Manage Banks ya View Banks me se koi ek kaafi hai
+        $this->middleware('check.company', ['only' => ['index', 'getBankTable', 'show']]);
+        $this->middleware(function ($request, $next) {
+            if (!canAccess('manage banks') && !canAccess('view banks')) {
+                abort(403, 'User does not have the required permission for this company.');
+            }
+            return $next($request);
+        }, ['only' => ['index', 'getBankTable', 'show']]);
     }
 
     public function index(Request $request): View
