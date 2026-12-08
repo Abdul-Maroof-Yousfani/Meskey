@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 
 use App\Http\Requests\Master\FumigationCompanyRequest;
 use App\Models\Master\FumigationCompany;
+use App\Models\Master\FumigationCompanyRate;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class FumigationCompanyController extends Controller
 {
@@ -32,7 +34,20 @@ class FumigationCompanyController extends Controller
             ->latest()
             ->paginate(request('per_page', 25));
 
-        return view('management.master.fumigation-company.getList', compact('fumigationCompanies'));
+        // Aaj ki date par chalne wala rate + har company ke rates ki ginti (list me dikhane ke liye)
+        $today = now()->toDateString();
+        $companyIds = $fumigationCompanies->pluck('id');
+        $currentRates = FumigationCompanyRate::whereIn('fumigation_company_id', $companyIds)
+            ->whereDate('start_date', '<=', $today)
+            ->whereDate('end_date', '>=', $today)
+            ->get()
+            ->keyBy('fumigation_company_id');
+        $rateCounts = FumigationCompanyRate::whereIn('fumigation_company_id', $companyIds)
+            ->selectRaw('fumigation_company_id, COUNT(*) as total')
+            ->groupBy('fumigation_company_id')
+            ->pluck('total', 'fumigation_company_id');
+
+        return view('management.master.fumigation-company.getList', compact('fumigationCompanies', 'currentRates', 'rateCounts'));
     }
 
     /**
@@ -49,8 +64,13 @@ class FumigationCompanyController extends Controller
     public function store(FumigationCompanyRequest $request)
     {
         $data = $request->validated();
-        $request = $request->all();
-        $fumigationCompany = FumigationCompany::create($request);
+
+        $fumigationCompany = DB::transaction(function () use ($request, $data) {
+            $fumigationCompany = FumigationCompany::create(collect($request->all())->except('rates')->all());
+            $this->syncRates($fumigationCompany, $data['rates'] ?? []);
+
+            return $fumigationCompany;
+        });
 
         return response()->json(['success' => 'Fumigation Company created successfully.', 'data' => $fumigationCompany], 201);
     }
@@ -61,7 +81,9 @@ class FumigationCompanyController extends Controller
     public function edit($id)
     {
         $fumigationCompany = FumigationCompany::findOrFail($id);
-        return view('management.master.fumigation-company.edit', compact('fumigationCompany'));
+        $rates = $fumigationCompany->rates()->get();
+
+        return view('management.master.fumigation-company.edit', compact('fumigationCompany', 'rates'));
     }
 
     /**
@@ -71,9 +93,43 @@ class FumigationCompanyController extends Controller
     {
         $data = $request->validated();
         $broker = FumigationCompany::findOrFail($id);
-        $broker->update($data);
+
+        DB::transaction(function () use ($broker, $data) {
+            $broker->update(collect($data)->except('rates')->all());
+            $this->syncRates($broker, $data['rates'] ?? []);
+        });
 
         return response()->json(['success' => 'Fumigation Company updated successfully.', 'data' => $broker], 200);
+    }
+
+    /**
+     * Form ke rates DB me: id wali rows update, nayi rows create, form se hati rows delete.
+     */
+    private function syncRates(FumigationCompany $fumigationCompany, array $rates): void
+    {
+        $keptIds = [];
+        foreach ($rates as $row) {
+            $payload = [
+                'start_date' => $row['start_date'],
+                'end_date' => $row['end_date'],
+                'rate' => $row['rate'],
+            ];
+
+            $existing = !empty($row['id'])
+                ? FumigationCompanyRate::where('fumigation_company_id', $fumigationCompany->id)->find($row['id'])
+                : null;
+
+            if ($existing) {
+                $existing->update($payload);
+                $keptIds[] = $existing->id;
+            } else {
+                $keptIds[] = $fumigationCompany->rates()->create($payload)->id;
+            }
+        }
+
+        FumigationCompanyRate::where('fumigation_company_id', $fumigationCompany->id)
+            ->whereNotIn('id', $keptIds)
+            ->delete();
     }
 
     /**

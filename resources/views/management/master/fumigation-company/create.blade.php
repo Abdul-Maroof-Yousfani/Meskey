@@ -23,6 +23,7 @@
                 </select>
             </div>
         </div>
+        @include('management.master.fumigation-company._rates', ['rates' => []])
     </div>
 
     <div class="row bottom-button-bar">

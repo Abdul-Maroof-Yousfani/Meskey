@@ -2,7 +2,8 @@
     <thead>
         <tr>
             <th style="width: 15%;">Name</th>
-            <th style="width: 35%;">Description</th>
+            <th style="width: 25%;">Description</th>
+            <th style="width: 15%;">Current Rate</th>
             <th style="width: 10%;">Status</th>
             <th style="width: 10%;">Created</th>
             <th style="width: 10%;">Action</th>
@@ -21,6 +22,23 @@
                         <p class="m-0">
                             <small>{{ $row->description ?? 'N/A' }}</small>
                         </p>
+                    </td>
+                    <td>
+                        @php
+                            $currentRate = $currentRates[$row->id] ?? null;
+                            $totalRates = (int) ($rateCounts[$row->id] ?? 0);
+                        @endphp
+                        @if ($currentRate)
+                            <p class="m-0">{{ number_format($currentRate->rate, 2) }}</p>
+                            <small class="text-muted">
+                                {{ $currentRate->start_date->format('d-m-Y') }} to {{ $currentRate->end_date->format('d-m-Y') }}
+                            </small>
+                        @else
+                            <small class="text-muted">No rate for today</small>
+                        @endif
+                        @if ($totalRates)
+                            <br><small class="text-muted">{{ $totalRates }} rate(s)</small>
+                        @endif
                     </td>
                     <td>
                         <label class="badge bg-light-{{ $row->status == 'inactive' ? 'primary' : 'success' }}">

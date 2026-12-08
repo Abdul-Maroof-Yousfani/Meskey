@@ -16,4 +16,21 @@ class FumigationCompany extends Model
         'description',
         'status',
     ];
+
+    /** Date range wise rates (start_date - end_date) */
+    public function rates()
+    {
+        return $this->hasMany(FumigationCompanyRate::class)->orderBy('start_date');
+    }
+
+    /** Di gayi date (default aaj) par chalne wala rate */
+    public function rateOn($date = null): ?FumigationCompanyRate
+    {
+        $date = \Illuminate\Support\Carbon::parse($date ?? now())->toDateString();
+
+        return $this->rates()
+            ->whereDate('start_date', '<=', $date)
+            ->whereDate('end_date', '>=', $date)
+            ->first();
+    }
 }
