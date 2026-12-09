@@ -25,6 +25,22 @@
     .layout-dark .tk-stage.is-rejected { background: #2a1414; color: #fca5a5 !important; border-color: #5c2020; }
 
     /* Mobile cards + pagination CSS: public/management/assets/css/mobile-ui.css (section 6) */
+
+    /* ⋮ actions menu (Master Control / Maund / Audit Logs) */
+    .tk-actions-btn { width: 30px; height: 30px; padding: 0; border-radius: 8px; line-height: 1; }
+    .tk-actions.is-open .tk-actions-btn { background: #eef4ff; color: #3466c2; }
+    .tk-actions-menu { z-index: 1060; min-width: 220px; padding: 6px; border: 1px solid #e6ebf2; border-radius: 12px; background: #fff; box-shadow: 0 10px 30px rgba(16, 24, 40, .14); }
+    .tk-actions-menu .tk-menu-title { padding: 6px 10px 8px; color: #94a3b8; font-size: 10.5px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
+    .tk-actions-menu .dropdown-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: #334155; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .tk-actions-menu .dropdown-item:hover, .tk-actions-menu .dropdown-item:focus { background: #f1f5f9; color: #1e293b; }
+    .tk-actions-menu .dropdown-divider { margin: 6px 4px; border-color: #eef2f7; }
+    .tk-menu-icon { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 14px; }
+    .tk-menu-icon.is-danger { background: #fee2e2; color: #dc2626; }
+    .tk-menu-icon.is-info { background: #e0f2fe; color: #0369a1; }
+    .layout-dark .tk-actions-menu { background: #1e1e24; border-color: #33343d; }
+    .layout-dark .tk-actions-menu .dropdown-item { color: #cbd5e1; }
+    .layout-dark .tk-actions-menu .dropdown-item:hover { background: #26272e; color: #fff; }
+    .layout-dark .tk-actions-menu .dropdown-divider { border-color: #33343d; }
 </style>
 
 {{-- ===== MOBILE: cards (wahi $tickets, koi extra query nahi) ===== --}}
@@ -140,16 +156,27 @@
                     </a>
                     @endif
                     @canAccess('arrival-master-control')
-                    <a href="{{ route('ticket.arrival-revert', $row->id) }}" class="badge badge-danger border-0 mr-2">
-                        Master Control
-                    </a>
-                    <a href="{{ route('ticket.arrival-revert-test', $row->id) }}" class="badge badge-danger border-0 mr-2">
-                        Master Control (Maund)
-                    </a>
-                    <a onclick="openModal(this,'{{ route('ticket.audit-logs', $row->id) }}?section=ticket_detail','Audit Logs: #{{ $row->unique_no }}', false, '55%')"
-                        class="badge badge-info text-white border-0 mr-2" title="View Audit Logs" style="cursor: pointer;">
-                        <i class="fa fa-history"></i>
-                    </a>
+                    {{-- Master Control / Maund / Audit Logs in a ⋮ menu (moved to <body> while open, see script below) --}}
+                    <div class="tk-actions d-inline-block mr-2">
+                        <button type="button" class="btn btn-sm btn-light tk-actions-btn" aria-haspopup="true"
+                            data-tip="Master Control & Audit Logs">
+                            <i class="ft-more-vertical"></i>
+                        </button>
+                        <div class="dropdown-menu tk-actions-menu">
+                            <div class="tk-menu-title">Ticket #{{ $row->unique_no }}</div>
+                            <a class="dropdown-item" href="{{ route('ticket.arrival-revert', $row->id) }}">
+                                <span class="tk-menu-icon is-danger"><i class="ft-sliders"></i></span> Master Control
+                            </a>
+                            <a class="dropdown-item" href="{{ route('ticket.arrival-revert-test', $row->id) }}">
+                                <span class="tk-menu-icon is-danger"><i class="ft-sliders"></i></span> Master Control (Maund)
+                            </a>
+                            <div class="dropdown-divider"></div>
+                            <a class="dropdown-item" href="javascript:;"
+                                onclick="openModal(this,'{{ route('ticket.audit-logs', $row->id) }}?section=ticket_detail','Audit Logs: #{{ $row->unique_no }}', false, '55%')">
+                                <span class="tk-menu-icon is-info"><i class="fa fa-history"></i></span> Audit Logs
+                            </a>
+                        </div>
+                    </div>
                     @endcanAccess
 
                     
@@ -175,6 +202,80 @@
 
 <script>
     // Mobile card ⋯ actions sheet: ab global - public/management/assets/js/mobile-card-sheet.js (footer me load)
+
+    // ⋮ actions menu: click to open (no Bootstrap .dropdown: the theme opens .dropdown on hover).
+    // While open the menu sits on <body>, so the sticky table's scroll box can't cut it.
+    // The list reloads by ajax, so bind only once.
+    if (!window.tkActionsReady) {
+        window.tkActionsReady = true;
+
+        window.tkActionsClose = function () {
+            $('body > .tk-actions-menu').each(function () {
+                var owner = $(this).data('tkOwner');
+                $(this).removeClass('show').removeAttr('style');
+                if (owner && document.body.contains(owner)) $(this).appendTo(owner);
+                else $(this).remove(); // list reloaded
+            });
+            $('.tk-actions.is-open').removeClass('is-open');
+        };
+
+        // Tooltip on hover (made on first hover, so rows loaded later work too)
+        $(document).on('mouseenter', '.tk-actions-btn', function () {
+            var $btn = $(this);
+            if ($btn.closest('.tk-actions').hasClass('is-open')) return;
+            if (!$btn.data('bs.tooltip')) {
+                $btn.tooltip({
+                    title: $btn.data('tip'), placement: 'top', container: 'body', trigger: 'manual',
+                    template: '<div class="tooltip tk-tip" role="tooltip"><div class="arrow"></div><div class="tooltip-inner"></div></div>'
+                });
+            }
+            $btn.tooltip('show');
+        }).on('mouseleave', '.tk-actions-btn', function () {
+            if ($(this).data('bs.tooltip')) $(this).tooltip('hide');
+        });
+
+        $(document).on('click', '.tk-actions-btn', function (e) {
+            e.preventDefault();
+            if ($(this).data('bs.tooltip')) $(this).tooltip('hide');
+            var owner = this.parentNode, wasOpen = $(owner).hasClass('is-open');
+            tkActionsClose();
+            if (wasOpen) return;
+
+            var $menu = $(owner).children('.tk-actions-menu');
+            $(owner).addClass('is-open');
+            $menu.data('tkOwner', owner).appendTo('body').addClass('show');
+            var r = this.getBoundingClientRect();
+            var w = $menu.outerWidth(), h = $menu.outerHeight();
+            var top = r.bottom + 6;
+            if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6); // no room below: open above
+            var vw = document.documentElement.clientWidth;
+            var left = Math.max(8, Math.min(r.right - w, vw - w - 8));
+            $menu.css({ position: 'fixed', top: top, left: left, right: 'auto', transform: 'none' });
+        });
+
+        // Outside click closes; a menu option closes after its own click ran
+        document.addEventListener('click', function (e) {
+            if (!$('.tk-actions.is-open').length || $(e.target).closest('.tk-actions-btn').length) return;
+            var $menu = $('body > .tk-actions-menu');
+            if ($menu.length && $menu[0].contains(e.target)) {
+                if ($(e.target).closest('.dropdown-item').length) setTimeout(tkActionsClose, 0);
+                return;
+            }
+            tkActionsClose();
+        }, true);
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') tkActionsClose();
+        });
+        // Any scroll (page or the sticky table) / resize closes it
+        document.addEventListener('scroll', function () {
+            if ($('.tk-actions.is-open').length) tkActionsClose();
+        }, true);
+        $(window).on('resize', function () { tkActionsClose(); });
+        $(document).ajaxComplete(function () {
+            $('body > .tk-actions-menu').filter(function () { return !document.body.contains($(this).data('tkOwner')); }).remove();
+            $('body > .tooltip.tk-tip').remove(); // tooltip of a row that was reloaded
+        });
+    }
 
 
     function confirmBiltyReturn(ticketId) {
