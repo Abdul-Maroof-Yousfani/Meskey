@@ -1,8 +1,8 @@
-{{-- Manage Logs: one tab per running machine; slot times and breakdowns can be corrected here --}}
+{{-- Manage Logs: one tab per running machine; verified voucher logs are read-only. --}}
 @php
     $byMachine = $plan->items->groupBy('production_machine_id');
-    $onMachines = $byMachine->filter(fn ($slots) => $slots->first()->is_enabled)->values();
-    $offMachines = $byMachine->reject(fn ($slots) => $slots->first()->is_enabled);
+    $onMachines = $byMachine->filter(fn ($slots, $machineId) => $plan->machineIsEnabled((int) $machineId))->values();
+    $offMachines = $byMachine->reject(fn ($slots, $machineId) => $plan->machineIsEnabled((int) $machineId));
     // Every machine of the plan gets a tab: green = ON (logs can be entered), red = OFF
     $allMachines = $byMachine->sortKeys()->values();
     $primaryJobOrders = $plan->primaryJobOrderList ?? $plan->primaryJobOrders();
@@ -80,8 +80,8 @@
             <ul class="nav mpl-tabs" role="tablist">
                 @foreach($allMachines as $slots)
                     @php
-                        $isOn = (bool) $slots->first()->is_enabled;
                         $machineId = $slots->first()->production_machine_id;
+                        $isOn = $plan->machineIsEnabled((int) $machineId);
                         $count = $isOn ? $slots->sum(fn ($s) => $s->breakdowns->count()) : 0;
                     @endphp
                     <li class="nav-item">
@@ -242,7 +242,13 @@
     (function () {
         // This form (also when opened over another page that has its own #ajaxSubmit form, e.g. Production Voucher)
         var $form = $('form.mpl-logs-form').last();
+        var readOnly = @json($viewOnly ?? request()->boolean('view'));
         var counter = 1000; // new rows get indexes that never clash with saved ones
+
+        if (readOnly) {
+            $form.find('input:not([type="hidden"]), select').prop('disabled', true);
+            $form.find('.mpl-add-btn, .mpl-remove, .mpl-slot-remove').prop('disabled', true).hide();
+        }
 
         function minutes(start, end) {
             if (!start || !end) return 0;

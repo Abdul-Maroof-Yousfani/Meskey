@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  *    Verify: a pending PV of one of the user's plants (the super-admin may verify any).
  *  - A PV stays editable after verification, until it goes to approval (pending / approved);
  *    a reverted PV is editable again (ProductionVoucherApprovalService).
- *  - A verified PV's MPS can no longer be edited / deleted; only its machine logs (Manage Logs) can.
+ *  - A verified PV's MPS and machine logs can no longer be edited.
  *  - MPS: production-machine-plan-setting (menu / list), machine-plan-setting-create / -edit / -delete / -logs.
  *    A user with production-voucher-verify and plants assigned gets the MPS of those plants (list and
  *    Manage Logs) without any MPS permission.
@@ -209,10 +209,10 @@ class ProductionAccessService
         return $plan && self::can('machine-plan-setting-delete') && self::canSeePlan($plan) && !self::isPlanLocked($plan);
     }
 
-    /** Update the plan's machine logs (Manage Logs) - still allowed after its PV is verified */
+    /** Update the plan's machine logs unless its Production Voucher is verified. */
     public static function canUpdatePlanLogs(?MachinePlanSetting $plan): bool
     {
-        return $plan && self::canSeePlan($plan)
+        return $plan && !self::isPlanLocked($plan) && self::canSeePlan($plan)
             && (self::can('machine-plan-setting-logs') || self::isPlantVerifier());
     }
 
@@ -226,7 +226,7 @@ class ProductionAccessService
             return 'You do not have access to the plant of this Machine Plan Setting.';
         }
         if (self::isPlanLocked($plan)) {
-            return 'The Production Voucher of this Machine Plan is verified: only its machine logs can still be updated.';
+            return 'The Production Voucher of this Machine Plan is verified: its machine logs can no longer be updated.';
         }
         if (!self::can($permission)) {
             return 'You do not have permission for this action on Machine Plan Settings.';

@@ -269,7 +269,7 @@ class MachinePlanSettingController extends Controller
             'items.machine', 'items.breakdowns' => fn ($q) => $q->orderBy('from'),
         ])->findOrFail($id);
 
-        // Plan logs users (their plant) may edit; Production Voucher users only see them (from the PV page)
+        // Verified-voucher logs remain visible, but are read-only.
         $canUpdate = Access::canUpdatePlanLogs($plan);
         abort_unless(
             $canUpdate || (Access::canSeePlan($plan) && (Access::canOpenPlans() || Access::canListVouchers() || Access::canCreateVoucher())),
@@ -277,6 +277,7 @@ class MachinePlanSettingController extends Controller
             'You do not have access to this Machine Plan Setting.'
         );
         $viewOnly = request()->boolean('view') || !$canUpdate;
+        $voucherVerified = Access::isPlanLocked($plan);
 
         $plantBreakdown = PlantBreakdown::with('items')
             ->whereDate('date', $plan->date)
@@ -287,15 +288,17 @@ class MachinePlanSettingController extends Controller
 
         $this->attachPrimaryJobOrders(collect([$plan]));
 
-        return view('management.production.machine_plan_setting.logs', compact('plan', 'plantBreakdown', 'breakdownTypes', 'viewOnly'));
+        return view('management.production.machine_plan_setting.logs', compact('plan', 'plantBreakdown', 'breakdownTypes', 'viewOnly', 'voucherVerified'));
     }
 
     public function saveLogs(Request $request, $id)
     {
         $plan = MachinePlanSetting::with('items.machine')->findOrFail($id);
-        // Machine logs stay editable after the plan's voucher is verified (only for its plant's users)
         if (!Access::canUpdatePlanLogs($plan)) {
-            return response()->json(['error' => 'You do not have permission to update the logs of this Machine Plan Setting.'], 403);
+            $message = Access::isPlanLocked($plan)
+                ? 'The linked Production Voucher is verified. Machine logs can no longer be updated.'
+                : 'You do not have permission to update the logs of this Machine Plan Setting.';
+            return response()->json(['error' => $message], 403);
         }
         $items = $plan->items->keyBy('id');
 
@@ -512,7 +515,9 @@ class MachinePlanSettingController extends Controller
                 return [
                     'id' => $machine->id,
                     'name' => $machine->name,
-                    'is_enabled' => $saved->isNotEmpty() ? (bool) $saved->first()->is_enabled : (bool) $machine->is_required,
+                    'is_enabled' => $saved->isNotEmpty()
+                        ? $saved->contains(fn ($item) => (bool) $item->is_enabled)
+                        : (bool) $machine->is_required,
                     'slots' => $slots ?: [$shift + ['breakdowns' => []]],
                 ];
             });
@@ -797,7 +802,8 @@ class MachinePlanSettingController extends Controller
                 $sub->where('company_location_id', $locationId)
                     ->orWhereHas('packingItems', fn ($pi) => $pi->where('company_location_id', $locationId));
             })
-            ->orderBy('job_order_no', 'desc')
+            ->orderByDesc('job_order_date')
+            ->orderByDesc('id')
             ->get();
     }
 }

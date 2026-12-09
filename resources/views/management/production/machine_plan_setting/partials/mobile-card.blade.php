@@ -4,7 +4,9 @@
     Styling: mobile-ui.css section 6 (tkc-*). Table me column / action badle to yahan bhi badlo.
 --}}
 @php
-    $onItems = $row->items->where('is_enabled', true);
+    $onItems = $row->items->groupBy('production_machine_id')
+        ->filter(fn ($slots) => $slots->contains(fn ($slot) => (bool) $slot->is_enabled))
+        ->flatten();
     $breakdowns = $row->items->flatMap->breakdowns;
     $jobOrderNos = ($row->primaryJobOrderList ?? collect())->pluck('job_order_no');
     $title = $jobOrderNos->first() ? $jobOrderNos->first() . ($jobOrderNos->count() > 1 ? ' +' . ($jobOrderNos->count() - 1) : '') : 'Plan #' . $row->id;

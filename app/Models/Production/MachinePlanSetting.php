@@ -125,6 +125,16 @@ class MachinePlanSetting extends Model
         return $this->hasMany(ProductionVoucherMachineTime::class, 'machine_plan_setting_id');
     }
 
+    /** A machine is ON for this plan when any of its saved time slots is enabled. */
+    public function machineIsEnabled(int $machineId): bool
+    {
+        $items = $this->relationLoaded('items') ? $this->items : $this->items()->get();
+
+        return $items->contains(fn ($item) =>
+            (int) $item->production_machine_id === $machineId && (bool) $item->is_enabled
+        );
+    }
+
     public function machines()
     {
         return $this->belongsToMany(ProductionMachine::class, 'production_voucher_machine_times', 'machine_plan_setting_id', 'production_machine_id')
