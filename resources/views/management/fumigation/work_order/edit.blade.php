@@ -34,7 +34,7 @@
         <div class="col-md-3">
             <div class="form-group">
                 <label>QC No</label>
-                <input type="text" class="form-control" value="{{ $ref->qc->qc_no ?? '-' }}" disabled>
+                <input type="text" class="form-control" value="{{ $req?->isArrivalTicket() ? 'Ticket: ' . ($ref->unique_no ?? '-') : ($ref->qc->qc_no ?? '-') }}" disabled>
             </div>
         </div>
         <div class="col-md-3">

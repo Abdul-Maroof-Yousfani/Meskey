@@ -18,4 +18,9 @@ class CFreight extends Model
     {
         return $this->hasMany(CFreightRate::class, 'c_freight_id');
     }
+
+    public function shortfalls()
+    {
+        return $this->hasMany(CFreightShortfall::class, 'c_freight_id');
+    }
 }

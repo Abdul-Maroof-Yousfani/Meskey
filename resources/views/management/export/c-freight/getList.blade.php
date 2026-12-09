@@ -15,15 +15,15 @@
                 </tr>
             </thead>
             <tbody>
-                @forelse($freights->where('status', 'Pending Rates') as $key => $freight)
+                @forelse($freights->whereIn('status', ['Pending Rates', 'Pending Shortfall']) as $key => $freight)
                     <tr>
                         <td>{{ $loop->iteration + ($freights->currentPage() - 1) * $freights->perPage() }}</td>
                         <td>{{ $freight->exportOrder->voucher_no ?? '' }}</td>
                         <td>{{ $freight->exportOrder->buyer->name ?? '' }}</td>
                         <td>{{ $freight->exportOrder->portOfDischarge->name ?? '' }}</td>
-                        <td>{{ $freight->requested_containers }}</td>
+                        <td>{{ $freight->is_bulk ? (float) $freight->requested_quantity . ' MT' : $freight->requested_containers }}</td>
                         <td>{{ $freight->etr }}</td>
-                        <td><span class="badge badge-warning">{{ $freight->status }}</span></td>
+                        <td><span class="badge {{ $freight->status === 'Pending Shortfall' ? 'badge-danger' : 'badge-warning' }}">{{ $freight->status }}</span></td>
                         <td>
                             <!-- View Request -->
                             <button style="user-select: none;" onclick="openModal(this,'{{ route('sea-freight.show', $freight->id) }}','View Request',true,'80%')" class="btn btn-sm btn-secondary mb-1" title="View Request"><i class="ft-eye"></i></button>
@@ -93,6 +93,12 @@
                             <button style="user-select: none;" onclick="openModal(this,'{{ route('sea-freight.edit', $freight->id) }}','Edit Booking Details',false,'90%')" class="btn btn-sm btn-info mb-1" title="Edit Booking Details">
                                 <i class="ft-edit-2"></i>
                             </button>
+                            {{-- Shortfall works on containers, so not for bulk freight --}}
+                            @unless($freight->is_bulk)
+                                <button style="user-select: none;" onclick="openModal(this,'{{ route('sea-freight.shortfall', $freight->id) }}','Container Shortfall',false,'90%')" class="btn btn-sm btn-warning mb-1" title="Container Shortfall">
+                                    <i class="ft-alert-triangle"></i> Shortfall
+                                </button>
+                            @endunless
                         </td>
                     </tr>
                 @empty

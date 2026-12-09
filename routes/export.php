@@ -86,6 +86,9 @@ Route::post('/sea-freight/{id}/approve-rate', [\App\Http\Controllers\Export\CFre
 Route::post('/sea-freight/delete-rate/{id}', [\App\Http\Controllers\Export\CFreightController::class, 'deleteRate'])->name('sea-freight.delete-rate');
 Route::get('/sea-freight/edit-request/{id}', [\App\Http\Controllers\Export\CFreightController::class, 'editRequest'])->name('sea-freight.edit-request');
 Route::get('/sea-freight/show-booking/{id}', [\App\Http\Controllers\Export\CFreightController::class, 'showBooking'])->name('sea-freight.show-booking');
+Route::get('/sea-freight/shortfall/{id}', [\App\Http\Controllers\Export\CFreightController::class, 'shortfall'])->name('sea-freight.shortfall');
+Route::post('/sea-freight/shortfall/{id}', [\App\Http\Controllers\Export\CFreightController::class, 'storeShortfall'])->name('sea-freight.shortfall.store');
+Route::post('/sea-freight/shortfall/{id}/close', [\App\Http\Controllers\Export\CFreightController::class, 'closeShortfall'])->name('sea-freight.shortfall.close');
 
 // export delivery order
 Route::resource('export-delivery-order', ExportDeliveryOrderController::class);

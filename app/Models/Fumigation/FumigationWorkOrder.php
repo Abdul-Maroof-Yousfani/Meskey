@@ -6,6 +6,7 @@ use App\Http\Controllers\Fumigation\FumigationRequestController;
 use App\Models\ApprovalsModule\ApprovalLog;
 use App\Models\ApprovalsModule\ApprovalRow;
 use App\Models\Master\FumigationCompany;
+use App\Models\Production\JobOrder\JobOrderRawMaterialQcItem;
 use App\Models\User;
 use App\Traits\HasApproval;
 use Illuminate\Database\Eloquent\Model;
@@ -220,7 +221,12 @@ class FumigationWorkOrder extends Model
     /** Company location of the fumigation request the work order came from. */
     public function companyLocationId(): ?int
     {
-        $this->loadMissing('fumigationRequest.reference.qc');
+        $this->loadMissing('fumigationRequest.reference');
+        // Only an RM QC row has a qc (arrival ticket / custom keep the location on the request)
+        $reference = $this->fumigationRequest?->reference;
+        if ($reference instanceof JobOrderRawMaterialQcItem) {
+            $reference->loadMissing('qc');
+        }
 
         return $this->fumigationRequest?->companyLocationId();
     }

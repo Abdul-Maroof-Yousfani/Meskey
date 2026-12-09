@@ -29,7 +29,7 @@
                 </td>
                 <td>{{ $wo->work_order_date ? $wo->work_order_date->format('M d, Y') : '-' }}</td>
                 <td>
-                    {{ $ref->qc->qc_no ?? '-' }}
+                    {{ $req?->isArrivalTicket() ? 'Ticket: ' . ($ref->unique_no ?? '-') : ($ref->qc->qc_no ?? '-') }}
                     @if(!empty($ref->qc->jobOrder))
                         <br><span class="badge badge-primary">{{ $ref->qc->jobOrder->job_order_no }}</span>
                     @endif

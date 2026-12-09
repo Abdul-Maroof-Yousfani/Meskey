@@ -13,4 +13,10 @@ class CFreightRate extends Model
     {
         return $this->belongsTo(CFreight::class, 'c_freight_id');
     }
+
+    /** Containers taken from this rate: available after a shortfall, else the quoted count. */
+    public function getEffectiveContainersAttribute(): int
+    {
+        return (int) ($this->available_containers ?? $this->no_of_containers);
+    }
 }

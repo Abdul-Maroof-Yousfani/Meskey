@@ -8,9 +8,11 @@ use App\Models\Arrival\ArrivalTicket;
 use App\Models\BagCondition;
 use App\Models\BagPacking;
 use App\Models\BagType;
+use App\Models\Fumigation\FumigationRequest;
 use App\Models\Master\ArrivalSubLocation;
 use App\Models\Master\LocationType;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class ArrivalApproveController extends Controller
@@ -176,13 +178,22 @@ class ArrivalApproveController extends Controller
         $request['remark'] = $request->note ?? '';
         $request['gala_name'] = $gala_name;
 
-        $arrivalApprove = ArrivalApprove::create($request->all());
+        $fumigationRequest = null;
+        $arrivalApprove = DB::transaction(function () use ($request, $ticket, &$fumigationRequest) {
+            $arrivalApprove = ArrivalApprove::create($request->all());
 
-        ArrivalTicket::where('id', $request->arrival_ticket_id)
-            ->update(['document_approval_status' => $request->bag_packing_approval == 'Half Approved' ? 'half_approved' : 'fully_approved', 'second_weighbridge_status' => 'pending']);
+            ArrivalTicket::where('id', $request->arrival_ticket_id)
+                ->update(['document_approval_status' => $request->bag_packing_approval == 'Half Approved' ? 'half_approved' : 'fully_approved', 'second_weighbridge_status' => 'pending']);
+
+            // Last sampling (initial / inner) has Live Insects = Yes: send the ticket to fumigation requests
+            $fumigationRequest = FumigationRequest::forArrivalApproval($ticket, $arrivalApprove);
+
+            return $arrivalApprove;
+        });
 
         return response()->json([
-            'success' => 'Arrival Approval created successfully.',
+            'success' => 'Arrival Approval created successfully.'
+                . ($fumigationRequest ? " Fumigation request {$fumigationRequest->request_no} generated (live insects found)." : ''),
             'data' => $arrivalApprove
         ], 201);
     }

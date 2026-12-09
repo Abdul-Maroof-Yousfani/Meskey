@@ -2,6 +2,9 @@
 
 namespace App\Models\Fumigation;
 
+use App\Models\Arrival\ArrivalSamplingRequest;
+use App\Models\Arrival\ArrivalTicket;
+use App\Models\ArrivalApprove;
 use App\Models\Master\ArrivalLocation;
 use App\Models\Master\ArrivalSubLocation;
 use App\Models\Master\CompanyLocation;
@@ -24,6 +27,7 @@ class FumigationRequest extends Model
     /** Models a request can come from. */
     public const REFERENCE_TYPES = [
         JobOrderRawMaterialQcItem::class,
+        ArrivalTicket::class,
     ];
 
     /** Decision "No": fumigation will not be done. */
@@ -137,22 +141,33 @@ class FumigationRequest extends Model
         return empty($this->reference_type);
     }
 
+    public function isArrivalTicket(): bool
+    {
+        return $this->reference_type === ArrivalTicket::class;
+    }
+
+    /** Custom and arrival ticket requests keep their details on the request; RM QC rows read them from the source. */
+    public function hasOwnDetails(): bool
+    {
+        return $this->reference_type !== JobOrderRawMaterialQcItem::class;
+    }
+
     public function isMarkedNo(): bool
     {
         return $this->fumigation_decision === self::DECISION_NO;
     }
 
-    /* Details: from the source record, else the custom columns */
+    /* Details: from the RM QC row, else the columns on the request */
 
     public function getCommodityAttribute(): ?Product
     {
-        return $this->isCustom() ? $this->product : $this->reference?->product;
+        return $this->hasOwnDetails() ? $this->product : $this->reference?->product;
     }
 
     /** Quantity in kgs. */
     public function getQtyAttribute(): ?float
     {
-        $qty = $this->isCustom() ? $this->quantity : $this->reference?->suggested_quantity;
+        $qty = $this->hasOwnDetails() ? $this->quantity : $this->reference?->suggested_quantity;
 
         return $qty !== null ? (float) $qty : null;
     }
@@ -160,24 +175,24 @@ class FumigationRequest extends Model
     /** Company location (e.g. Port Qasim). */
     public function getLocationAttribute(): ?CompanyLocation
     {
-        return $this->isCustom() ? $this->companyLocation : $this->reference?->qc?->location;
+        return $this->hasOwnDetails() ? $this->companyLocation : $this->reference?->qc?->location;
     }
 
     /** Arrival location. */
     public function getSubLocationAttribute(): ?ArrivalLocation
     {
-        return $this->isCustom() ? $this->arrivalLocation : $this->reference?->arrivalLocation;
+        return $this->hasOwnDetails() ? $this->arrivalLocation : $this->reference?->arrivalLocation;
     }
 
     /** Arrival sub location. */
     public function getGalaAttribute(): ?ArrivalSubLocation
     {
-        return $this->isCustom() ? $this->arrivalSubLocation : $this->reference?->arrivalSubLocation;
+        return $this->hasOwnDetails() ? $this->arrivalSubLocation : $this->reference?->arrivalSubLocation;
     }
 
     public function companyLocationId(): ?int
     {
-        $id = $this->isCustom() ? $this->company_location_id : $this->reference?->qc?->location_id;
+        $id = $this->hasOwnDetails() ? $this->company_location_id : $this->reference?->qc?->location_id;
 
         return $id ? (int) $id : null;
     }
@@ -196,6 +211,7 @@ class FumigationRequest extends Model
                         'arrivalLocation:id,name',
                         'arrivalSubLocation:id,name',
                     ],
+                    ArrivalTicket::class => [],
                 ]);
             },
             $prefix . 'product:id,name',
@@ -205,12 +221,21 @@ class FumigationRequest extends Model
         ];
     }
 
-    /** Custom requests, and source rows whose RM QC still exists (not deleted). */
+    /** Custom requests, source rows whose RM QC still exists (not deleted) and arrival tickets not deleted. */
     public function scopeActiveSource($query)
     {
         return $query->where(function ($q) {
             $q->whereNull('reference_type')
-                ->orWhereHasMorph('reference', [JobOrderRawMaterialQcItem::class], fn ($item) => $item->whereHas('qc'));
+                ->orWhereHasMorph('reference', [JobOrderRawMaterialQcItem::class], fn ($item) => $item->whereHas('qc'))
+                ->orWhereHasMorph('reference', [ArrivalTicket::class]);
+        });
+    }
+
+    /** Requests whose details are saved on the request itself (custom + arrival ticket). */
+    public function scopeOwnDetails($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereNull('reference_type')->orWhere('reference_type', '!=', JobOrderRawMaterialQcItem::class);
         });
     }
 
@@ -218,7 +243,7 @@ class FumigationRequest extends Model
     public function scopeForLocations($query, array $locationIds)
     {
         return $query->where(function ($q) use ($locationIds) {
-            $q->where(fn ($c) => $c->whereNull('reference_type')->whereIn('company_location_id', $locationIds))
+            $q->where(fn ($c) => $c->ownDetails()->whereIn('company_location_id', $locationIds))
                 ->orWhereHasMorph('reference', [JobOrderRawMaterialQcItem::class], function ($item) use ($locationIds) {
                     $item->whereHas('qc', fn ($qc) => $qc->whereIn('location_id', $locationIds));
                 });
@@ -243,8 +268,9 @@ class FumigationRequest extends Model
                         ->orWhereHas('arrivalSubLocation', fn ($l) => $l->where('name', 'like', $like));
                 });
             })
+                ->orWhereHasMorph('reference', [ArrivalTicket::class], fn ($t) => $t->where('unique_no', 'like', $like))
                 ->orWhere(function ($c) use ($like) {
-                    $c->whereNull('reference_type')->where(function ($i) use ($like) {
+                    $c->ownDetails()->where(function ($i) use ($like) {
                         $i->whereHas('product', fn ($p) => $p->where('name', 'like', $like))
                             ->orWhereHas('arrivalLocation', fn ($l) => $l->where('name', 'like', $like))
                             ->orWhereHas('arrivalSubLocation', fn ($l) => $l->where('name', 'like', $like));
@@ -262,6 +288,53 @@ class FumigationRequest extends Model
         ], [
             'company_id' => $item->qc?->company_id,
             'created_by' => auth()->user()->id,
+        ]);
+    }
+
+    /**
+     * Arrival approval: if the last done sampling (initial or inner) has "Live Insects" = Yes,
+     * make a fumigation request for the ticket. Null when not needed.
+     */
+    public static function forArrivalApproval(ArrivalTicket $ticket, ArrivalApprove $approve): ?self
+    {
+        $lastSampling = ArrivalSamplingRequest::where('arrival_ticket_id', $ticket->id)
+            ->whereIn('sampling_type', ['initial', 'inner'])
+            ->where('is_done', 'yes')
+            ->latest('id')
+            ->first();
+
+        if (!$lastSampling) {
+            return null;
+        }
+
+        $hasLiveInsects = $lastSampling->compulsoryResults()
+            ->whereHas('qcParam', fn ($p) => $p->where('name', 'Live Insects'))
+            ->where('compulsory_checklist_value', 'Yes')
+            ->exists();
+
+        if (!$hasLiveInsects) {
+            return null;
+        }
+
+        $ticket->loadMissing('unloadingLocation');
+        $requestDate = date('Y-m-d');
+
+        return self::withTrashed()->firstOrCreate([
+            'reference_type' => ArrivalTicket::class,
+            'reference_id' => $ticket->id,
+        ], [
+            'company_id' => $ticket->company_id,
+            'request_no' => self::generateRequestNo($requestDate),
+            'request_date' => $requestDate,
+            'product_id' => $ticket->qc_product ?: $ticket->product_id,
+            // Kgs, same as the other requests
+            'quantity' => $ticket->arrived_net_weight ?: $ticket->net_weight,
+            'company_location_id' => $ticket->location_id,
+            'arrival_location_id' => $ticket->unloadingLocation?->arrival_location_id,
+            'arrival_sub_location_id' => $approve->gala_id,
+            'remarks' => 'Live insects found in ' . $lastSampling->sampling_type . ' sampling of ticket ' . $ticket->unique_no,
+            'created_by' => auth()->user()->id,
+            'updated_by' => auth()->user()->id,
         ]);
     }
 

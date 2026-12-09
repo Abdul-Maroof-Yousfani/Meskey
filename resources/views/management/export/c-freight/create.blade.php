@@ -38,15 +38,20 @@
         <!-- Row 2 -->
         <div class="col-md-3">
             <div class="form-group">
-                <label>No of Containers</label>
+                {{-- Bulk orders show MT instead of containers --}}
+                <label id="total_label">No of Containers</label>
                 <input type="text" class="form-control" id="no_of_containers" readonly>
             </div>
         </div>
 
         <div class="col-md-3">
-            <div class="form-group">
+            <div class="form-group" id="requested_containers_group">
                 <label>Requested Containers <span class="text-danger">*</span></label>
-                <input type="number" name="requested_containers" class="form-control" required placeholder="e.g. 120">
+                <input type="number" name="requested_containers" id="requested_containers" class="form-control" required min="1" step="1" placeholder="e.g. 120">
+            </div>
+            <div class="form-group d-none" id="requested_quantity_group">
+                <label>Requested Quantity (MT) <span class="text-danger">*</span></label>
+                <input type="number" name="requested_quantity" id="requested_quantity" class="form-control" min="0.001" step="0.001" placeholder="e.g. 500" disabled>
             </div>
         </div>
 
@@ -72,7 +77,14 @@
             </div>
         </div>
 
-        <div class="col-md-9">
+        <div class="col-md-3">
+            <div class="form-group">
+                <label id="remaining_label">Remaining Containers</label>
+                <input type="text" class="form-control" id="remaining_containers" readonly>
+            </div>
+        </div>
+
+        <div class="col-md-6">
             <div class="form-group">
                 <label>ETR / Comments <span class="text-danger">*</span></label>
                 <input type="text" name="etr" class="form-control" required placeholder="Estimated Time of Readiness / Comments">
@@ -107,7 +119,7 @@
                     success: function(res) {
                         $('#buyer').val(res.buyer);
                         $('#contract_no').val(res.contract_no);
-                        $('#no_of_containers').val(res.no_of_containers);
+                        applyFreightMode(res);
                         $('#commodity').val(res.commodity);
                         $('#port').val(res.port);
                         $('#shipment_period').val(res.shipment_period);
@@ -117,8 +129,30 @@
                     }
                 });
             } else {
-                $('#buyer, #contract_no, #no_of_containers, #commodity, #port, #shipment_period').val('');
+                $('#buyer, #contract_no, #no_of_containers, #remaining_containers, #commodity, #port, #shipment_period').val('');
+                applyFreightMode(null);
             }
         });
+
+        // Bulk EO: total / requested / remaining in MT; otherwise in containers
+        function applyFreightMode(res) {
+            let bulk = !!(res && res.is_bulk);
+
+            $('#total_label').text(bulk ? 'Total Quantity (MT)' : 'No of Containers');
+            $('#remaining_label').text(bulk ? 'Remaining Quantity (MT)' : 'Remaining Containers');
+            $('#requested_containers_group').toggleClass('d-none', bulk);
+            $('#requested_quantity_group').toggleClass('d-none', !bulk);
+            $('#requested_containers').prop({ disabled: bulk, required: !bulk });
+            $('#requested_quantity').prop({ disabled: !bulk, required: bulk });
+
+            if (!res) {
+                $('#requested_containers, #requested_quantity').removeAttr('max');
+                return;
+            }
+            $('#no_of_containers').val(bulk ? res.total_quantity : res.no_of_containers);
+            $('#remaining_containers').val(bulk ? res.remaining_quantity : res.remaining_containers);
+            $('#requested_containers').attr('max', res.remaining_containers);
+            $('#requested_quantity').attr('max', res.remaining_quantity);
+        }
     });
 </script>

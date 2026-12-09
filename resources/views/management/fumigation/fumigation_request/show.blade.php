@@ -47,6 +47,30 @@
     .layout-dark .cd-card { background: #1a1a1a; border-color: #404040; }
     .layout-dark .cd-card-head { background: linear-gradient(90deg, #1b2d4d 0%, #13263a 100%); color: #cfe3f7; }
 
+    /* Details: table on desktop + print, tiles (partials/info-grid) on mobile */
+    .cd-tiles { display: none; }
+    @media screen and (max-width: 767.98px) {
+        .cd-card { border-radius: 16px; border-color: #e3eaf6; box-shadow: 0 2px 10px rgba(20, 30, 70, .05); overflow: hidden; }
+        .cd-card-head, .cd-card-head.is-collapsed { font-size: 13px; padding: 10px 14px; border-radius: 0; }
+        .cd-card-body { padding: 12px; }
+
+        #cdPrintArea .cd-info { display: none; }
+        .cd-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .cd-tile { min-width: 0; padding: 9px 11px; border-radius: 10px; background: #f5f7fc; }
+        .cd-tile.is-full { grid-column: 1 / -1; }
+        .cd-tile-label {
+            margin-bottom: 3px; font-size: 10.5px; font-weight: 600; letter-spacing: .3px;
+            text-transform: uppercase; color: #8592a6;
+        }
+        .cd-tile-val { font-size: 13px; font-weight: 600; color: #2d3a4f; overflow-wrap: anywhere; }
+        .cd-tile-val small { font-weight: 500; }
+
+        .layout-dark .cd-card { border-color: #333; box-shadow: none; }
+        .layout-dark .cd-tile { background: #232328; }
+        .layout-dark .cd-tile-label { color: #9aa3b2; }
+        .layout-dark .cd-tile-val { color: #e2e8f0; }
+    }
+
     @media print {
         body * { visibility: hidden; }
         #cdPrintArea, #cdPrintArea * { visibility: visible; }
@@ -79,52 +103,35 @@
 
 <div id="cdPrintArea">
     @if(!$item)
-        {{-- Custom request: details saved on the request itself --}}
+        {{-- Custom / arrival ticket request: details saved on the request itself --}}
         <div class="cd-card">
-            <h6 class="cd-card-head"><span><i class="ft-file-text mr-1"></i> Fumigation Request</span></h6>
+            <h6 class="cd-card-head"><span><i class="ft-file-text mr-1"></i> Fumigation Request
+                @if($fumigationRequest->isArrivalTicket())
+                    <span class="badge badge-warning ml-1">Arrival Ticket</span>
+                @endif
+            </span></h6>
             <div class="cd-card-body">
-                <table class="table table-bordered cd-info mb-0">
-                    <tr>
-                        <td width="18%"><strong>Request No:</strong></td>
-                        <td width="32%">{{ $fumigationRequest->request_no ?? '-' }}</td>
-                        <td width="18%"><strong>Request Date:</strong></td>
-                        <td width="32%">{{ $fumigationRequest->request_date ? $fumigationRequest->request_date->format('d-m-Y') : '-' }}</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Location:</strong></td>
-                        <td>{{ $fumigationRequest->location->name ?? '-' }}</td>
-                        <td><strong>Sub Location:</strong></td>
-                        <td>{{ $fumigationRequest->sub_location->name ?? '-' }}</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Gala:</strong></td>
-                        <td>{{ $fumigationRequest->gala->name ?? '-' }}</td>
-                        <td><strong>Commodity:</strong></td>
-                        <td>{{ $fumigationRequest->commodity->name ?? '-' }}</td>
-                    </tr>
-                    <tr>
-                        <td><strong>QTY:</strong></td>
-                        <td>
-                            @if($fumigationRequest->qty !== null)
-                                {{ number_format($fumigationRequest->qty / 1000, 2) }} MT
-                                ({{ number_format($fumigationRequest->qty, 2) }} kgs)
-                            @else
-                                -
-                            @endif
-                        </td>
-                        <td><strong>Requested By:</strong></td>
-                        <td>
-                            {{ $fumigationRequest->createdBy->name ?? '-' }}
-                            @if($fumigationRequest->created_at)
-                                <br><small class="text-muted">{{ $fumigationRequest->created_at->format('d-m-Y h:i A') }}</small>
-                            @endif
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>Remarks:</strong></td>
-                        <td colspan="3">{{ $fumigationRequest->remarks ?: '-' }}</td>
-                    </tr>
-                </table>
+                @php
+                    $fr = $fumigationRequest;
+                    $fields = [];
+                    if ($fr->isArrivalTicket()) {
+                        $fields[] = ['label' => 'Ticket No', 'value' => e($fr->reference->unique_no ?? '-')];
+                        $fields[] = ['label' => 'Truck No', 'value' => e($fr->reference->truck_no ?? '-')];
+                    }
+                    $fields[] = ['label' => 'Request No', 'value' => e($fr->request_no ?? '-')];
+                    $fields[] = ['label' => 'Request Date', 'value' => $fr->request_date ? $fr->request_date->format('d-m-Y') : '-'];
+                    $fields[] = ['label' => 'Location', 'value' => e($fr->location->name ?? '-')];
+                    $fields[] = ['label' => 'Sub Location', 'value' => e($fr->sub_location->name ?? '-')];
+                    $fields[] = ['label' => 'Gala', 'value' => e($fr->gala->name ?? '-')];
+                    $fields[] = ['label' => 'Commodity', 'value' => e($fr->commodity->name ?? '-')];
+                    $fields[] = ['label' => 'QTY', 'value' => $fr->qty !== null
+                        ? number_format($fr->qty / 1000, 2) . ' MT <small class="text-muted">(' . number_format($fr->qty, 2) . ' kgs)</small>'
+                        : '-'];
+                    $fields[] = ['label' => 'Requested By', 'value' => e($fr->createdBy->name ?? '-')
+                        . ($fr->created_at ? '<br><small class="text-muted">' . $fr->created_at->format('d-m-Y h:i A') . '</small>' : '')];
+                    $fields[] = ['label' => 'Remarks', 'value' => e($fr->remarks ?: '-'), 'full' => true];
+                @endphp
+                @include('management.fumigation.fumigation_request.partials.info-grid', ['fields' => $fields])
             </div>
         </div>
     @else
@@ -134,42 +141,20 @@
         <i class="ft-chevron-down cd-card-icon"></i>
     </h6>
     <div class="cd-card-body" style="display: none;">
-    <table class="table table-bordered cd-info mb-0">
-        <tr>
-            <td width="18%"><strong>QC No:</strong></td>
-            <td width="32%">{{ $qc->qc_no }}</td>
-            <td width="18%"><strong>QC Date:</strong></td>
-            <td width="32%">{{ $qc->qc_date ? $qc->qc_date->format('d-m-Y') : '-' }}</td>
-        </tr>
-        <tr>
-            <td><strong>Job Order No:</strong></td>
-            <td>{{ $qc->jobOrder->job_order_no ?? '-' }}</td>
-            <td><strong>Company Location:</strong></td>
-            <td>{{ $qc->location->name ?? '-' }}</td>
-        </tr>
-        <tr>
-            <td><strong>Job Order Commodity:</strong></td>
-            <td>{{ $qc->jobOrder->product->name ?? '-' }}</td>
-            <td><strong>Commodity:</strong></td>
-            <td>{{ $item->product->name ?? '-' }}</td>
-        </tr>
-        <tr>
-            <td><strong>Location:</strong></td>
-            <td>{{ $item->arrivalLocation->name ?? '-' }}</td>
-            <td><strong>Sub Location:</strong></td>
-            <td>{{ $item->arrivalSubLocation->name ?? '-' }}</td>
-        </tr>
-        <tr>
-            <td><strong>Location Stock:</strong></td>
-            <td>{{ number_format($locationStock, 2) }} kgs</td>
-            <td><strong>Sugg. QTY:</strong></td>
-            <td>
-                {{ number_format($item->suggested_quantity, 2) }} kgs
-                ({{ number_format($item->suggested_quantity / 1000, 2) }} MT) &mdash;
-                {{ number_format($percentage, 2) }}%
-            </td>
-        </tr>
-    </table>
+    @include('management.fumigation.fumigation_request.partials.info-grid', ['fields' => [
+        ['label' => 'QC No', 'value' => e($qc->qc_no)],
+        ['label' => 'QC Date', 'value' => $qc->qc_date ? $qc->qc_date->format('d-m-Y') : '-'],
+        ['label' => 'Job Order No', 'value' => e($qc->jobOrder->job_order_no ?? '-')],
+        ['label' => 'Company Location', 'value' => e($qc->location->name ?? '-')],
+        ['label' => 'Job Order Commodity', 'value' => e($qc->jobOrder->product->name ?? '-')],
+        ['label' => 'Commodity', 'value' => e($item->product->name ?? '-')],
+        ['label' => 'Location', 'value' => e($item->arrivalLocation->name ?? '-')],
+        ['label' => 'Sub Location', 'value' => e($item->arrivalSubLocation->name ?? '-')],
+        ['label' => 'Location Stock', 'value' => number_format($locationStock, 2) . ' kgs'],
+        ['label' => 'Sugg. QTY', 'value' => number_format($item->suggested_quantity, 2) . ' kgs'
+            . ' (' . number_format($item->suggested_quantity / 1000, 2) . ' MT) &mdash; '
+            . number_format($percentage, 2) . '%'],
+    ]])
 
     <h6 class="mt-3 mb-2"><strong>QC Parameters</strong></h6>
     <div class="table-responsive">
