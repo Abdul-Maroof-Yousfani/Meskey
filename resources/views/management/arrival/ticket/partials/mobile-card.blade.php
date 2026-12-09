@@ -34,6 +34,15 @@
             {{ optional($row->created_at)->format('d M Y, h:i A') }}
         </div>
 
+        {{-- Current stage (same pill as the table); tap opens tracking, not View --}}
+        @php [$stageLabel, $stageState] = $row->tracking_stage; @endphp
+        <div class="tkc-stage-row">
+            <a href="javascript:;" class="tk-stage is-{{ $stageState }}"
+                onclick="event.stopPropagation(); openModal(this,'{{ route('ticket.tracking', $row->id) }}','Track Ticket: #{{ $row->unique_no }}', true)">
+                <span class="tk-stage-dot"></span>{{ $stageLabel }}
+            </a>
+        </div>
+
         <div class="tkc-commodity">{{ optional($row->product)->name ?? 'No Found' }}</div>
 
         <div class="tkc-grid">
@@ -70,7 +79,7 @@
 
         <button type="button" class="tkc-btn"
             onclick="openModal(this,'{{ route('ticket.tracking', $row->id) }}','Track Ticket: #{{ $row->unique_no }}', true)" title="Track Ticket">
-            <i class="fa fa-truck"></i><span>Track</span>
+            <i class="fa fa-truck"></i><span>Tracking</span>
         </button>
 
         @if ($isLocked)

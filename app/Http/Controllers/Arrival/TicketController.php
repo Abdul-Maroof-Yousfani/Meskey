@@ -1054,6 +1054,7 @@ class TicketController extends Controller
         }
 
         $currentIndex = null;
+        $blockedAt = null; // stage where the ticket was rejected and stopped
         foreach ($stages as $i => &$s) {
             $s['details'] = array_filter($s['details'], fn($v) => $v !== null && $v !== '');
             if (!empty($s['done'])) {
@@ -1063,6 +1064,7 @@ class TicketController extends Controller
                 // Rejected but the ticket moved on (e.g. inner QC then half approved): not the current stage
                 if ($i >= $lastDone) {
                     $currentIndex = $currentIndex ?? $i;
+                    $blockedAt = $blockedAt ?? $i;
                 }
             } elseif ($rejected && $i > 1) {
                 $s['state'] = 'stopped';
@@ -1077,6 +1079,14 @@ class TicketController extends Controller
                 $currentIndex = $i;
             } else {
                 $s['state'] = 'pending';
+            }
+
+            // Stages after a rejection never ran: keep the box, hide its data (e.g. net weight from the ticket)
+            if ($blockedAt !== null && $i > $blockedAt && $s['state'] !== 'done') {
+                $s['details'] = [];
+                $s['time'] = null;
+                $s['by'] = null;
+                $s['status'] = null;
             }
         }
         unset($s);

@@ -26,6 +26,10 @@
 
     /* Mobile cards + pagination CSS: public/management/assets/css/mobile-ui.css (section 6) */
 
+    /* Stage pill on the mobile card */
+    .tkc-stage-row { margin-top: 8px; }
+    .tkc-stage-row .tk-stage { font-size: 11.5px; padding: 3px 10px; }
+
     /* ⋮ actions menu (Master Control / Maund / Audit Logs) */
     .tk-actions-btn { width: 30px; height: 30px; padding: 0; border-radius: 8px; line-height: 1; }
     .tk-actions.is-open .tk-actions-btn { background: #eef4ff; color: #3466c2; }
@@ -97,7 +101,7 @@
                 @php
                     [$stageLabel, $stageState] = $row->tracking_stage;
                 @endphp
-                <a href="javascript:;" class="tk-stage is-{{ $stageState }}" title="Track Ticket"
+                <a href="javascript:;" class="tk-stage is-{{ $stageState }}" data-tip="Click to track the ticket"
                     onclick="openModal(this,'{{ route('ticket.tracking', $row->id) }}','Track Ticket: #{{ $row->unique_no }}', true)">
                     <span class="tk-stage-dot"></span>{{ $stageLabel }}
                 </a>
@@ -219,10 +223,11 @@
             $('.tk-actions.is-open').removeClass('is-open');
         };
 
-        // Tooltip on hover (made on first hover, so rows loaded later work too)
-        $(document).on('mouseenter', '.tk-actions-btn', function () {
+        // Tooltip on hover: ⋮ menu button + stage pill (made on first hover, so rows loaded later work too)
+        $(document).on('mouseenter', '.tk-actions-btn, .tk-stage[data-tip]', function () {
             var $btn = $(this);
             if ($btn.closest('.tk-actions').hasClass('is-open')) return;
+            if (window.matchMedia('(hover: none)').matches) return; // touch screens: no tooltip
             if (!$btn.data('bs.tooltip')) {
                 $btn.tooltip({
                     title: $btn.data('tip'), placement: 'top', container: 'body', trigger: 'manual',
@@ -230,7 +235,7 @@
                 });
             }
             $btn.tooltip('show');
-        }).on('mouseleave', '.tk-actions-btn', function () {
+        }).on('mouseleave click', '.tk-actions-btn, .tk-stage[data-tip]', function () {
             if ($(this).data('bs.tooltip')) $(this).tooltip('hide');
         });
 
