@@ -89,6 +89,14 @@
         <input type="text" class="form-control" id="total_payment_deposit_display" readonly value="0.00" style="background-color: #f8f9fa; font-weight: bold;">
     </div>
 </div>
+<div class="col-md-6">
+    <div class="form-group">
+        <label class="form-label">Currency <small class="text-muted">(from Export Order of the Form-E)</small></label>
+        <input type="text" class="form-control" id="pi_currency_display" readonly value="{{ $currency ?? '' }}"
+            placeholder="Select Form-E" style="background-color: #f8f9fa; font-weight: bold;">
+        <small class="text-danger d-none" id="pi_currency_warning">Selected Form-E have different currencies. Please select Form-E of one currency.</small>
+    </div>
+</div>
 
 <script>
     $(document).ready(function() {
@@ -152,5 +160,18 @@
         }
 
         calculateTotal();
+
+        // Currency: selected Form-E ke Export Order wali (option ka data-currency)
+        function updateCurrency() {
+            const codes = [];
+            $('#form_e_ids option:selected').each(function() {
+                const code = $(this).attr('data-currency') || '';
+                if (!codes.includes(code)) codes.push(code);
+            });
+            $('#pi_currency_display').val(codes.map(c => c || 'No currency').join(', '));
+            $('#pi_currency_warning').toggleClass('d-none', codes.length <= 1);
+        }
+        $('#form_e_ids').on('change', updateCurrency);
+        updateCurrency();
     });
 </script>

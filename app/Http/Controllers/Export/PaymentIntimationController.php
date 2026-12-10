@@ -41,7 +41,7 @@ class PaymentIntimationController extends Controller
         $perPage = $request->get('per_page', 25);
         $search = $request->search;
 
-        $query = $this->query()->with(['customer', 'formEs', 'deposits.bank', 'bank_relation'])->latest();
+        $query = $this->query()->with(['customer', 'formEs.exportOrder.currency', 'deposits.bank', 'bank_relation'])->latest();
 
         if ($search) {
             $query->where(function ($q) use ($search) {
@@ -124,7 +124,7 @@ class PaymentIntimationController extends Controller
     public function edit($id)
     {
         abort_unless(PaymentIntimation::canBeViewed(self::TYPE), 403);
-        $payment_intimation = $this->query()->with(['formEs', 'deposits.bank'])->findOrFail($id);
+        $payment_intimation = $this->query()->with(['formEs.exportOrder.currency', 'deposits.bank'])->findOrFail($id);
         abort_unless($payment_intimation->canBeManaged() || $payment_intimation->canChangeStatus(), 403, 'Only the user who created this payment intimation can edit it.');
 
         $customers = $this->buyersWithFormE($payment_intimation->customer_id);
@@ -137,7 +137,7 @@ class PaymentIntimationController extends Controller
     public function show($id)
     {
         abort_unless(PaymentIntimation::canBeViewed(self::TYPE), 403);
-        $payment_intimation = $this->query()->with(['customer', 'formEs.exportOrder', 'deposits.bank', 'bank_relation'])->findOrFail($id);
+        $payment_intimation = $this->query()->with(['customer', 'formEs.exportOrder.currency', 'deposits.bank', 'bank_relation'])->findOrFail($id);
 
         return view('management.export.payment-intimation.show', compact('payment_intimation'));
     }
@@ -272,17 +272,28 @@ class PaymentIntimationController extends Controller
         return collect($request->input('form_e_ids', []))->map(fn ($id) => (int) $id)->filter()->unique()->values()->all();
     }
 
-    /** Saare selected Form-E isi Buyer ke hon */
+    /** Saare selected Form-E isi Buyer ke hon, aur sab ki currency (Export Order wali) ek hi ho */
     private function formEError(Request $request): ?string
     {
-        $ids = $this->formEIds($request);
-        $otherBuyer = ExportFormE::whereIn('id', $ids)
-            ->where(fn ($q) => $q->whereNull('buyer_id')->orWhere('buyer_id', '!=', $request->customer_id))
-            ->pluck('form_e_no');
+        $formEs = ExportFormE::with('exportOrder.currency')->whereIn('id', $this->formEIds($request))->get();
 
-        return $otherBuyer->isNotEmpty()
-            ? 'Form-E ' . $otherBuyer->filter()->implode(', ') . ' does not belong to the selected Buyer.'
-            : null;
+        $otherBuyer = $formEs->filter(fn ($formE) => (int) $formE->buyer_id !== (int) $request->customer_id);
+        if ($otherBuyer->isNotEmpty()) {
+            return 'Form-E ' . $otherBuyer->pluck('form_e_no')->filter()->implode(', ') . ' does not belong to the selected Buyer.';
+        }
+
+        $currencies = $formEs->map(fn ($formE) => $this->currencyCode($formE->exportOrder?->currency))->unique()->values();
+        if ($currencies->count() > 1) {
+            return 'Selected Form-E have different currencies (' . $currencies->map(fn ($code) => $code ?: 'No currency')->implode(', ')
+                . '). Please select Form-E of one currency.';
+        }
+
+        return null;
+    }
+
+    private function currencyCode($currency): ?string
+    {
+        return $currency ? ($currency->currency_code ?: $currency->currency_name) : null;
     }
 
     /** Sirf wo buyers jin ka Form-E bana hua hai (edit me saved buyer bhi) */
@@ -303,16 +314,18 @@ class PaymentIntimationController extends Controller
             return [];
         }
 
-        return ExportFormE::with('exportOrder')
+        return ExportFormE::with('exportOrder.currency')
             ->where('buyer_id', $customerId)
             ->latest('id')
             ->get()
             ->map(fn ($formE) => [
                 'id' => $formE->id,
+                'currency' => $this->currencyCode($formE->exportOrder?->currency),
                 'text' => collect([
                     $formE->form_e_no ?: ('Form-E #' . $formE->id),
                     $formE->form_e_date ? date('d-m-Y', strtotime($formE->form_e_date)) : null,
                     $formE->exportOrder?->voucher_no,
+                    $this->currencyCode($formE->exportOrder?->currency),
                 ])->filter()->implode(' | '),
             ])
             ->values()

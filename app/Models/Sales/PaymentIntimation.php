@@ -113,6 +113,23 @@ class PaymentIntimation extends Model
             ->withTimestamps();
     }
 
+    /**
+     * Export type: currency Form-E ke Export Order se (aage export me wahi currency chalti hai).
+     * formEs.exportOrder.currency eager load kar lein to extra query nahi.
+     */
+    public function exportCurrencies()
+    {
+        return $this->formEs->map(fn ($formE) => $formE->exportOrder?->currency)->filter()->unique('id')->values();
+    }
+
+    /** "USD" (ya kai hon to "USD, EUR"), na ho to null */
+    public function getExportCurrencyAttribute(): ?string
+    {
+        return $this->exportCurrencies()
+            ->map(fn ($currency) => $currency->currency_code ?: $currency->currency_name)
+            ->filter()->implode(', ') ?: null;
+    }
+
     /** Table and view button. Managing or verifying includes viewing. */
     public static function canBeViewed(string $type = self::TYPE_SALE_ORDER): bool
     {

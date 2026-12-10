@@ -36,7 +36,7 @@
                     {{ $bankNames($payment_intimation) }}
                 </td>
                 <td class="align-middle">
-                    {{ number_format($payment_intimation->payment_deposit, 2) }}
+                    {{ number_format($payment_intimation->payment_deposit, 2) }} {{ $payment_intimation->export_currency }}
                 </td>
                 <td class="align-middle">
                     @php
@@ -100,7 +100,7 @@
                 'status' => [$row->status_label, ['verified' => 'is-approved', 'not_verified' => '', 'rejected' => 'is-rejected'][$row->status] ?? 'is-pending'],
                 'heading' => $row->customer->name ?? 'N/A',
                 'grid' => [
-                    'Payment Deposit' => number_format($row->payment_deposit, 2),
+                    'Payment Deposit' => trim(number_format($row->payment_deposit, 2) . ' ' . $row->export_currency),
                     'Bank' => $bankNames($row),
                 ],
                 'actions' => [

@@ -12,7 +12,12 @@
         $formEOptions = collect($formEs);
         foreach ($payment_intimation->formEs as $savedFormE) {
             if (!$formEOptions->contains('id', $savedFormE->id)) {
-                $formEOptions->push(['id' => $savedFormE->id, 'text' => $savedFormE->form_e_no ?: ('Form-E #' . $savedFormE->id)]);
+                $savedCurrency = $savedFormE->exportOrder?->currency;
+                $formEOptions->push([
+                    'id' => $savedFormE->id,
+                    'text' => $savedFormE->form_e_no ?: ('Form-E #' . $savedFormE->id),
+                    'currency' => $savedCurrency ? ($savedCurrency->currency_code ?: $savedCurrency->currency_name) : null,
+                ]);
             }
         }
     @endphp
@@ -43,13 +48,13 @@
                         <select name="form_e_ids[]" id="form_e_ids" class="form-control select2" style="width: 100%" multiple
                             data-placeholder="Select Form-E" required>
                             @foreach ($formEOptions as $option)
-                                <option value="{{ $option['id'] }}" {{ in_array((int) $option['id'], $selectedFormEIds, true) ? 'selected' : '' }}>{{ $option['text'] }}</option>
+                                <option value="{{ $option['id'] }}" data-currency="{{ $option['currency'] ?? '' }}" {{ in_array((int) $option['id'], $selectedFormEIds, true) ? 'selected' : '' }}>{{ $option['text'] }}</option>
                             @endforeach
                         </select>
                     </div>
                 </div>
 
-                @include('management.export.payment-intimation._deposits', ['banks' => $banks, 'deposits' => $payment_intimation->deposits, 'isLocked' => $isLocked])
+                @include('management.export.payment-intimation._deposits', ['banks' => $banks, 'deposits' => $payment_intimation->deposits, 'isLocked' => $isLocked, 'currency' => $payment_intimation->export_currency])
             </div>
         </div>
     </div>
@@ -103,7 +108,7 @@
                     data: { customer_id: customer_id },
                     success: function(response) {
                         response.forEach(function(formE) {
-                            $formEs.append(new Option(formE.text, formE.id, false, false));
+                            $formEs.append($(new Option(formE.text, formE.id, false, false)).attr('data-currency', formE.currency || ''));
                         });
                         $formEs.trigger('change');
                     },
