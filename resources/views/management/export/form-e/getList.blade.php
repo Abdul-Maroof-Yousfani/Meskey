@@ -27,7 +27,9 @@
     .fe-do-count{display:inline-flex;align-items:center;margin-top:4px;font-size:11px;font-weight:700;color:#4a6cf7}
     .fe-caret{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:#eef1fe;color:#4a6cf7;font-size:11px;margin-right:4px;transition:transform .2s}
     .fe-row.has-child{cursor:pointer}
-    .fe-row.open{background:#f4f7ff}
+    .fe-table tbody tr.fe-row.open,.fe-table tbody tr.fe-row.open:hover{background:#dbe3ff}
+    .fe-row.open>td{border-top:2px solid #4a6cf7 !important;border-bottom:0 !important;font-weight:600}
+    .fe-row.open>td:first-child{box-shadow:inset 4px 0 0 #4a6cf7}
     .fe-row.open .fe-caret{transform:rotate(90deg)}
     .fe-pill{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:4px 11px;font-size:12px;font-weight:600;white-space:nowrap}
     .fe-pill:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
@@ -42,7 +44,8 @@
     .fe-act .v{background:#eef1fe;color:#4a6cf7}.fe-act .v:hover{background:#dfe5fd}
     .fe-act .e{background:#e7f8f1;color:#059669}.fe-act .e:hover{background:#d3f2e5}
     .fe-act .d{background:#fdecec;color:#dc2626}.fe-act .d:hover{background:#fbdada}
-    .fe-child>td{padding:0 !important;border-top:0 !important;background:#f8faff}
+    .fe-child>td{padding:0 !important;border-top:0 !important;background:transparent}
+    .fe-table tbody tr.fe-child.open>td{background:#dbe3ff;box-shadow:inset 4px 0 0 #4a6cf7;border-bottom:2px solid #4a6cf7 !important}
     .fe-child-box{margin:0 14px 14px 52px;border-left:3px solid #4a6cf7;background:#fff;border-radius:0 8px 8px 0;box-shadow:0 2px 8px rgba(30,41,59,.06);overflow:hidden;display:none}
     .fe-child-title{font-size:12px;font-weight:700;color:#4a6cf7;text-transform:uppercase;letter-spacing:.5px;padding:10px 14px 6px}
     .fe-sub-table{width:100%;margin:0}
@@ -218,6 +221,12 @@
     $(document).off('click.feChild').on('click.feChild', '.fe-row.has-child', function(e) {
         if ($(e.target).closest('a, button, input, select').length) return;
         $(this).toggleClass('open');
-        $('#' + $(this).data('child')).find('.fe-child-box').stop(true, true).slideToggle(200);
+        var opening = $(this).hasClass('open');
+        var $child = $('#' + $(this).data('child'));
+        // Parent and child share one highlight block
+        if (opening) $child.addClass('open');
+        $child.find('.fe-child-box').stop(true, true).slideToggle(200, function() {
+            if (!opening) $child.removeClass('open');
+        });
     });
 </script>

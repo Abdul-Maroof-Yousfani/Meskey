@@ -21,14 +21,17 @@
     .lp-trucks{display:inline-flex;align-items:center;gap:6px;background:#eef1fe;color:#4a6cf7;border-radius:20px;padding:4px 11px;font-size:12px;font-weight:700;white-space:nowrap}
     .lp-caret{display:inline-flex;transition:transform .2s}
     .lp-row.has-child{cursor:pointer}
-    .lp-row.open{background:#f4f7ff}
+    .lp-table tbody tr.lp-row.open,.lp-table tbody tr.lp-row.open:hover{background:#dbe3ff}
+    .lp-row.open>td{border-top:2px solid #4a6cf7 !important;border-bottom:0 !important;font-weight:600}
+    .lp-row.open>td:first-child{box-shadow:inset 4px 0 0 #4a6cf7}
     .lp-row.open .lp-caret{transform:rotate(90deg)}
     .lp-act{display:inline-flex;gap:6px}
     .lp-act a{width:32px;height:32px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s}
     .lp-act a i{font-size:15px}
     .lp-act .v{background:#eef1fe;color:#4a6cf7}.lp-act .v:hover{background:#dfe5fd}
     .lp-act .m{background:#fff6e5;color:#d97706}.lp-act .m:hover{background:#ffedc7}
-    .lp-child>td{padding:0 !important;border-top:0 !important;background:#f8faff}
+    .lp-child>td{padding:0 !important;border-top:0 !important;background:transparent}
+    .lp-table tbody tr.lp-child.open>td{background:#dbe3ff;box-shadow:inset 4px 0 0 #4a6cf7;border-bottom:2px solid #4a6cf7 !important}
     .lp-child-box{margin:0 14px 14px 52px;border-left:3px solid #4a6cf7;background:#fff;border-radius:0 8px 8px 0;box-shadow:0 2px 8px rgba(30,41,59,.06);overflow:hidden;display:none}
     .lp-child-title{font-size:12px;font-weight:700;color:#4a6cf7;text-transform:uppercase;letter-spacing:.5px;padding:10px 14px 6px}
     .lp-sub-table{width:100%;margin:0}
@@ -205,6 +208,12 @@
     $(document).off('click.lpcChild').on('click.lpcChild', '.lp-row.has-child', function(e) {
         if ($(e.target).closest('a, button, input, select').length) return;
         $(this).toggleClass('open');
-        $('#' + $(this).data('child')).find('.lp-child-box').stop(true, true).slideToggle(200);
+        var opening = $(this).hasClass('open');
+        var $child = $('#' + $(this).data('child'));
+        // Parent and child share one highlight block
+        if (opening) $child.addClass('open');
+        $child.find('.lp-child-box').stop(true, true).slideToggle(200, function() {
+            if (!opening) $child.removeClass('open');
+        });
     });
 </script>

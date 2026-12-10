@@ -15,17 +15,7 @@ class ExportQcController extends Controller
 {
     public function index()
     {
-        // Summary card counts (same export-only scope as the list)
-        $base = fn() => ExportQc::whereHas('loadingProgramItem.exportLoadingProgram', fn($q) => $q->where('type', 'export_order'));
-        $stats = [
-            'total' => $base()->count(),
-            'accept' => $base()->where('status', 'accept')->count(),
-            'reject' => $base()->where('status', 'reject')->count(),
-            'reject_pending' => $base()->where('status', 'reject')
-                ->where(fn($q) => $q->whereNull('am_approval_status')->orWhere('am_approval_status', 'pending'))->count(),
-        ];
-
-        return view('management.export.export-qc.index', compact('stats'));
+        return view('management.export.export-qc.index');
     }
 
     public function getList(Request $request)

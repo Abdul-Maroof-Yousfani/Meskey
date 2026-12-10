@@ -17,15 +17,7 @@ class ExportFilingController extends Controller
 
     public function index()
     {
-        // Summary card counts
-        $stats = [
-            'filings' => ExportFiling::count(),
-            'documents' => ExportFilingDocument::count(),
-            'orders' => ExportFiling::distinct('export_order_id')->count('export_order_id'),
-            'this_month' => ExportFiling::where('created_at', '>=', now()->startOfMonth())->count(),
-        ];
-
-        return view('management.export.export-filing.index', compact('stats'));
+        return view('management.export.export-filing.index');
     }
 
     public function getList(Request $request)

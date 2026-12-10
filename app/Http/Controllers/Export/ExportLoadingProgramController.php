@@ -19,16 +19,7 @@ class ExportLoadingProgramController extends Controller
 {
     public function index()
     {
-        // Summary card counts (same scope as the list: completed programs)
-        $programIds = LoadingProgram::where('status', 'completed')->pluck('id');
-        $stats = [
-            'programs' => $programIds->count(),
-            'trucks' => LoadingProgramItem::whereIn('loading_program_id', $programIds)->count(),
-            'orders' => DB::table('loading_program_export_order')->whereIn('loading_program_id', $programIds)->distinct('export_order_id')->count('export_order_id'),
-            'this_month' => LoadingProgram::where('status', 'completed')->where('created_at', '>=', now()->startOfMonth())->count(),
-        ];
-
-        return view('management.export.loading-program.index', compact('stats'));
+        return view('management.export.loading-program.index');
     }
 
     public function getList(Request $request)
@@ -329,16 +320,7 @@ class ExportLoadingProgramController extends Controller
     // Stage 2: Completion Methods
     public function completeIndex()
     {
-        // Summary card counts (same scope as the list: pending programs)
-        $programIds = LoadingProgram::where('status', 'pending')->pluck('id');
-        $stats = [
-            'programs' => $programIds->count(),
-            'trucks' => LoadingProgramItem::whereIn('loading_program_id', $programIds)->count(),
-            'orders' => DB::table('loading_program_export_order')->whereIn('loading_program_id', $programIds)->distinct('export_order_id')->count('export_order_id'),
-            'no_trucks' => LoadingProgram::where('status', 'pending')->whereDoesntHave('loadingProgramItems')->count(),
-        ];
-
-        return view('management.export.loading-program.complete.index', compact('stats'));
+        return view('management.export.loading-program.complete.index');
     }
 
     public function getCompleteList(Request $request)

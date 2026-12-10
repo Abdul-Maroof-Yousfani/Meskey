@@ -384,7 +384,22 @@ class ExportDeliveryChallanController extends Controller
     public function getList(Request $request)
     {
         $perPage = $request->get('per_page', 25);
-        $delivery_challans = ExportDeliveryChallan::with(['delivery_challan_data.loadingProgramItem.acceptedExportDispatchQc'])
+        $delivery_challans = ExportDeliveryChallan::with(['delivery_challan_data.loadingProgramItem.acceptedExportDispatchQc', 'customer', 'delivery_order'])
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $searchTerm = '%' . $request->search . '%';
+                $q->where(function ($w) use ($searchTerm) {
+                    $w->where('dc_no', 'like', $searchTerm)
+                        ->orWhere('reference_number', 'like', $searchTerm)
+                        ->orWhereHas('customer', fn($cq) => $cq->where('name', 'like', $searchTerm))
+                        ->orWhereHas('delivery_order', fn($dq) => $dq->where('reference_no', 'like', $searchTerm));
+                });
+            })
+            ->when($request->filled('status'), function ($q) use ($request) {
+                if ($request->status === 'pending') {
+                    return $q->where(fn($w) => $w->whereNull('am_approval_status')->orWhere('am_approval_status', 'like', 'pending%'));
+                }
+                return $q->where('am_approval_status', $request->status);
+            })
             ->latest()
             ->paginate($perPage);
 
@@ -423,7 +438,10 @@ class ExportDeliveryChallanController extends Controller
                 'sale_order' => $delivery_challan,
                 'so_no' => $so_no,
                 'created_by_id' => $delivery_challan->created_by_id,
-                'delivery_date' => $delivery_challan->delivery_date,
+                // delivery_date is not a column; use dispatch_date
+                'delivery_date' => $delivery_challan->dispatch_date ?? $delivery_challan->created_at,
+                'do_refs' => $delivery_challan->delivery_order->pluck('reference_no')->filter()->unique()->values()->all(),
+                'qty' => array_sum(array_column($itemRows, 'qty')),
                 'id' => $delivery_challan->id,
                 'customer_id' => $delivery_challan->customer_id,
                 'status' => $delivery_challan->am_approval_status,

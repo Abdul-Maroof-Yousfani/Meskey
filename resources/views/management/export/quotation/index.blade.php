@@ -1,31 +1,11 @@
 @extends('management.layouts.master')
 @section('title') Quotation @endsection
 @section('content')
-@php
-    $qtStatus = $quotations->groupBy(fn($q) => strtolower($q->am_approval_status ?: 'pending'))->map->count();
-    $qtCards = [
-        ['key' => '', 'label' => 'Total Quotations', 'count' => $quotations->count(), 'icon' => 'ft-file-text', 'tone' => 'primary'],
-        ['key' => 'pending', 'label' => 'Pending', 'count' => $qtStatus['pending'] ?? 0, 'icon' => 'ft-clock', 'tone' => 'warning'],
-        ['key' => 'approved', 'label' => 'Approved', 'count' => $qtStatus['approved'] ?? 0, 'icon' => 'ft-check-circle', 'tone' => 'success'],
-        ['key' => 'rejected', 'label' => 'Rejected', 'count' => $qtStatus['rejected'] ?? 0, 'icon' => 'ft-x-circle', 'tone' => 'danger'],
-    ];
-@endphp
 <style>
     .qt-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px}
     .qt-head h2{margin:0}
     .qt-head .qt-sub{color:#8a94a6;font-size:13px;margin-top:2px}
     .qt-create{border-radius:8px;padding:9px 18px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.12)}
-    .qt-stat{display:flex;align-items:center;gap:14px;background:#fff;border-radius:12px;padding:16px 18px;margin-bottom:18px;
-        box-shadow:0 2px 10px rgba(30,41,59,.06);border:2px solid transparent;cursor:pointer;transition:transform .15s,box-shadow .15s,border-color .15s}
-    .qt-stat:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(30,41,59,.1)}
-    .qt-stat.active{border-color:currentColor}
-    .qt-stat .qt-ic{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
-    .qt-stat .qt-num{font-size:24px;font-weight:700;line-height:1;color:#1e293b}
-    .qt-stat .qt-lbl{font-size:12px;color:#8a94a6;margin-top:4px;text-transform:uppercase;letter-spacing:.4px}
-    .qt-primary{color:#4a6cf7}.qt-primary .qt-ic{background:#eef1fe;color:#4a6cf7}
-    .qt-warning{color:#f59e0b}.qt-warning .qt-ic{background:#fff6e5;color:#f59e0b}
-    .qt-success{color:#10b981}.qt-success .qt-ic{background:#e7f8f1;color:#10b981}
-    .qt-danger{color:#ef4444}.qt-danger .qt-ic{background:#fdecec;color:#ef4444}
     .qt-card{border-radius:12px;box-shadow:0 2px 10px rgba(30,41,59,.06);overflow:hidden}
     .qt-card .card-header{background:#fff;border-bottom:1px solid #eef0f4;padding:14px 20px}
     .qt-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
@@ -51,20 +31,6 @@
                 type="button" class="btn btn-primary qt-create position-relative">
                 <i class="ft-plus mr-1"></i> Create Quotation
             </button>
-        </div>
-
-        <div class="row">
-            @foreach ($qtCards as $card)
-                <div class="col-xl-3 col-sm-6">
-                    <div class="qt-stat qt-{{ $card['tone'] }} {{ $card['key'] === '' ? 'active' : '' }}" data-status="{{ $card['key'] }}">
-                        <div class="qt-ic"><i class="{{ $card['icon'] }}"></i></div>
-                        <div>
-                            <div class="qt-num">{{ $card['count'] }}</div>
-                            <div class="qt-lbl">{{ $card['label'] }}</div>
-                        </div>
-                    </div>
-                </div>
-            @endforeach
         </div>
 
         <div class="row">
@@ -122,16 +88,6 @@
     $(document).ready(function() {
         filterationCommon(`{{ route('get.quotation') }}`);
 
-        // Stat card click filters the list by status
-        $(document).on('click', '.qt-stat', function() {
-            $('#qtStatus').val($(this).data('status')).trigger('change');
-        });
-        $('#qtStatus').on('change', function() {
-            var v = $(this).val();
-            $('.qt-stat').removeClass('active').filter(function() {
-                return String($(this).data('status')) === v;
-            }).addClass('active');
-        });
     });
 </script>
 @endsection

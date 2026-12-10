@@ -25,6 +25,8 @@ class ExportDispatchQcController extends Controller
         $DispatchQcs = ExportDispatchQc::with([
             'loadingProgramItem',
             'createdBy',
+            'loadingProgramItem.exportLoadingProgram.deliveryOrder',
+            'loadingProgramItem.exportLoadingProgram.deliveryOrders',
         ])
             ->whereHas('loadingProgramItem.exportLoadingProgram', function ($query) {
                 $query->where('type', 'export_order');
@@ -36,9 +38,13 @@ class ExportDispatchQcController extends Controller
                     $sq->whereHas('loadingProgramItem', function ($query) use ($searchTerm) {
                         $query->where('transaction_number', 'like', $searchTerm)
                             ->orWhere('truck_number', 'like', $searchTerm);
-                    })->orWhere('status', 'like', $searchTerm);
+                    })->orWhere('status', 'like', $searchTerm)
+                        ->orWhere('customer', 'like', $searchTerm)
+                        ->orWhere('commodity', 'like', $searchTerm);
                 });
             })
+            ->when(in_array($request->status, ['accept', 'reject']), fn($q) => $q->where('status', $request->status))
+            ->when($request->status === 'this_month', fn($q) => $q->where('created_at', '>=', now()->startOfMonth()))
             ->latest()
             ->paginate($request->get('per_page', 25));
 

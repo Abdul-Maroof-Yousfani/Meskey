@@ -1,82 +1,114 @@
-<table class="table m-0">
+<style>
+    .ci-table{margin:0}
+    .ci-table thead th{background:#f8fafc;color:#64748b;font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;font-weight:600;border-bottom:1px solid #eef0f4;border-top:0;padding:12px 14px;white-space:nowrap}
+    .ci-table tbody td{vertical-align:middle;padding:12px 14px;border-top:1px solid #f1f3f7}
+    .ci-table tbody tr{transition:background .15s}
+    .ci-table tbody tr:hover{background:#f8faff}
+    .ci-ref{font-weight:700;color:#4a6cf7;white-space:nowrap}
+    .ci-muted{font-size:11.5px;color:#94a3b8}
+    .ci-buyer{display:flex;align-items:center;gap:10px}
+    .ci-av{width:34px;height:34px;border-radius:50%;background:#eef1fe;color:#4a6cf7;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:13px}
+    .ci-name{font-weight:600;color:#1e293b}
+    .ci-ship{white-space:nowrap}
+    .ci-ship i{color:#94a3b8;margin-right:4px}
+    .ci-num{font-weight:700;color:#1e293b;white-space:nowrap}
+    .ci-tag{display:inline-block;background:#f1f5f9;color:#475569;border-radius:5px;padding:1px 6px;font-size:10.5px;font-weight:700;margin-left:4px}
+    .ci-pill{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:4px 11px;font-size:12px;font-weight:600;white-space:nowrap}
+    .ci-pill:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+    .ci-pill.pending{background:#fff6e5;color:#d97706}
+    .ci-pill.approved{background:#e7f8f1;color:#059669}
+    .ci-pill.rejected{background:#fdecec;color:#dc2626}
+    .ci-pill.reverted{background:#e8f4fd;color:#0284c7}
+    .ci-act{display:inline-flex;gap:6px}
+    .ci-act a{width:32px;height:32px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s}
+    .ci-act a i{font-size:15px}
+    .ci-act .v{background:#eef1fe;color:#4a6cf7}.ci-act .v:hover{background:#dfe5fd}
+    .ci-act .e{background:#e7f8f1;color:#059669}.ci-act .e:hover{background:#d3f2e5}
+    .ci-act .d{background:#fdecec;color:#dc2626}.ci-act .d:hover{background:#fbdada}
+    .ci-empty{padding:50px 0;text-align:center}
+    .ci-empty .ic{width:70px;height:70px;border-radius:50%;background:#f1f5f9;color:#94a3b8;display:inline-flex;align-items:center;justify-content:center;font-size:30px;margin-bottom:12px}
+    .ci-empty h6{color:#334155;font-weight:600;margin-bottom:4px}
+    .ci-empty p{color:#94a3b8;margin:0}
+    .ci-flag{display:inline-block;margin-top:4px;border-radius:20px;padding:2px 9px;font-size:11px;font-weight:600}
+    .ci-flag.cancel{background:#fdecec;color:#dc2626}
+    .ci-flag.cont{background:#eef1fe;color:#4a6cf7}
+    .ci-act .g{background:#e7f8f1;color:#059669}.ci-act .g:hover{background:#d3f2e5}
+    .ci-chip{display:inline-block;border-radius:6px;padding:2px 8px;font-size:11.5px;font-weight:600;margin:0 4px 4px 0;background:#f1f5f9;color:#334155}
+    .ci-amt{font-weight:700;color:#1e293b;white-space:nowrap;font-size:14px}
+    .ci-cur{font-size:11px;color:#94a3b8;font-weight:700;margin-right:3px}
+    #paginationLinks{padding:12px 16px 0}
+</style>
+<table class="table ci-table">
     <thead>
-        <th width="5%">S no.</th>
-        <th width="15%">CI No</th>
-        <th width="10%">Date</th>
-        <th width="15%">Export Order</th>
-        <th width="15%">Bill Of Lading</th>
-        <th width="15%">Customer</th>
-        <th width="8%">Amount</th>
-        <th width="7%">Status</th>
-        <th width="10%">Action</th>
+        <tr>
+            <th width="4%">#</th>
+            <th width="15%">Invoice No</th>
+            <th width="15%">Export Order</th>
+            <th width="14%">Bill Of Lading</th>
+            <th width="18%">Customer</th>
+            <th width="12%" class="text-right">Amount</th>
+            <th width="8%">Status</th>
+            <th width="12%" class="text-center">Action</th>
         </tr>
     </thead>
     <tbody>
         @forelse ($invoices as $key => $invoice)
             @php
                 $computedPreview = $invoice->computed_preview ?? [];
+                $status = strtolower((string) ($invoice->am_approval_status ?? 'pending'));
+                $pill = in_array($status, ['approved', 'rejected', 'reverted']) ? $status : 'pending';
+                $customerName = $computedPreview['customer_name'] ?? 'N/A';
+                $ciNo = $invoice->invoice_no ?? $invoice->commercial_invoice_no;
             @endphp
             <tr>
-                <td>{{ $invoices->firstItem() + $key }}</td>
+                <td class="text-muted">{{ $invoices->firstItem() + $key }}</td>
                 <td>
-                    {{ $invoice->invoice_no ?? $invoice->commercial_invoice_no }}
-                </td>
-                <td>{{ $invoice->invoice_date ? \Carbon\Carbon::parse($invoice->invoice_date)->format('d/m/Y') : 'N/A' }}
-                </td>
-                <td>
-                    <span class="badge bg-light-info text-info">
-                        {{ $invoice->exportOrder->voucher_no ?? 'N/A' }}
-                    </span>
+                    <div class="ci-ref">{{ $ciNo }}</div>
+                    @if ($invoice->invoice_no && $invoice->commercial_invoice_no && $invoice->invoice_no !== $invoice->commercial_invoice_no)
+                        <div class="ci-muted">{{ $invoice->commercial_invoice_no }}</div>
+                    @endif
+                    <div class="ci-muted">{{ $invoice->invoice_date ? \Carbon\Carbon::parse($invoice->invoice_date)->format('d M Y') : 'N/A' }}</div>
                 </td>
                 <td>
-                    <span class="badge bg-light-warning text-warning">
-                        {{ $invoice->billOfLading->bill_no ?? ($invoice->bill_of_lading_no ?? 'N/A') }}
-                    </span>
+                    <div class="ci-name">{{ $invoice->exportOrder->voucher_no ?? 'N/A' }}</div>
+                    @if ($invoice->exportOrder?->contract_no)
+                        <div class="ci-muted">Contract: {{ $invoice->exportOrder->contract_no }}</div>
+                    @endif
                 </td>
                 <td>
-                    <div style="font-weight: 600; color: #444;">{{ $computedPreview['customer_name'] ?? 'N/A' }}</div>
+                    <span class="ci-chip"><i class="ft-anchor mr-1"></i>{{ $invoice->billOfLading->bill_no ?? ($invoice->bill_of_lading_no ?? 'N/A') }}</span>
                 </td>
                 <td>
-                    <div style="font-weight: 700; color: #2d4580;">
-                        {{ $computedPreview['currency_code'] ?? 'USD' }}
-                        {{ number_format((float) ($computedPreview['total_amount'] ?? 0), 2) }}
+                    <div class="ci-buyer">
+                        <div class="ci-av">{{ strtoupper(mb_substr($customerName, 0, 1)) }}</div>
+                        <div class="ci-name" title="{{ $customerName }}">{{ Str::limit($customerName, 28) }}</div>
                     </div>
                 </td>
-                <td class="text-center align-middle">
-                    @php
-                        $status = $invoice->am_approval_status;
-                        $badge = match (strtolower($status)) {
-                            'approved' => 'badge-success',
-                            'rejected' => 'badge-danger',
-                            'pending' => 'badge-warning',
-                            'reverted' => 'badge-secondary',
-                        };
-                    @endphp
-                    <span class="badge {{ $badge }} px-3 py-2">
-                        {{ ucfirst($status) }}
-                    </span>
+                <td class="text-right">
+                    <span class="ci-cur">{{ $computedPreview['currency_code'] ?? 'USD' }}</span><span class="ci-amt">{{ number_format((float) ($computedPreview['total_amount'] ?? 0), 2) }}</span>
                 </td>
-                <td>
-                    <div class="d-flex justify-content-center">
-                        <a class="info p-1 text-center position-relative" title="View"
+                <td><span class="ci-pill {{ $pill }}">{{ ucfirst($status) }}</span></td>
+                <td class="text-center">
+                    <div class="ci-act">
+                        <a class="v" title="View"
                             onclick="openModal(this,'{{ route('commercial-invoice.show', $invoice->id) }}','Show Commercial Invoice',false,'95%')">
-                            <i class="ft-eye font-medium-3"></i>
+                            <i class="ft-eye"></i>
                         </a>
-                        @if($invoice->am_approval_status === 'approved')
-                            <a class="success p-1 text-center position-relative" title="Print"
+                        @if ($invoice->am_approval_status === 'approved')
+                            <a class="g" title="Print"
                                 onclick="openModal(this,'{{ route('commercial-invoice.show', $invoice->id) }}?print=1','Print Commercial Invoice',true,'95%')">
-                                <i class="ft-printer font-medium-3"></i>
+                                <i class="ft-printer"></i>
                             </a>
                         @endif
                         @if (auth()->user()->id == $invoice->created_by)
-                            @if($invoice->am_approval_status === 'pending' || $invoice->am_approval_status === 'reverted')
-                                <a class="info p-1 text-center position-relative" title="Edit"
+                            @if ($invoice->am_approval_status === 'pending' || $invoice->am_approval_status === 'reverted')
+                                <a class="e" title="Edit"
                                     onclick="openModal(this,'{{ route('commercial-invoice.edit', $invoice->id) }}','Edit Commercial Invoice',false,'95%')">
-                                    <i class="ft-edit font-medium-3"></i>
+                                    <i class="ft-edit-2"></i>
                                 </a>
-                                <a onclick="deletemodal('{{ route('commercial-invoice.destroy', $invoice->id) }}','{{ route('get.commercial-invoice') }}')"
-                                    class="danger p-1 text-center mr-2 position-relative" title="Delete">
-                                    <i class="ft-x font-medium-3"></i>
+                                <a class="d" title="Delete"
+                                    onclick="deletemodal('{{ route('commercial-invoice.destroy', $invoice->id) }}','{{ route('get.commercial-invoice') }}')">
+                                    <i class="ft-trash-2"></i>
                                 </a>
                             @endif
                         @endif
@@ -84,23 +116,12 @@
                 </td>
             </tr>
         @empty
-            <tr class="ant-table-placeholder">
-                <td colspan="8" class="ant-table-cell text-center">
-                    <div class="my-5">
-                        <svg width="64" height="41" viewBox="0 0 64 41" xmlns="http://www.w3.org/2000/svg">
-                            <g transform="translate(0 1)" fill="none" fill-rule="evenodd">
-                                <ellipse fill="#f5f5f5" cx="32" cy="33" rx="32" ry="7"></ellipse>
-                                <g fill-rule="nonzero" stroke="#d9d9d9">
-                                    <path
-                                        d="M55 12.76L44.854 1.258C44.367.474 43.656 0 42.907 0H21.093c-.749 0-1.46.474-1.947 1.257L9 12.761V22h46v-9.24z">
-                                    </path>
-                                    <path
-                                        d="M41.613 15.931c0-1.605.994-2.93 2.227-2.931H55v18.137C55 33.26 53.68 35 52.05 35h-40.1C10.32 35 9 33.259 9 31.137V13h11.16c1.233 0 2.227 1.323 2.227 2.928v.022c0 1.605 1.005 2.901 2.237 2.901h14.752c1.232 0 2.237-1.308 2.237-2.913v-.007z"
-                                        fill="#fafafa"></path>
-                                </g>
-                            </g>
-                        </svg>
-                        <p class="ant-empty-description">No data</p>
+            <tr>
+                <td colspan="8">
+                    <div class="ci-empty">
+                        <div class="ic"><i class="ft-dollar-sign"></i></div>
+                        <h6>No commercial invoices found</h6>
+                        <p>Try a different search or status, or create a new commercial invoice.</p>
                     </div>
                 </td>
             </tr>
@@ -110,8 +131,6 @@
 
 <div class="row d-flex" id="paginationLinks">
     <div class="col-md-12 text-right">
-        <div>
-            {{ $invoices->links() }}
-        </div>
+        {{ $invoices->links() }}
     </div>
 </div>

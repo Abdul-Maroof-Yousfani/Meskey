@@ -109,6 +109,12 @@ class PackingListController extends CommercialInvoiceController
                     });
                 });
             })
+            ->when($request->filled('status'), function ($q) use ($request) {
+                if ($request->status === 'pending') {
+                    return $q->where(fn($w) => $w->whereNull('am_approval_status')->orWhere('am_approval_status', 'like', 'pending%'));
+                }
+                return $q->where('am_approval_status', $request->status);
+            })
             ->latest()
             ->paginate(request('per_page', 25));
 

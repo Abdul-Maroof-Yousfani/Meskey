@@ -37,15 +37,7 @@ class ProformaController extends Controller
     {
         $proformas = Proforma::orderBy('id', 'ASC')->paginate(0);
 
-        // Summary card counts
-        $stats = [
-            'total' => Proforma::count(),
-            'this_month' => Proforma::where('proforma_date', '>=', now()->startOfMonth()->toDateString())->count(),
-            'orders' => Proforma::distinct('export_order_id')->count('export_order_id'),
-            'buyers' => ExportOrder::whereIn('id', Proforma::select('export_order_id'))->distinct('buyer_id')->count('buyer_id'),
-        ];
-
-        return view('management.export.proforma.index', compact('proformas', 'stats'))->with('i', ($request->input('page', 1) - 1) * 5);
+        return view('management.export.proforma.index', compact('proformas'))->with('i', ($request->input('page', 1) - 1) * 5);
     }
 
     public function getProformaTable(Request $request)

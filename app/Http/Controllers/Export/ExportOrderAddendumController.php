@@ -20,15 +20,24 @@ class ExportOrderAddendumController extends Controller
     {
         $search = trim((string) $request->get('search'));
         
-        $addendums = ExportOrderAddendum::with(['exportOrder.buyer', 'exportOrder.product', 'creator'])
+        $addendums = ExportOrderAddendum::with(['exportOrder.buyer', 'exportOrder.product', 'exportOrder.packingItems', 'creator'])
             ->when($search !== '', function ($query) use ($search) {
-                $query->whereHas('exportOrder', function ($q) use ($search) {
-                    $q->where('voucher_no', 'like', "%{$search}%")
-                      ->orWhere('contract_no', 'like', "%{$search}%")
-                      ->orWhereHas('buyer', function ($q2) use ($search) {
-                          $q2->where('name', 'like', "%{$search}%");
-                      });
-                })->orWhere('remarks', 'like', "%{$search}%");
+                // Grouped so the search does not bypass other conditions
+                $query->where(function ($w) use ($search) {
+                    $w->whereHas('exportOrder', function ($q) use ($search) {
+                        $q->where('voucher_no', 'like', "%{$search}%")
+                          ->orWhere('contract_no', 'like', "%{$search}%")
+                          ->orWhereHas('buyer', function ($q2) use ($search) {
+                              $q2->where('name', 'like', "%{$search}%");
+                          });
+                    })->orWhere('remarks', 'like', "%{$search}%");
+                });
+            })
+            ->when($request->filled('status'), function ($q) use ($request) {
+                if ($request->status === 'pending') {
+                    return $q->where(fn($w) => $w->whereNull('am_approval_status')->orWhere('am_approval_status', 'like', 'pending%'));
+                }
+                return $q->where('am_approval_status', $request->status);
             })
             ->latest()
             ->paginate(request('per_page', 25));

@@ -3,30 +3,11 @@
     Export Sauda
 @endsection
 @section('content')
-@php
-    $sfCards = [
-        ['key' => '', 'label' => 'Total Saudas', 'count' => (int) ($statusCounts->total ?? 0), 'icon' => 'ft-briefcase', 'tone' => 'primary'],
-        ['key' => 'pending', 'label' => 'Pending', 'count' => (int) ($statusCounts->pending ?? 0), 'icon' => 'ft-clock', 'tone' => 'warning'],
-        ['key' => 'approved', 'label' => 'Approved', 'count' => (int) ($statusCounts->approved ?? 0), 'icon' => 'ft-check-circle', 'tone' => 'success'],
-        ['key' => 'rejected', 'label' => 'Rejected', 'count' => (int) ($statusCounts->rejected ?? 0), 'icon' => 'ft-x-circle', 'tone' => 'danger'],
-    ];
-@endphp
 <style>
     .sf-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px}
     .sf-head h2{margin:0}
     .sf-head .sf-sub{color:#8a94a6;font-size:13px;margin-top:2px}
     .sf-create{border-radius:8px;padding:9px 18px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.12)}
-    .sf-stat{display:flex;align-items:center;gap:14px;background:#fff;border-radius:12px;padding:16px 18px;margin-bottom:18px;
-        box-shadow:0 2px 10px rgba(30,41,59,.06);border:2px solid transparent;cursor:pointer;transition:transform .15s,box-shadow .15s,border-color .15s}
-    .sf-stat:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(30,41,59,.1)}
-    .sf-stat.active{border-color:currentColor}
-    .sf-stat .sf-ic{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
-    .sf-stat .sf-num{font-size:24px;font-weight:700;line-height:1;color:#1e293b}
-    .sf-stat .sf-lbl{font-size:12px;color:#8a94a6;margin-top:4px;text-transform:uppercase;letter-spacing:.4px}
-    .sf-primary{color:#4a6cf7}.sf-primary .sf-ic{background:#eef1fe;color:#4a6cf7}
-    .sf-warning{color:#f59e0b}.sf-warning .sf-ic{background:#fff6e5;color:#f59e0b}
-    .sf-success{color:#10b981}.sf-success .sf-ic{background:#e7f8f1;color:#10b981}
-    .sf-danger{color:#ef4444}.sf-danger .sf-ic{background:#fdecec;color:#ef4444}
     .sf-card{border-radius:12px;box-shadow:0 2px 10px rgba(30,41,59,.06);overflow:hidden}
     .sf-card .card-header{background:#fff;border-bottom:1px solid #eef0f4;padding:14px 20px}
     .sf-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
@@ -52,20 +33,6 @@
                 type="button" class="btn btn-primary sf-create position-relative">
                 <i class="ft-plus mr-1"></i> Create Export Sauda
             </button>
-        </div>
-
-        <div class="row">
-            @foreach ($sfCards as $card)
-                <div class="col-xl-3 col-sm-6">
-                    <div class="sf-stat sf-{{ $card['tone'] }} {{ $card['key'] === '' ? 'active' : '' }}" data-status="{{ $card['key'] }}">
-                        <div class="sf-ic"><i class="{{ $card['icon'] }}"></i></div>
-                        <div>
-                            <div class="sf-num">{{ $card['count'] }}</div>
-                            <div class="sf-lbl">{{ $card['label'] }}</div>
-                        </div>
-                    </div>
-                </div>
-            @endforeach
         </div>
 
         <div class="row">
@@ -124,16 +91,6 @@
     $(document).ready(function() {
         filterationCommon(`{{ route('get.export-soda-field') }}`);
 
-        // Stat card click filters the list by status
-        $(document).on('click', '.sf-stat', function() {
-            $('#sfStatus').val($(this).data('status')).trigger('change');
-        });
-        $('#sfStatus').on('change', function() {
-            var v = $(this).val();
-            $('.sf-stat').removeClass('active').filter(function() {
-                return String($(this).data('status')) === v;
-            }).addClass('active');
-        });
     });
 </script>
 @endsection

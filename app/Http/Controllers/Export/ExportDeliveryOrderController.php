@@ -30,15 +30,7 @@ class ExportDeliveryOrderController extends Controller
     {
         $delivery_orders = DeliveryOrder::orderBy('id', 'ASC')->paginate(0);
 
-        // Summary card counts
-        $statusCounts = DeliveryOrder::selectRaw("
-                COUNT(*) as total,
-                SUM(CASE WHEN am_approval_status IS NULL OR am_approval_status LIKE 'pending%' THEN 1 ELSE 0 END) as pending,
-                SUM(CASE WHEN am_approval_status = 'approved' THEN 1 ELSE 0 END) as approved,
-                SUM(CASE WHEN cancel = 1 THEN 1 ELSE 0 END) as cancelled
-            ")->first();
-
-        return view('management.export.delivery-order.index', compact('delivery_orders', 'statusCounts'))->with('i', ($request->input('page', 1) - 1) * 5);
+        return view('management.export.delivery-order.index', compact('delivery_orders'))->with('i', ($request->input('page', 1) - 1) * 5);
     }
 
     public function getExportDeliveryOrderTable(Request $request)

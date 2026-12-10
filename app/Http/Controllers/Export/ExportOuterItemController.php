@@ -27,8 +27,12 @@ class ExportOuterItemController extends Controller
             ->with(['brand', 'outerItems', 'exportLoadingSlip'])
             ->when($request->filled('search'), function ($q) use ($request) {
                 $searchTerm = '%' . $request->search . '%';
-                $q->where('transaction_number', 'like', $searchTerm)
-                    ->orWhere('truck_number', 'like', $searchTerm);
+                // Grouped so the search does not bypass whereHas('outerItems')
+                $q->where(function ($w) use ($searchTerm) {
+                    $w->where('transaction_number', 'like', $searchTerm)
+                        ->orWhere('truck_number', 'like', $searchTerm)
+                        ->orWhereHas('outerItems', fn($oq) => $oq->where('item_name', 'like', $searchTerm));
+                });
             })
             ->latest()
             ->paginate($request->get('per_page', 25));

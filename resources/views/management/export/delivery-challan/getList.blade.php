@@ -1,143 +1,131 @@
-{{-- resources/views/management/procurement/store/sales_inquiry/getList.blade.php --}}
-
-            <table class="table table-hover m-0">
-                <thead class="bg-light">
-                    <tr>
-                        <th width="12%">DC No</th>
-                        <th width="18%">Customer</th>
-                        <th width="25%">Commodity/Product</th>
-                        {{-- <th width="10%" class="text-right">Qty(MT)</th>
-                        <th width="10%" class="text-right">Amount</th> --}}
-                        <th width="10%">Date</th>
-                        <th width="8%">Status</th>
-                        <th width="7%">Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($groupedDeliveryChallans as $group)
-                        @php $isFirstRow = true; @endphp
-                        @foreach($group['items'] as $itemRow)
-                            <tr>
-                                {{-- Inquiry No & Customer - Show only on first row --}}
-                                @if($isFirstRow)
-                                    <td rowspan="{{ $group['rowspan'] }}" class="align-middle text-center font-weight-bold" style="background-color: #e3f2fd;">
-                                        <div class="p-2">
-                                            #{{ $group['so_no'] }}
-                                            <br>
-                                            <small class="text-muted">
-                                                {{ \Carbon\Carbon::parse($group['created_at'])->format('d M Y') }}
-                                            </small>
-                                        </div>
-                                    </td>
-
-                                    <td rowspan="{{ $group['rowspan'] }}" class="align-middle">
-                                        <strong>{{ get_customer_name($group["customer_id"]) }}</strong>
-                                        
-                                    </td>
-                                @endif
-
-                                <td class="align-middle" style="background-color: #f8fff8;">
-                                    <strong>{{ $itemRow['name'] }}</strong>
-                                </td>
-
-                                {{-- <td class="text-right align-middle">
-                                    {{ number_format((float) $itemRow['qty'], 3) }}
-                                </td>
-
-                                <td class="text-right align-middle">
-                                    {{ number_format((float) $itemRow['amount'], 2) }}
-                                </td> --}}
-
-                                {{-- Date & Status - Show only on first row --}}
-                                @if($isFirstRow)
-                                    <td rowspan="{{ $group['rowspan'] }}" class="text-center align-middle">
-                                        {{ \Carbon\Carbon::parse($group['delivery_date'])->format('d M Y') }}
-                                        <br>
-                                        <small class="text-muted">{{ \Carbon\Carbon::parse($group['created_at'])->format('h:i A') }}</small>
-                                    </td>
-
-                                    <td rowspan="{{ $group['rowspan'] }}" class="text-center align-middle">
-                                        @php
-                                            $status = $group['status'];
-                                            $badge = match(strtolower($status)) {
-                                                'approved' => 'badge-success',
-                                                'rejected' => 'badge-danger',
-                                                'pending'  => 'badge-warning',
-                                                'reverted' => 'badge-secondary',
-                                            };
-                                        @endphp
-                                        <span class="badge {{ $badge }} px-3 py-2">
-                                            {{ ucfirst($status) }}
-                                        </span>
-                                    </td>
-
-                                    <td rowspan="{{ $group['rowspan'] }}" class="text-center align-middle">
-                                        <div class="btn-group" role="group">
-
-                                            <a 
-                                               class="btn btn-sm btn-info" onclick="openModal(this,'{{ route('export-delivery-challan.view', ['delivery_challan' => $group['id']]) }}','View Export Delivery Challan', false, '60%')" title="View" style="margin-right: 10px;">
-                                                <i class="ft-eye"></i>
-                                            </a>
-
-                                            @if(strtolower($group['status']) === 'approved')
-                                                @php
-                                                    $acceptedQcId = collect($group['items'])->pluck('accepted_qc_id')->filter()->unique()->first();
-                                                @endphp
-                                                @if($acceptedQcId)
-                                                    <a onclick="openModal(this,'{{ route('export.get.dispatch-qc.gate-out', $acceptedQcId) }}?delivery_challan_id={{ $group['id'] }}', 'Export Gate Out', true, '100%')"
-                                                        class="btn btn-sm btn-success"
-                                                        title="Gate Out Pass"
-                                                        style="margin-right: 10px;">
-                                                        <i class="ft-file"></i>
-                                                    </a>
-                                                @endif
-                                            @endif
-
-                                            @if(auth()->user()->id == $group['created_by_id'])
-                                                @if($group['status'] === 'pending' || $group['status'] === 'reverted')
-                                        
-                                                    <button 
-                                                        onclick="openModal(this,'{{ route('export-delivery-challan.edit', ['export_delivery_challan' => $group['id']]) }}','Edit Export Delivery Challan', false, '60%')"
-                                                        class="btn btn-sm btn-warning" title="Edit" style="margin-right: 10px;">
-                                                        <i class="ft-edit"></i>
-                                                    </button>
-                                                    
-                                                    <button onclick="deletemodal('{{ route('export-delivery-challan.destroy', ['export_delivery_challan' => $group['id']]) }}', '{{ route('get.export-delivery-challan.list') }}')" type="button"
-                                                            onclick="confirmDelete(this.closest('form'))"
-                                                            class="btn btn-sm btn-danger" title="Delete">
-                                                        <i class="ft-trash-2"></i>
-                                                    </button>
-                                                @endif
-                                            @endif
-                                        </div>
-                                    </td>
-                                @endif
-                            </tr>
-                            @php $isFirstRow = false @endphp
-                        @endforeach
+<style>
+    .dc-table{margin:0}
+    .dc-table thead th{background:#f8fafc;color:#64748b;font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;font-weight:600;border-bottom:1px solid #eef0f4;border-top:0;padding:12px 14px;white-space:nowrap}
+    .dc-table tbody td{vertical-align:middle;padding:12px 14px;border-top:1px solid #f1f3f7}
+    .dc-table tbody tr{transition:background .15s}
+    .dc-table tbody tr:hover{background:#f8faff}
+    .dc-ref{font-weight:700;color:#4a6cf7;white-space:nowrap}
+    .dc-muted{font-size:11.5px;color:#94a3b8}
+    .dc-buyer{display:flex;align-items:center;gap:10px}
+    .dc-av{width:34px;height:34px;border-radius:50%;background:#eef1fe;color:#4a6cf7;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:13px}
+    .dc-name{font-weight:600;color:#1e293b}
+    .dc-ship{white-space:nowrap}
+    .dc-ship i{color:#94a3b8;margin-right:4px}
+    .dc-num{font-weight:700;color:#1e293b;white-space:nowrap}
+    .dc-tag{display:inline-block;background:#f1f5f9;color:#475569;border-radius:5px;padding:1px 6px;font-size:10.5px;font-weight:700;margin-left:4px}
+    .dc-pill{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:4px 11px;font-size:12px;font-weight:600;white-space:nowrap}
+    .dc-pill:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+    .dc-pill.pending{background:#fff6e5;color:#d97706}
+    .dc-pill.approved{background:#e7f8f1;color:#059669}
+    .dc-pill.rejected{background:#fdecec;color:#dc2626}
+    .dc-pill.reverted{background:#e8f4fd;color:#0284c7}
+    .dc-act{display:inline-flex;gap:6px}
+    .dc-act a{width:32px;height:32px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s}
+    .dc-act a i{font-size:15px}
+    .dc-act .v{background:#eef1fe;color:#4a6cf7}.dc-act .v:hover{background:#dfe5fd}
+    .dc-act .e{background:#e7f8f1;color:#059669}.dc-act .e:hover{background:#d3f2e5}
+    .dc-act .d{background:#fdecec;color:#dc2626}.dc-act .d:hover{background:#fbdada}
+    .dc-empty{padding:50px 0;text-align:center}
+    .dc-empty .ic{width:70px;height:70px;border-radius:50%;background:#f1f5f9;color:#94a3b8;display:inline-flex;align-items:center;justify-content:center;font-size:30px;margin-bottom:12px}
+    .dc-empty h6{color:#334155;font-weight:600;margin-bottom:4px}
+    .dc-empty p{color:#94a3b8;margin:0}
+    .dc-flag{display:inline-block;margin-top:4px;border-radius:20px;padding:2px 9px;font-size:11px;font-weight:600}
+    .dc-flag.cancel{background:#fdecec;color:#dc2626}
+    .dc-flag.cont{background:#eef1fe;color:#4a6cf7}
+    .dc-act .g{background:#e7f8f1;color:#059669}.dc-act .g:hover{background:#d3f2e5}
+    .dc-chip{display:inline-block;border-radius:6px;padding:2px 8px;font-size:11.5px;font-weight:600;margin:0 4px 4px 0;background:#f1f5f9;color:#334155}
+    #paginationLinks{padding:12px 16px 0}
+</style>
+<table class="table dc-table">
+    <thead>
+        <tr>
+            <th width="4%">#</th>
+            <th width="15%">DC No</th>
+            <th width="17%">Customer</th>
+            <th width="22%">Commodity / Product</th>
+            <th width="14%">Delivery Order</th>
+            <th width="10%">Dispatch Date</th>
+            <th width="8%">Status</th>
+            <th width="10%" class="text-center">Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        @forelse ($groupedDeliveryChallans as $key => $group)
+            @php
+                $status = strtolower((string) ($group['status'] ?? 'pending'));
+                $pill = in_array($status, ['approved', 'rejected', 'reverted']) ? $status : 'pending';
+                $customerName = get_customer_name($group['customer_id']) ?: '-';
+                $acceptedQcId = collect($group['items'])->pluck('accepted_qc_id')->filter()->unique()->first();
+            @endphp
+            <tr>
+                <td class="text-muted">{{ ($DeliveryChallans->firstItem() ?? 1) + $key }}</td>
+                <td>
+                    <div class="dc-ref">{{ $group['so_no'] }}</div>
+                    <div class="dc-muted">{{ \Carbon\Carbon::parse($group['created_at'])->format('d M Y, h:i A') }}</div>
+                </td>
+                <td>
+                    <div class="dc-buyer">
+                        <div class="dc-av">{{ strtoupper(mb_substr($customerName, 0, 1)) }}</div>
+                        <div class="dc-name" title="{{ $customerName }}">{{ Str::limit($customerName, 28) }}</div>
+                    </div>
+                </td>
+                <td>
+                    @foreach ($group['items'] as $itemRow)
+                        <span class="dc-chip" title="{{ $itemRow['name'] }}">{{ Str::limit($itemRow['name'], 32) }}</span>
+                    @endforeach
+                </td>
+                <td>
+                    @forelse ($group['do_refs'] ?? [] as $ref)
+                        <span class="dc-chip">{{ $ref }}</span>
                     @empty
-                        <tr>
-                            <td colspan="8" class="text-center py-5">
-                                <div class="my-5">
-                                    <svg width="64" height="41" viewBox="0 0 64 41" xmlns="http://www.w3.org/2000/svg">
-                                        <g transform="translate(0 1)" fill="none" fill-rule="evenodd">
-                                            <ellipse fill="#f5f5f5" cx="32" cy="33" rx="32" ry="7"></ellipse>
-                                            <g fill-rule="nonzero" stroke="#d9d9d9">
-                                                <path d="M55 12.76L44.854 1.258C44.367.474 43.656 0 42.907 0H21.093c-.749 0-1.46.474-1.947 1.257L9 12.761V22h46v-9.24z"></path>
-                                                <path d="M41.613 15.931c0-1.605.994-2.93 2.227-2.931H55v18.137C55 33.26 53.68 35 52.05 35h-40.1C10.32 35 9 33.259 9 31.137V13h11.16c1.233 0 2.227 1.323 2.227 2.928v.022c0 1.605 1.005 2.901 2.237 2.901h14.752c1.232 0 2.237-1.308 2.237-2.913v-.007z" fill="#fafafa"></path>
-                                            </g>
-                                        </g>
-                                    </svg>
-                                    <p class="text-muted mt-3">No Export Delivery Challan found</p>
-                                </div>
-                            </td>
-                        </tr>
+                        <span class="text-muted">-</span>
                     @endforelse
-                </tbody>
-            </table>
-   
+                </td>
+                <td class="dc-ship">
+                    <i class="ft-calendar"></i>{{ $group['delivery_date'] ? \Carbon\Carbon::parse($group['delivery_date'])->format('d M Y') : '-' }}
+                </td>
+                <td><span class="dc-pill {{ $pill }}">{{ ucfirst($status) }}</span></td>
+                <td class="text-center">
+                    <div class="dc-act">
+                        <a class="v" title="View"
+                            onclick="openModal(this,'{{ route('export-delivery-challan.view', ['delivery_challan' => $group['id']]) }}','View Export Delivery Challan', false, '60%')">
+                            <i class="ft-eye"></i>
+                        </a>
+                        @if ($status === 'approved' && $acceptedQcId)
+                            <a class="g" title="Gate Out Pass"
+                                onclick="openModal(this,'{{ route('export.get.dispatch-qc.gate-out', $acceptedQcId) }}?delivery_challan_id={{ $group['id'] }}', 'Export Gate Out', true, '100%')">
+                                <i class="ft-log-out"></i>
+                            </a>
+                        @endif
+                        @if (auth()->user()->id == $group['created_by_id'])
+                            @if ($group['status'] === 'pending' || $group['status'] === 'reverted')
+                                <a class="e" title="Edit"
+                                    onclick="openModal(this,'{{ route('export-delivery-challan.edit', ['export_delivery_challan' => $group['id']]) }}','Edit Export Delivery Challan', false, '60%')">
+                                    <i class="ft-edit-2"></i>
+                                </a>
+                                <a class="d" title="Delete"
+                                    onclick="deletemodal('{{ route('export-delivery-challan.destroy', ['export_delivery_challan' => $group['id']]) }}', '{{ route('get.export-delivery-challan.list') }}')">
+                                    <i class="ft-trash-2"></i>
+                                </a>
+                            @endif
+                        @endif
+                    </div>
+                </td>
+            </tr>
+        @empty
+            <tr>
+                <td colspan="8">
+                    <div class="dc-empty">
+                        <div class="ic"><i class="ft-file-text"></i></div>
+                        <h6>No Export Delivery Challan found</h6>
+                        <p>Try a different search or status, or create a new delivery challan.</p>
+                    </div>
+                </td>
+            </tr>
+        @endforelse
+    </tbody>
+</table>
 
-<!-- Pagination -->
 <div class="row d-flex" id="paginationLinks">
     <div class="col-md-12 text-right">
         {{ $DeliveryChallans->links() }}

@@ -3,27 +3,11 @@
     Export Form-E
 @endsection
 @section('content')
-@php
-    $feCards = [
-        ['label' => 'Total Form-E', 'count' => $stats['total'] ?? 0, 'icon' => 'ft-file-text', 'tone' => 'primary'],
-        ['label' => 'Total Input Qty (MT)', 'count' => number_format($stats['input_mt'] ?? 0, 3), 'icon' => 'ft-layers', 'tone' => 'success'],
-        ['label' => 'DO Made (MT)', 'count' => number_format($stats['used_mt'] ?? 0, 3), 'icon' => 'ft-truck', 'tone' => 'warning'],
-        ['label' => 'Form-E With Qty Left', 'count' => $stats['open'] ?? 0, 'icon' => 'ft-clock', 'tone' => 'danger'],
-    ];
-@endphp
 <style>
     .fe-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px}
     .fe-head h2{margin:0}
     .fe-head .fe-sub{color:#8a94a6;font-size:13px;margin-top:2px}
     .fe-create{border-radius:8px;padding:9px 18px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.12)}
-    .fe-stat{display:flex;align-items:center;gap:14px;background:#fff;border-radius:12px;padding:16px 18px;margin-bottom:18px;box-shadow:0 2px 10px rgba(30,41,59,.06)}
-    .fe-stat .fe-ic{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
-    .fe-stat .fe-num{font-size:24px;font-weight:700;line-height:1;color:#1e293b}
-    .fe-stat .fe-lbl{font-size:12px;color:#8a94a6;margin-top:4px;text-transform:uppercase;letter-spacing:.4px}
-    .fe-primary .fe-ic{background:#eef1fe;color:#4a6cf7}
-    .fe-warning .fe-ic{background:#fff6e5;color:#f59e0b}
-    .fe-success .fe-ic{background:#e7f8f1;color:#10b981}
-    .fe-danger .fe-ic{background:#f3e8ff;color:#9333ea}
     .fe-card{border-radius:12px;box-shadow:0 2px 10px rgba(30,41,59,.06);overflow:hidden}
     .fe-card .card-header{background:#fff;border-bottom:1px solid #eef0f4;padding:14px 20px}
     .fe-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
@@ -46,20 +30,6 @@
                 class="btn btn-primary fe-create position-relative">
                 <i class="ft-plus mr-1"></i> Create Form-E
             </button>
-        </div>
-
-        <div class="row">
-            @foreach ($feCards as $card)
-                <div class="col-xl-3 col-sm-6">
-                    <div class="fe-stat fe-{{ $card['tone'] }}">
-                        <div class="fe-ic"><i class="{{ $card['icon'] }}"></i></div>
-                        <div>
-                            <div class="fe-num">{{ $card['count'] }}</div>
-                            <div class="fe-lbl">{{ $card['label'] }}</div>
-                        </div>
-                    </div>
-                </div>
-            @endforeach
         </div>
 
         <div class="row">

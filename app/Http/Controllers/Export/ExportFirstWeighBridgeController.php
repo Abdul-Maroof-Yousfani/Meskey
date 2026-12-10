@@ -19,16 +19,7 @@ class ExportFirstWeighBridgeController extends Controller
 {
     public function index()
     {
-        // Summary card counts (same export-only scope as the list)
-        $base = fn() => ExportFirstWeighbridge::whereHas('loadingProgramItem.loadingProgram', fn($q) => $q->where('type', 'export_order'));
-        $stats = [
-            'total' => $base()->count(),
-            'today' => $base()->whereDate('created_at', today())->count(),
-            'this_month' => $base()->where('created_at', '>=', now()->startOfMonth())->count(),
-            'weight_kg' => (float) $base()->sum('first_weight'),
-        ];
-
-        return view('management.export.first-weighbridge.index', compact('stats'));
+        return view('management.export.first-weighbridge.index');
     }
 
     public function getList(Request $request)

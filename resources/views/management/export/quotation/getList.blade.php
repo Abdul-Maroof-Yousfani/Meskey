@@ -31,12 +31,15 @@
     .qt-empty p{color:#94a3b8;margin:0}
     #paginationLinks{padding:12px 16px 0}
     .qt-row.has-child{cursor:pointer}
-    .qt-row.open{background:#f4f7ff}
+    .qt-table tbody tr.qt-row.open,.qt-table tbody tr.qt-row.open:hover{background:#dbe3ff}
+    .qt-row.open>td{border-top:2px solid #4a6cf7 !important;border-bottom:0 !important;font-weight:600}
+    .qt-row.open>td:first-child{box-shadow:inset 4px 0 0 #4a6cf7}
     .qt-caret{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:5px;background:#eef1fe;color:#4a6cf7;font-size:12px;margin-right:6px;transition:transform .2s}
     .qt-row.open .qt-caret{transform:rotate(90deg)}
     .qt-count{display:inline-block;background:#4a6cf7;color:#fff;border-radius:10px;font-size:10.5px;font-weight:700;padding:1px 7px;margin-left:4px}
     .qt-table tbody tr.qt-child:hover{background:transparent}
-    .qt-child>td{padding:0 !important;border-top:0 !important;background:#f8faff}
+    .qt-child>td{padding:0 !important;border-top:0 !important;background:transparent}
+    .qt-table tbody tr.qt-child.open>td{background:#dbe3ff;box-shadow:inset 4px 0 0 #4a6cf7;border-bottom:2px solid #4a6cf7 !important}
     .qt-child-box{margin:0 14px 14px 52px;border-left:3px solid #4a6cf7;background:#fff;border-radius:0 8px 8px 0;box-shadow:0 2px 8px rgba(30,41,59,.06);overflow:hidden;display:none}
     .qt-child-box .qt-child-title{font-size:12px;font-weight:700;color:#4a6cf7;text-transform:uppercase;letter-spacing:.5px;padding:10px 14px 6px}
     .qt-sub-table{width:100%;margin:0}
@@ -198,6 +201,12 @@
         var $row = $(this);
         var $box = $('#' + $row.data('child')).find('.qt-child-box');
         $row.toggleClass('open');
-        $box.stop(true, true).slideToggle(200);
+        var opening = $row.hasClass('open');
+        var $child = $('#' + $row.data('child'));
+        // Parent and child share one highlight block
+        if (opening) $child.addClass('open');
+        $box.stop(true, true).slideToggle(200, function() {
+            if (!opening) $child.removeClass('open');
+        });
     });
 </script>

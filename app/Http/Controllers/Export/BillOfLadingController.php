@@ -35,8 +35,16 @@ class BillOfLadingController extends Controller
                         ->orWhere('carrier_name', 'like', "%{$search}%")
                         ->orWhereHas('exportOrder', function ($subQ) use ($search) {
                             $subQ->where('voucher_no', 'like', "%{$search}%");
-                        });
+                        })
+                        ->orWhereHas('exportDeliveryChallan', fn($dq) => $dq->where('dc_no', 'like', "%{$search}%"))
+                        ->orWhereHas('deliveryOrder', fn($oq) => $oq->where('reference_no', 'like', "%{$search}%"));
                 });
+            })
+            ->when($request->filled('status'), function ($q) use ($request) {
+                if ($request->status === 'pending') {
+                    return $q->where(fn($w) => $w->whereNull('am_approval_status')->orWhere('am_approval_status', 'like', 'pending%'));
+                }
+                return $q->where('am_approval_status', $request->status);
             })
             ->latest()
             ->paginate(request('per_page', 25));

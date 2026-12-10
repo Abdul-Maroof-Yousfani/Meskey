@@ -23,23 +23,7 @@ class ExportFormEController extends Controller
             $form_es = collect();
         }
 
-        // Summary card counts (DO usage uses the same rule as DO create: cancelled DOs excluded)
-        $stats = ['total' => 0, 'input_mt' => 0, 'used_mt' => 0, 'open' => 0];
-        try {
-            $all = ExportFormE::with(['deliveryOrders' => fn($q) => $q->notCancelled()->with('exportPackingItems')])->get(['id', 'input_quantity']);
-            foreach ($all as $fe) {
-                $used = $fe->deliveryOrders->sum(fn($d) => $d->exportPackingItems->sum('metric_tons'));
-                $stats['total']++;
-                $stats['input_mt'] += (float) $fe->input_quantity;
-                $stats['used_mt'] += $used;
-                if ((float) $fe->input_quantity - $used > 0.001) {
-                    $stats['open']++;
-                }
-            }
-        } catch (QueryException $e) {
-        }
-
-        return view('management.export.form-e.index', compact('form_es', 'stats'))->with('i', ($request->input('page', 1) - 1) * 5);
+        return view('management.export.form-e.index', compact('form_es'))->with('i', ($request->input('page', 1) - 1) * 5);
     }
 
     public function getExportFormETable(Request $request)

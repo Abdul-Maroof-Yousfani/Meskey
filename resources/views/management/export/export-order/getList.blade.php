@@ -46,12 +46,15 @@
     .eo-left.done{color:#059669}
     .eo-left.over{color:#dc2626}
     .eo-row.has-child{cursor:pointer}
-    .eo-row.open{background:#f4f7ff}
+    .eo-table tbody tr.eo-row.open,.eo-table tbody tr.eo-row.open:hover{background:#dbe3ff}
+    .eo-row.open>td{border-top:2px solid #4a6cf7 !important;border-bottom:0 !important;font-weight:600}
+    .eo-row.open>td:first-child{box-shadow:inset 4px 0 0 #4a6cf7}
     .eo-caret{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:#eef1fe;color:#4a6cf7;font-size:11px;margin-right:4px;transition:transform .2s}
     .eo-row.open .eo-caret{transform:rotate(90deg)}
     .eo-do-count{display:inline-flex;align-items:center;margin-top:4px;font-size:11px;font-weight:700;color:#4a6cf7}
     .eo-table tbody tr.eo-child:hover{background:transparent}
-    .eo-child>td{padding:0 !important;border-top:0 !important;background:#f8faff}
+    .eo-child>td{padding:0 !important;border-top:0 !important;background:transparent}
+    .eo-table tbody tr.eo-child.open>td{background:#dbe3ff;box-shadow:inset 4px 0 0 #4a6cf7;border-bottom:2px solid #4a6cf7 !important}
     .eo-child-box{margin:0 14px 14px 52px;border-left:3px solid #4a6cf7;background:#fff;border-radius:0 8px 8px 0;box-shadow:0 2px 8px rgba(30,41,59,.06);overflow:hidden;display:none}
     .eo-child-title{font-size:12px;font-weight:700;color:#4a6cf7;text-transform:uppercase;letter-spacing:.5px;padding:10px 14px 6px}
     .eo-sub-table{width:100%;margin:0}
@@ -255,6 +258,12 @@
     $(document).off('click.eoChild').on('click.eoChild', '.eo-row.has-child', function(e) {
         if ($(e.target).closest('a, button, input, select').length) return;
         $(this).toggleClass('open');
-        $('#' + $(this).data('child')).find('.eo-child-box').stop(true, true).slideToggle(200);
+        var opening = $(this).hasClass('open');
+        var $child = $('#' + $(this).data('child'));
+        // Parent and child share one highlight block
+        if (opening) $child.addClass('open');
+        $child.find('.eo-child-box').stop(true, true).slideToggle(200, function() {
+            if (!opening) $child.removeClass('open');
+        });
     });
 </script>

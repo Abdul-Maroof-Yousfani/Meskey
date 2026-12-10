@@ -22,6 +22,7 @@ class ExportSecondWeighBridgeController extends Controller
     {
         $SecondWeighbridges = ExportSecondWeighbridge::with([
             'loadingSlip.loadingProgramItem',
+            'loadingSlip.deliveryOrder.exportOrder',
             'truckType',
         ])
             ->when($request->filled('search'), function ($q) use ($request) {
@@ -30,6 +31,9 @@ class ExportSecondWeighBridgeController extends Controller
                     $sq->whereHas('loadingSlip.loadingProgramItem', function ($query) use ($searchTerm) {
                         $query->where('transaction_number', 'like', $searchTerm)
                             ->orWhere('truck_number', 'like', $searchTerm);
+                    })->orWhereHas('loadingSlip', function ($query) use ($searchTerm) {
+                        $query->where('customer', 'like', $searchTerm)
+                            ->orWhere('commodity', 'like', $searchTerm);
                     });
                 });
             })
