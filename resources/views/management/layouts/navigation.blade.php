@@ -10,8 +10,7 @@
                 <li class="nav-item {{ $menu->children->isNotEmpty() ? 'dropdown' : '' }}" data-menu="dropdown">
                     <a class="dropdown-toggle nav-link d-flex align-items-center" href="javascript:;"
                         data-toggle="dropdown">
-                        <i class="{{ $menu->icon }}"></i><span
-                            data-i18n="{{ $menu->name }}">{{ $menu->name }}</span>
+                        <i class="{{ $menu->icon }}"></i><span data-i18n="{{ $menu->name }}">{{ $menu->name }}</span>
                     </a>
                     @if ($menu->children->isNotEmpty())
                         <ul class="dropdown-menu">
@@ -45,9 +44,8 @@
                 <ul class="dropdown-menu">
                     @canAccess('arrival-ticket')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                            href="{{ route('ticket.index') }}"
-                            onclick="loadPageContent('{{ route('ticket.index') }}')" data-toggle="dropdown"><i
-                                class="ft-arrow-right submenu-icon"></i><span>Ticket</span></a>
+                            href="{{ route('ticket.index') }}" onclick="loadPageContent('{{ route('ticket.index') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span>Ticket</span></a>
                     </li>
                     @endcanAccess
                     @canAccess('arrival-initial-sampling')
@@ -136,8 +134,8 @@
                     @endcanAccess
                     @canAccess('arrival-slip')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                            href="{{ route('raw-material.gate-buy.payment-request.index') }}"
-                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span>Generate Bill
+                            href="{{ route('raw-material.gate-buy.payment-request.index') }}" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i><span>Generate Bill
                                 (Gate-Buy)
                             </span></a>
                     </li>
@@ -147,9 +145,8 @@
             @endcanAccess
             @canAccess('procurement-raw-material')
             <li class="dropdown nav-item {{ request()->is('procurement/raw-material*') ? 'active' : '' }}"
-                data-menu="dropdown"><a class="dropdown-toggle nav-link d-flex align-items-center"
-                    href="javascript:;" data-toggle="dropdown"><i class="ft-book"></i><span
-                        data-i18n="UI Kit">Purchase
+                data-menu="dropdown"><a class="dropdown-toggle nav-link d-flex align-items-center" href="javascript:;"
+                    data-toggle="dropdown"><i class="ft-book"></i><span data-i18n="UI Kit">Purchase
                         Contract</span></a>
                 <ul class="dropdown-menu">
                     @canAccess('procurement-raw-purchase-order')
@@ -324,8 +321,8 @@
             @endcanAccess
             @canAccess('procurement-store')
             <li class="dropdown nav-item {{ request()->is('procurement/store*') ? 'active' : '' }}"
-                data-menu="dropdown"><a class="dropdown-toggle nav-link d-flex align-items-center"
-                    href="javascript:;" data-toggle="dropdown"><i class="ft-book"></i><span data-i18n="UI Kit">Store
+                data-menu="dropdown"><a class="dropdown-toggle nav-link d-flex align-items-center" href="javascript:;"
+                    data-toggle="dropdown"><i class="ft-book"></i><span data-i18n="UI Kit">Store
                         Management</span></a>
                 <ul class="dropdown-menu">
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
@@ -379,9 +376,8 @@
                     </li>
 
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                            href="{{ route('store.qc.get') }}"
-                            onclick="loadPageContent('{{ route('store.qc.get') }}')" data-toggle="dropdown"><i
-                                class="ft-arrow-right submenu-icon"></i>
+                            href="{{ route('store.qc.get') }}" onclick="loadPageContent('{{ route('store.qc.get') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
                             <span data-i18n="Task Board">Purchase Approval</span>
                         </a>
                     </li>
@@ -405,8 +401,8 @@
 
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('store.debit-note.index') }}"
-                            onclick="loadPageContent('{{ route('store.debit-note.index') }}')"
-                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                            onclick="loadPageContent('{{ route('store.debit-note.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i>
                             <span data-i18n="Task Board">Debit Note</span>
                         </a>
 
@@ -526,9 +522,8 @@
 
                             <li class="dropdown dropdown-submenu production-analysis-submenu"
                                 data-menu="dropdown-submenu"><a
-                                    class="dropdown-item d-flex align-items-center dropdown-toggle"
-                                    href="javascript:;" data-toggle="dropdown"><i
-                                        class="ft-arrow-right submenu-icon"></i><span
+                                    class="dropdown-item d-flex align-items-center dropdown-toggle" href="javascript:;"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
                                         data-i18n="Bootstrap Tables">Production Analysis</span></a>
                                 <ul class="dropdown-menu">
                                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
@@ -607,13 +602,13 @@
                     @canAccess('production-machine-plan-setting')
                     {{-- MPS permission, or a plant user with production-voucher-verify (their plants' plans) --}}
                     @if (\App\Services\Production\ProductionAccessService::canOpenPlans())
-                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                            href="{{ route('machine-plan-setting.index') }}"
-                            onclick="loadPageContent('{{ route('machine-plan-setting.index') }}')"
-                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
-                            <span data-i18n="Machine Plan Setting">Machine Plan Setting</span>
-                        </a>
-                    </li>
+                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                href="{{ route('machine-plan-setting.index') }}"
+                                onclick="loadPageContent('{{ route('machine-plan-setting.index') }}')"
+                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                <span data-i18n="Machine Plan Setting">Machine Plan Setting</span>
+                            </a>
+                        </li>
                     @endif
                     @endcanAccess
 
@@ -694,8 +689,8 @@
                     @canAccess('payment-voucher')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('payment-voucher.index') }}"
-                            onclick="loadPageContent('{{ route('payment-voucher.index') }}')"
-                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                            onclick="loadPageContent('{{ route('payment-voucher.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i>
                             <span data-i18n="Task Board">Payment Vouchers</span>
                         </a>
                     </li>
@@ -703,8 +698,8 @@
                     @canAccess('direct-payment-voucher')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('direct.payment-voucher') }}"
-                            onclick="loadPageContent('{{ route('direct.payment-voucher') }}')"
-                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                            onclick="loadPageContent('{{ route('direct.payment-voucher') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i>
                             <span data-i18n="Task Board">Direct Payment Vouchers</span>
                         </a>
                     </li>
@@ -713,8 +708,8 @@
                     @canAccess('receipt-voucher')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('receipt-voucher.index') }}"
-                            onclick="loadPageContent('{{ route('receipt-voucher.index') }}')"
-                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                            onclick="loadPageContent('{{ route('receipt-voucher.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i>
                             <span data-i18n="Task Board">Receipt Vouchers</span>
                         </a>
                     </li>
@@ -722,8 +717,8 @@
                     @canAccess('direct-receipt-voucher')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('direct.receipt-voucher') }}"
-                            onclick="loadPageContent('{{ route('direct.receipt-voucher') }}')"
-                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                            onclick="loadPageContent('{{ route('direct.receipt-voucher') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i>
                             <span data-i18n="Task Board">Direct Receipt Vouchers</span>
                         </a>
                     </li>
@@ -731,8 +726,8 @@
                     @canAccess('journal-voucher')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('journal-voucher.index') }}"
-                            onclick="loadPageContent('{{ route('journal-voucher.index') }}')"
-                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                            onclick="loadPageContent('{{ route('journal-voucher.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i>
                             <span data-i18n="Task Board">Journal Vouchers</span>
                         </a>
                     </li>
@@ -811,21 +806,21 @@
                     @canAccess('sale-order')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('sales.sale-order.index') }}"
-                            onclick="loadPageContent('{{ route('sales.sale-order.index') }}')"
-                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                            onclick="loadPageContent('{{ route('sales.sale-order.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i>
                             <span data-i18n="Task Board">Sale Orders</span>
                         </a>
                     </li>
                     @endcanAccess
 
                     @if(\App\Models\Sales\PaymentIntimation::canBeViewed())
-                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                            href="{{ route('sales.payment-intimation.index') }}"
-                            onclick="loadPageContent('{{ route('sales.payment-intimation.index') }}')"
-                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
-                            <span data-i18n="Task Board">Payment Intimation</span>
-                        </a>
-                    </li>
+                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                href="{{ route('sales.payment-intimation.index') }}"
+                                onclick="loadPageContent('{{ route('sales.payment-intimation.index') }}')"
+                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                <span data-i18n="Task Board">Payment Intimation</span>
+                            </a>
+                        </li>
                     @endif
 
                     @canAccess('sales-delivery-order')
@@ -861,8 +856,8 @@
                     @canAccess('sales-qc')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('sales.sales-qc.index') }}"
-                            onclick="loadPageContent('{{ route('sales.sales-qc.index') }}')"
-                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                            onclick="loadPageContent('{{ route('sales.sales-qc.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i>
                             <span data-i18n="Task Board">Sales QC</span>
                         </a>
                     </li>
@@ -988,307 +983,300 @@
             {{-- @endcanAccess --}}
             @canAccess('export-sales')
             <li class="dropdown nav-item {{ request()->is('export*') ? 'active' : '' }}" data-menu="dropdown"><a
-                        class="dropdown-toggle nav-link d-flex align-items-center" href="javascript:;"
-                        data-toggle="dropdown"><i class="ft-arrow-up"></i><span data-i18n="UI Kit">Export</span></a>
-                    <ul class="dropdown-menu">
+                    class="dropdown-toggle nav-link d-flex align-items-center" href="javascript:;"
+                    data-toggle="dropdown"><i class="ft-arrow-up"></i><span data-i18n="UI Kit">Export</span></a>
+                <ul class="dropdown-menu">
 
-                        @canAccess("export-module")
-                        <li class="dropdown dropdown-submenu" data-menu="dropdown-submenu"><a
-                                class="dropdown-item d-flex align-items-center dropdown-toggle" href="javascript:;"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Bootstrap Tables">Setup</span></a>
-                            <ul class="dropdown-menu">
-                                @canAccess('modeofterms')
-                                <li data-menu="">
-                                    <a class="dropdown-item d-flex align-items-center"
-                                        href="{{ route('modeofterms.index') }}"
-                                        onclick="loadPageContent('{{ route('modeofterms.index') }}')"
-                                        data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
-                                        <span data-i18n="Task Board">Mode of Terms</span>
-                                    </a>
-                                </li>
-                                @endcanAccess
+                    @canAccess("export-module")
+                    <li class="dropdown dropdown-submenu" data-menu="dropdown-submenu"><a
+                            class="dropdown-item d-flex align-items-center dropdown-toggle" href="javascript:;"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                data-i18n="Bootstrap Tables">Setup</span></a>
+                        <ul class="dropdown-menu">
+                            @canAccess('modeofterms')
+                            <li data-menu="">
+                                <a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('modeofterms.index') }}"
+                                    onclick="loadPageContent('{{ route('modeofterms.index') }}')"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Task Board">Mode of Terms</span>
+                                </a>
+                            </li>
+                            @endcanAccess
 
-                                @canAccess('modeoftransport')
-                                <li data-menu="">
-                                    <a class="dropdown-item d-flex align-items-center"
-                                        href="{{ route('modeoftransport.index') }}"
-                                        onclick="loadPageContent('{{ route('modeoftransport.index') }}')"
-                                        data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
-                                        <span data-i18n="Task Board">Mode of Transports</span>
-                                    </a>
-                                </li>
-                                @endcanAccess
+                            @canAccess('modeoftransport')
+                            <li data-menu="">
+                                <a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('modeoftransport.index') }}"
+                                    onclick="loadPageContent('{{ route('modeoftransport.index') }}')"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Task Board">Mode of Transports</span>
+                                </a>
+                            </li>
+                            @endcanAccess
 
-                                @canAccess('currency')
-                                <li data-menu="">
-                                    <a class="dropdown-item d-flex align-items-center"
-                                        href="{{ route('currency.index') }}"
-                                        onclick="loadPageContent('{{ route('currency.index') }}')"
-                                        data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
-                                        <span data-i18n="Task Board">Currency</span>
-                                    </a>
-                                </li>
-                                @endcanAccess
+                            @canAccess('currency')
+                            <li data-menu="">
+                                <a class="dropdown-item d-flex align-items-center" href="{{ route('currency.index') }}"
+                                    onclick="loadPageContent('{{ route('currency.index') }}')" data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Task Board">Currency</span>
+                                </a>
+                            </li>
+                            @endcanAccess
 
-                                @canAccess('incoterm')
-                                <li data-menu="">
-                                    <a class="dropdown-item d-flex align-items-center"
-                                        href="{{ route('incoterm.index') }}"
-                                        onclick="loadPageContent('{{ route('incoterm.index') }}')"
-                                        data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
-                                        <span data-i18n="Task Board">Incoterm</span>
-                                    </a>
-                                </li>
-                                @endcanAccess
+                            @canAccess('incoterm')
+                            <li data-menu="">
+                                <a class="dropdown-item d-flex align-items-center" href="{{ route('incoterm.index') }}"
+                                    onclick="loadPageContent('{{ route('incoterm.index') }}')" data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Task Board">Incoterm</span>
+                                </a>
+                            </li>
+                            @endcanAccess
 
 
 
-                                @canAccess('shipmentcompany-list')
-                                <li data-menu="">
-                                    <a class="dropdown-item d-flex align-items-center"
-                                        href="{{ route('shipment-company.index') }}"
-                                        onclick="loadPageContent('{{ route('shipment-company.index') }}')"
-                                        data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
-                                        <span data-i18n="Task Board">Shipment Company</span>
-                                    </a>
-                                </li>
-                                @endcanAccess
+                            @canAccess('shipmentcompany-list')
+                            <li data-menu="">
+                                <a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('shipment-company.index') }}"
+                                    onclick="loadPageContent('{{ route('shipment-company.index') }}')"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Task Board">Shipment Company</span>
+                                </a>
+                            </li>
+                            @endcanAccess
 
-                                @canAccess('gafta-list')
-                                <li data-menu="">
-                                    <a class="dropdown-item d-flex align-items-center"
-                                        href="{{ route('gafta.index') }}"
-                                        onclick="loadPageContent('{{ route('gafta.index') }}')"
-                                        data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
-                                        <span data-i18n="Task Board">Gafta</span>
-                                    </a>
-                                </li>
-                                @endcanAccess
+                            @canAccess('gafta-list')
+                            <li data-menu="">
+                                <a class="dropdown-item d-flex align-items-center" href="{{ route('gafta.index') }}"
+                                    onclick="loadPageContent('{{ route('gafta.index') }}')" data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Task Board">Gafta</span>
+                                </a>
+                            </li>
+                            @endcanAccess
 
-                                @canAccess('shipmentcountry-list')
-                                <li data-menu="">
-                                    <a class="dropdown-item d-flex align-items-center"
-                                        href="{{ route('shipment-country.index') }}"
-                                        onclick="loadPageContent('{{ route('shipment-country.index') }}')"
-                                        data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
-                                        <span data-i18n="Task Board">Shipment Country</span>
-                                    </a>
-                                </li>
-                                @endcanAccess
+                            @canAccess('shipmentcountry-list')
+                            <li data-menu="">
+                                <a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('shipment-country.index') }}"
+                                    onclick="loadPageContent('{{ route('shipment-country.index') }}')"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Task Board">Shipment Country</span>
+                                </a>
+                            </li>
+                            @endcanAccess
 
-                                @canAccess('workingday-list')
-                                <li data-menu="">
-                                    <a class="dropdown-item d-flex align-items-center"
-                                        href="{{ route('working-days.index') }}"
-                                        onclick="loadPageContent('{{ route('working-days.index') }}')"
-                                        data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
-                                        <span data-i18n="Task Board">Working Days</span>
-                                    </a>
-                                </li>
-                                @endcanAccess
+                            @canAccess('workingday-list')
+                            <li data-menu="">
+                                <a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('working-days.index') }}"
+                                    onclick="loadPageContent('{{ route('working-days.index') }}')"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Task Board">Working Days</span>
+                                </a>
+                            </li>
+                            @endcanAccess
 
-                                @canAccess('documentlist-list')
-                                <li data-menu="">
-                                    <a class="dropdown-item d-flex align-items-center"
-                                        href="{{ route('document-list.index') }}"
-                                        onclick="loadPageContent('{{ route('document-list.index') }}')"
-                                        data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
-                                        <span data-i18n="Task Board">Document List</span>
-                                    </a>
-                                </li>
-                                @endcanAccess
+                            @canAccess('documentlist-list')
+                            <li data-menu="">
+                                <a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('document-list.index') }}"
+                                    onclick="loadPageContent('{{ route('document-list.index') }}')"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Task Board">Document List</span>
+                                </a>
+                            </li>
+                            @endcanAccess
 
-                            </ul>
-                        </li>
-                        @endcanAccess
+                        </ul>
+                    </li>
+                    @endcanAccess
 
-                        {{-- @canAccess('quotation') --}}
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('quotation.index') }}"
-                                onclick="loadPageContent('{{ route('quotation.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
-                                <span data-i18n="Task Board">Quotation</span>
-                            </a>
-                        </li>
-                        {{-- @endcanAccess --}}
-
-
-                        <!-- @canAccess('export-soda-field') -->
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('export-soda-field.index') }}"
-                                onclick="loadPageContent('{{ route('export-soda-field.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
-                                <span data-i18n="Task Board">Export Sauda</span>
-                            </a>
-                        </li>
-                        <!-- @endcanAccess -->
+                    {{-- @canAccess('quotation') --}}
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('quotation.index') }}"
+                            onclick="loadPageContent('{{ route('quotation.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i>
+                            <span data-i18n="Task Board">Quotation</span>
+                        </a>
+                    </li>
+                    {{-- @endcanAccess --}}
 
 
-                        {{-- @canAccess('export-order') --}}
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('export-order.index') }}"
-                                onclick="loadPageContent('{{ route('export-order.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Extended">Export
-                                    Order</span></a>
-                        </li>
-                        {{-- @endcanAccess --}}
 
-                        {{-- @canAccess('export-filing') --}}
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('export-filing.index') }}"
-                                onclick="loadPageContent('{{ route('export-filing.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Extended">Filing Documents</span></a>
-                        </li>
-                        {{-- @endcanAccess --}}
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('export-soda-field.index') }}"
+                            onclick="loadPageContent('{{ route('export-soda-field.index') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                            <span data-i18n="Task Board">Export Sauda</span>
+                        </a>
+                    </li>
 
-                        <!-- @canAccess('proforma') -->
-                        <li data-menu="">
-                            <a class="dropdown-item d-flex align-items-center" href="{{ route('proforma.index') }}"
-                                onclick="loadPageContent('{{ route('proforma.index') }}')" data-toggle="dropdown">
-                                <i class="ft-arrow-right submenu-icon"></i>
-                                <span data-i18n="Extended">Proforma</span>
-                            </a>
-                        </li>
-                        <!-- @endcanAccess -->
 
-                        <!-- @canAccess('export-form-e') -->
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('export-form-e.index') }}"
-                                onclick="loadPageContent('{{ route('export-form-e.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Extended">Form-E</span></a>
-                        </li>
-                        <!-- @endcanAccess -->
 
-                        @if(\App\Models\Sales\PaymentIntimation::canBeViewed(\App\Models\Sales\PaymentIntimation::TYPE_EXPORT))
+                    {{-- @canAccess('export-order') --}}
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('export-order.index') }}"
+                            onclick="loadPageContent('{{ route('export-order.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i><span data-i18n="Extended">Export
+                                Order</span></a>
+                    </li>
+                    {{-- @endcanAccess --}}
+
+                    {{-- @canAccess('export-filing') --}}
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('export-filing.index') }}"
+                            onclick="loadPageContent('{{ route('export-filing.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i><span data-i18n="Extended">Filing
+                                Documents</span></a>
+                    </li>
+                    {{-- @endcanAccess --}}
+
+                    <!-- @canAccess('proforma') -->
+                    <li data-menu="">
+                        <a class="dropdown-item d-flex align-items-center" href="{{ route('proforma.index') }}"
+                            onclick="loadPageContent('{{ route('proforma.index') }}')" data-toggle="dropdown">
+                            <i class="ft-arrow-right submenu-icon"></i>
+                            <span data-i18n="Extended">Proforma</span>
+                        </a>
+                    </li>
+                    <!-- @endcanAccess -->
+
+                    <!-- @canAccess('export-form-e') -->
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('export-form-e.index') }}"
+                            onclick="loadPageContent('{{ route('export-form-e.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i><span data-i18n="Extended">Form-E</span></a>
+                    </li>
+                    <!-- @endcanAccess -->
+
+                    @if(\App\Models\Sales\PaymentIntimation::canBeViewed(\App\Models\Sales\PaymentIntimation::TYPE_EXPORT))
                         <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                                 href="{{ route('export-payment-intimation.index') }}"
                                 onclick="loadPageContent('{{ route('export-payment-intimation.index') }}')"
                                 data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
                                     data-i18n="Extended">Payment Intimation</span></a>
                         </li>
-                        @endif
+                    @endif
 
-                        {{-- @canAccess('export-delivery-order') --}}
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('export-delivery-order.index') }}"
-                                onclick="loadPageContent('{{ route('export-delivery-order.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Extended">Delivery
-                                    Order</span></a>
-                        </li>
-                        {{-- @endcanAccess --}}
+                    {{-- @canAccess('export-delivery-order') --}}
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('export-delivery-order.index') }}"
+                            onclick="loadPageContent('{{ route('export-delivery-order.index') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                data-i18n="Extended">Delivery
+                                Order</span></a>
+                    </li>
+                    {{-- @endcanAccess --}}
 
-                        @canAccess('export-loading-program')
-                        <li class="dropdown dropdown-submenu" data-menu="dropdown-submenu"><a
-                                class="dropdown-item d-flex align-items-center dropdown-toggle" href="javascript:;"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Bootstrap Tables">Loading Program</span></a>
-                            <ul class="dropdown-menu">
-                                <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                        href="{{ route('export-loading-program.index') }}"
-                                        onclick="loadPageContent('{{ route('export-loading-program.index') }}')"
-                                        data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                            data-i18n="Extended">Loading Program</span></a>
-                                </li>
-                                <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                        href="{{ route('export-loading-program-complete.index') }}"
-                                        onclick="loadPageContent('{{ route('export-loading-program-complete.index') }}')"
-                                        data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                            data-i18n="Extended">Pending Loading Program</span></a>
-                                </li>
-                            </ul>
-                        </li>
-                        @endcanAccess
+                    @canAccess('export-loading-program')
+                    <li class="dropdown dropdown-submenu" data-menu="dropdown-submenu"><a
+                            class="dropdown-item d-flex align-items-center dropdown-toggle" href="javascript:;"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                data-i18n="Bootstrap Tables">Loading Program</span></a>
+                        <ul class="dropdown-menu">
+                            <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('export-loading-program.index') }}"
+                                    onclick="loadPageContent('{{ route('export-loading-program.index') }}')"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                        data-i18n="Extended">Loading Program</span></a>
+                            </li>
+                            <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('export-loading-program-complete.index') }}"
+                                    onclick="loadPageContent('{{ route('export-loading-program-complete.index') }}')"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                        data-i18n="Extended">Pending Loading Program</span></a>
+                            </li>
+                        </ul>
+                    </li>
+                    @endcanAccess
 
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('export-qc.index') }}"
-                                onclick="loadPageContent('{{ route('export-qc.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Extended">QC</span></a>
-                        </li>
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('export-qc.index') }}"
+                            onclick="loadPageContent('{{ route('export-qc.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i><span data-i18n="Extended">QC</span></a>
+                    </li>
 
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('export-first-weighbridge.index') }}"
-                                onclick="loadPageContent('{{ route('export-first-weighbridge.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Extended">First Weighbridge</span></a>
-                        </li>
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('export-first-weighbridge.index') }}"
+                            onclick="loadPageContent('{{ route('export-first-weighbridge.index') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                data-i18n="Extended">First Weighbridge</span></a>
+                    </li>
 
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('export-loading-slip.index') }}"
-                                onclick="loadPageContent('{{ route('export-loading-slip.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Extended">Loading Slip</span></a>
-                        </li>
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('export-loading-slip.index') }}"
+                            onclick="loadPageContent('{{ route('export-loading-slip.index') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                data-i18n="Extended">Loading Slip</span></a>
+                    </li>
 
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('export-outer-item.index') }}"
-                                onclick="loadPageContent('{{ route('export-outer-item.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Extended">Outer Items</span></a>
-                        </li>
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('export-outer-item.index') }}"
+                            onclick="loadPageContent('{{ route('export-outer-item.index') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                data-i18n="Extended">Outer Items</span></a>
+                    </li>
 
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('export-dispatch-qc.index') }}"
-                                onclick="loadPageContent('{{ route('export-dispatch-qc.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Extended">Dispatch QC</span></a>
-                        </li>
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('export-dispatch-qc.index') }}"
+                            onclick="loadPageContent('{{ route('export-dispatch-qc.index') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                data-i18n="Extended">Dispatch QC</span></a>
+                    </li>
 
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('export-second-weighbridge.index') }}"
-                                onclick="loadPageContent('{{ route('export-second-weighbridge.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Extended">Second Weighbridge</span></a>
-                        </li>
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('export-second-weighbridge.index') }}"
+                            onclick="loadPageContent('{{ route('export-second-weighbridge.index') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                data-i18n="Extended">Second Weighbridge</span></a>
+                    </li>
 
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('export-delivery-challan.index') }}"
-                                onclick="loadPageContent('{{ route('export-delivery-challan.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Extended">Delivery Challan</span></a>
-                        </li>
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('export-delivery-challan.index') }}"
+                            onclick="loadPageContent('{{ route('export-delivery-challan.index') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                data-i18n="Extended">Delivery Challan</span></a>
+                    </li>
 
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('export-order-addendum.index') }}"
-                                onclick="loadPageContent('{{ route('export-order-addendum.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Extended">Addendum</span></a>
-                        </li>
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('export-order-addendum.index') }}"
+                            onclick="loadPageContent('{{ route('export-order-addendum.index') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                data-i18n="Extended">Addendum</span></a>
+                    </li>
 
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('bill-of-lading.index') }}"
-                                onclick="loadPageContent('{{ route('bill-of-lading.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Extended">Bill Of Lading</span></a>
-                        </li>
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('bill-of-lading.index') }}"
+                            onclick="loadPageContent('{{ route('bill-of-lading.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i><span data-i18n="Extended">Bill Of
+                                Lading</span></a>
+                    </li>
 
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('commercial-invoice.index') }}"
-                                onclick="loadPageContent('{{ route('commercial-invoice.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Extended">Commercial Invoice</span></a>
-                        </li>
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('commercial-invoice.index') }}"
+                            onclick="loadPageContent('{{ route('commercial-invoice.index') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                data-i18n="Extended">Commercial Invoice</span></a>
+                    </li>
 
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('packing-list.index') }}"
-                                onclick="loadPageContent('{{ route('packing-list.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Extended">Packing
-                                    List</span></a>
-                        </li>
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('packing-list.index') }}"
+                            onclick="loadPageContent('{{ route('packing-list.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i><span data-i18n="Extended">Packing
+                                List</span></a>
+                    </li>
 
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('shipment-advise.index') }}"
-                                onclick="loadPageContent('{{ route('shipment-advise.index') }}')"
-                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
-                                    data-i18n="Extended">Shipment Advise</span></a>
-                        </li>
-                    </ul>
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('shipment-advise.index') }}"
+                            onclick="loadPageContent('{{ route('shipment-advise.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i><span data-i18n="Extended">Shipment
+                                Advise</span></a>
+                    </li>
+                </ul>
 
             </li>
             @endcanAccess
@@ -1313,11 +1301,11 @@
                     </li>
                     @endcanAccess
                     @if (\App\Services\Backup\BackupSettings::canView())
-                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                            href="{{ route('database-backup.index') }}"
-                            onclick="loadPageContent('{{ route('database-backup.index') }}')" data-toggle="dropdown"><i
-                                class="ft-arrow-right submenu-icon"></i><span>Database Backup</span></a>
-                    </li>
+                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                href="{{ route('database-backup.index') }}"
+                                onclick="loadPageContent('{{ route('database-backup.index') }}')" data-toggle="dropdown"><i
+                                    class="ft-arrow-right submenu-icon"></i><span>Database Backup</span></a>
+                        </li>
                     @endif
                     @canAccess('user')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
@@ -1347,8 +1335,7 @@
                     <li class="dropdown dropdown-submenu" data-menu="dropdown-submenu">
                         <a class="dropdown-item d-flex align-items-center dropdown-toggle" href="javascript:;"
                             data-toggle="dropdown">
-                            <i class="ft-arrow-right submenu-icon"></i><span
-                                data-i18n="Bootstrap Tables">Arrival</span>
+                            <i class="ft-arrow-right submenu-icon"></i><span data-i18n="Bootstrap Tables">Arrival</span>
                         </a>
                         <ul class="dropdown-menu">
                             @canAccess('master-arrival-report')
@@ -1444,10 +1431,8 @@
                             @endcanAccess
                             @canAccess('bag-arrival-report')
                             <li data-menu="">
-                                <a class="dropdown-item d-flex align-items-center"
-                                    href="{{ route('bag-wise.index') }}"
-                                    onclick="loadPageContent('{{ route('bag-wise.index') }}')"
-                                    data-toggle="dropdown">
+                                <a class="dropdown-item d-flex align-items-center" href="{{ route('bag-wise.index') }}"
+                                    onclick="loadPageContent('{{ route('bag-wise.index') }}')" data-toggle="dropdown">
                                     <i class="ft-arrow-right submenu-icon"></i><span data-i18n="Basic">Bag Arrival
                                         Report</span>
                                 </a>
@@ -1502,10 +1487,8 @@
                             @endcanAccess
                             @canAccess('gala-qc-analysis-report')
                             <li data-menu="">
-                                <a class="dropdown-item d-flex align-items-center"
-                                    href="{{ route('gala-qc.index') }}"
-                                    onclick="loadPageContent('{{ route('gala-qc.index') }}')"
-                                    data-toggle="dropdown">
+                                <a class="dropdown-item d-flex align-items-center" href="{{ route('gala-qc.index') }}"
+                                    onclick="loadPageContent('{{ route('gala-qc.index') }}')" data-toggle="dropdown">
                                     <i class="ft-arrow-right submenu-icon"></i><span data-i18n="Basic">Gala QC
                                         Analysis
                                         Report</span>
@@ -1519,8 +1502,7 @@
                     <li class="dropdown dropdown-submenu" data-menu="dropdown-submenu">
                         <a class="dropdown-item d-flex align-items-center dropdown-toggle" href="javascript:;"
                             data-toggle="dropdown">
-                            <i class="ft-arrow-right submenu-icon"></i><span
-                                data-i18n="Bootstrap Tables">Sales</span>
+                            <i class="ft-arrow-right submenu-icon"></i><span data-i18n="Bootstrap Tables">Sales</span>
                         </a>
                         <ul class="dropdown-menu">
                             @canAccess('report-sales-withhold-amount')
@@ -1540,16 +1522,16 @@
                     @canAccess('report-ledger-report')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ url('transactions/report') }}"
-                            onclick="loadPageContent('{{ url('transactions/report') }}')"
-                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span>Ledger
+                            onclick="loadPageContent('{{ url('transactions/report') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i><span>Ledger
                                 Reports</span></a>
                     </li>
                     @endcanAccess
                     @canAccess('report-stock-report')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('reports.stock-report') }}"
-                            onclick="loadPageContent('{{ route('reports.stock-report') }}')"
-                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span>Stock
+                            onclick="loadPageContent('{{ route('reports.stock-report') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i><span>Stock
                                 Report</span></a>
                     </li>
                     @endcanAccess
@@ -1580,8 +1562,8 @@
                             @canAccess('mill-variable')
                             <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                                     href="{{ route('variable.index') }}"
-                                    onclick="loadPageContent('{{ route('variable.index') }}')"
-                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                    onclick="loadPageContent('{{ route('variable.index') }}')" data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i><span
                                         data-i18n="Variable">Variable</span></a>
                             </li>
                             @endcanAccess
@@ -1646,16 +1628,16 @@
                             @canAccess('category')
                             <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                                     href="{{ route('category.index') }}"
-                                    onclick="loadPageContent('{{ route('category.index') }}')"
-                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                    onclick="loadPageContent('{{ route('category.index') }}')" data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i><span
                                         data-i18n="Extended">Category</span></a>
                             </li>
                             @endcanAccess
                             @canAccess('product')
                             <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                                     href="{{ route('product.index') }}"
-                                    onclick="loadPageContent('{{ route('product.index') }}')"
-                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                    onclick="loadPageContent('{{ route('product.index') }}')" data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i><span
                                         data-i18n="Basic">Product</span></a>
                             </li>
                             @endcanAccess
@@ -1706,8 +1688,8 @@
                             @canAccess('sizes')
                             <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                                     href="{{ route('color.index') }}"
-                                    onclick="loadPageContent('{{ route('color.index') }}')"
-                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                    onclick="loadPageContent('{{ route('color.index') }}')" data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i><span
                                         data-i18n="Extended">Colors</span></a>
                             </li>
                             @endcanAccess
@@ -1716,8 +1698,8 @@
                             @canAccess('sizes')
                             <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                                     href="{{ route('size.index') }}"
-                                    onclick="loadPageContent('{{ route('size.index') }}')"
-                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                    onclick="loadPageContent('{{ route('size.index') }}')" data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i><span
                                         data-i18n="Extended">Sizes</span></a>
                             </li>
                             @endcanAccess
@@ -1833,8 +1815,8 @@
                             @canAccess('plant')
                             <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                                     href="{{ route('plant.index') }}"
-                                    onclick="loadPageContent('{{ route('plant.index') }}')"
-                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                    onclick="loadPageContent('{{ route('plant.index') }}')" data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i><span
                                         data-i18n="Extended">Plants</span></a>
                             </li>
                             @endcanAccess
@@ -1873,8 +1855,8 @@
                             @canAccess('brands')
                             <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                                     href="{{ route('brands.index') }}"
-                                    onclick="loadPageContent('{{ route('brands.index') }}')"
-                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                    onclick="loadPageContent('{{ route('brands.index') }}')" data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i><span
                                         data-i18n="Extended">Brands</span></a>
                             </li>
                             @endcanAccess
@@ -1916,8 +1898,8 @@
                     @canAccess('transporters')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('transporter.index') }}"
-                            onclick="loadPageContent('{{ route('transporter.index') }}')"
-                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                            onclick="loadPageContent('{{ route('transporter.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i>
                             <span data-i18n="Task Board">Manage Transporters</span>
                         </a>
                     </li>
@@ -1925,8 +1907,8 @@
                     @canAccess('labour-rates')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('labour-rates.index') }}"
-                            onclick="loadPageContent('{{ route('labour-rates.index') }}')"
-                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                            onclick="loadPageContent('{{ route('labour-rates.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i>
                             <span data-i18n="Task Board">Manage Labour Rates</span>
                         </a>
                     </li>
@@ -1952,29 +1934,27 @@
                     @endcanAccess
 
                     @if (canAccess('manage banks') || canAccess('view banks'))
-                    <li data-menu="">
-                        <a class="dropdown-item d-flex align-items-center" href="{{ route('bank.index') }}"
-                            onclick="loadPageContent('{{ route('bank.index') }}')" data-toggle="dropdown"><i
-                                class="ft-arrow-right submenu-icon"></i>
-                            <span data-i18n="Task Board">Manage Banks</span>
-                        </a>
-                    </li>
+                        <li data-menu="">
+                            <a class="dropdown-item d-flex align-items-center" href="{{ route('bank.index') }}"
+                                onclick="loadPageContent('{{ route('bank.index') }}')" data-toggle="dropdown"><i
+                                    class="ft-arrow-right submenu-icon"></i>
+                                <span data-i18n="Task Board">Manage Banks</span>
+                            </a>
+                        </li>
                     @endif
 
                     @canAccess('raw-material-broker')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                            href="{{ route('broker.index') }}"
-                            onclick="loadPageContent('{{ route('broker.index') }}')" data-toggle="dropdown"><i
-                                class="ft-arrow-right submenu-icon"></i>
+                            href="{{ route('broker.index') }}" onclick="loadPageContent('{{ route('broker.index') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
                             <span data-i18n="Task Board">Manage Brokers</span>
                         </a>
                     </li>
                     @endcanAccess
                     @canAccess('raw-material-supplier')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                            href="{{ route('vendor.index') }}"
-                            onclick="loadPageContent('{{ route('vendor.index') }}')" data-toggle="dropdown"><i
-                                class="ft-arrow-right submenu-icon"></i>
+                            href="{{ route('vendor.index') }}" onclick="loadPageContent('{{ route('vendor.index') }}')"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
                             <span data-i18n="Task Board">Manage Vendors</span>
                         </a>
                     </li>
@@ -2010,8 +1990,8 @@
                             @canAccess('manage-divisions')
                             <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                                     href="{{ route('division.index') }}"
-                                    onclick="loadPageContent('{{ route('division.index') }}')"
-                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                    onclick="loadPageContent('{{ route('division.index') }}')" data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i>
                                     <span data-i18n="Task Board">Manage Divisions</span>
                                 </a>
                             </li>
@@ -2019,8 +1999,8 @@
                             @canAccess('country')
                             <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                                     href="{{ route('country.index') }}"
-                                    onclick="loadPageContent('{{ route('country.index') }}')"
-                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                    onclick="loadPageContent('{{ route('country.index') }}')" data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i>
                                     <span data-i18n="Task Board">Manage Countries</span>
                                 </a>
                             </li>
@@ -2028,8 +2008,8 @@
                             @canAccess('city')
                             <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                                     href="{{ route('cities.index') }}"
-                                    onclick="loadPageContent('{{ route('cities.index') }}')"
-                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                    onclick="loadPageContent('{{ route('cities.index') }}')" data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i>
                                     <span data-i18n="Task Board">Manage Cities</span>
                                 </a>
                             </li>
@@ -2037,8 +2017,8 @@
                             @canAccess('ports')
                             <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                                     href="{{ route('ports.index') }}"
-                                    onclick="loadPageContent('{{ route('ports.index') }}')"
-                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                    onclick="loadPageContent('{{ route('ports.index') }}')" data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i>
                                     <span data-i18n="Task Board">Manage Ports</span>
                                 </a>
                             </li>
@@ -2071,8 +2051,8 @@
                     @canAccess('clearing-agent')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('clearing-agent.index') }}"
-                            onclick="loadPageContent('{{ route('clearing-agent.index') }}')"
-                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                            onclick="loadPageContent('{{ route('clearing-agent.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i>
                             <span data-i18n="Task Board">Manage Clearing Agents</span>
                         </a>
                     </li>
