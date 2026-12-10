@@ -1163,6 +1163,15 @@
                         </li>
                         <!-- @endcanAccess -->
 
+                        @if(\App\Models\Sales\PaymentIntimation::canBeViewed(\App\Models\Sales\PaymentIntimation::TYPE_EXPORT))
+                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                href="{{ route('export-payment-intimation.index') }}"
+                                onclick="loadPageContent('{{ route('export-payment-intimation.index') }}')"
+                                data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                    data-i18n="Extended">Payment Intimation</span></a>
+                        </li>
+                        @endif
+
                         {{-- @canAccess('export-delivery-order') --}}
                         <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                                 href="{{ route('export-delivery-order.index') }}"

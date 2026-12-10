@@ -13,6 +13,7 @@ class PaymentIntimation extends Model
     use HasFactory, HasApproval;
 
     protected $fillable = [
+        'type',
         'customer_id',
         'sale_order_id',
         'bank_id',
@@ -34,6 +35,36 @@ class PaymentIntimation extends Model
         'not_verified' => 'Not Verified',
         'rejected' => 'Rejected',
     ];
+
+    /** Sales: Sale Order ke against. Export: Form-E ke against. Dono ek hi table me, type se alag. */
+    public const TYPE_SALE_ORDER = 'sale_order';
+    public const TYPE_EXPORT = 'export';
+
+    /** Har type ki apni permissions - Sales wala Export ki nahi dekhta, Export wala Sales ki nahi */
+    public const PERMISSIONS = [
+        self::TYPE_SALE_ORDER => [
+            'view' => 'view-payment-intimation',
+            'manage' => 'mange-payment-intimation',
+            'status' => 'payment-intimation-status',
+            'notify' => 'payment-intimation',
+        ],
+        self::TYPE_EXPORT => [
+            'view' => 'view-export-payment-intimation',
+            'manage' => 'manage-export-payment-intimation',
+            'status' => 'export-payment-intimation-status',
+            'notify' => 'export-payment-intimation',
+        ],
+    ];
+
+    public static function permissionFor(string $action, ?string $type = self::TYPE_SALE_ORDER): string
+    {
+        return self::PERMISSIONS[$type ?: self::TYPE_SALE_ORDER][$action];
+    }
+
+    public function scopeOfType($query, string $type)
+    {
+        return $query->where('type', $type);
+    }
 
     protected static function booted(): void
     {
@@ -75,12 +106,19 @@ class PaymentIntimation extends Model
         return $this->hasMany(PaymentIntimationDeposit::class, 'payment_intimation_id');
     }
 
-    /** Table and view button. Managing or verifying includes viewing. */
-    public static function canBeViewed(): bool
+    /** Export type: jin Form-E ke against payment aayi (multiple) */
+    public function formEs()
     {
-        return canAccess('view-payment-intimation')
-            || canAccess('mange-payment-intimation')
-            || canAccess('payment-intimation-status');
+        return $this->belongsToMany(\App\Models\Export\ExportFormE::class, 'payment_intimation_form_e', 'payment_intimation_id', 'export_form_e_id')
+            ->withTimestamps();
+    }
+
+    /** Table and view button. Managing or verifying includes viewing. */
+    public static function canBeViewed(string $type = self::TYPE_SALE_ORDER): bool
+    {
+        return canAccess(self::permissionFor('view', $type))
+            || canAccess(self::permissionFor('manage', $type))
+            || canAccess(self::permissionFor('status', $type));
     }
 
     /** Edit / delete: super-admin, or the user who created it and has the manage permission. */
@@ -89,6 +127,12 @@ class PaymentIntimation extends Model
         $user = auth()->user();
 
         return $user?->user_type === 'super-admin'
-            || ((int) $this->created_by === (int) $user?->id && canAccess('mange-payment-intimation'));
+            || ((int) $this->created_by === (int) $user?->id && canAccess(self::permissionFor('manage', $this->type)));
+    }
+
+    /** Status (verify) badalne ki permission, is intimation ke type ki */
+    public function canChangeStatus(): bool
+    {
+        return canAccess(self::permissionFor('status', $this->type));
     }
 }

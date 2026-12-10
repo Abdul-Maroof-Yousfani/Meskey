@@ -244,7 +244,7 @@ class SaleNotificationService
     public static function sendPaymentIntimationNotification(PaymentIntimation $paymentIntimation): void
     {
         try {
-            $users = User::permission('payment-intimation')->get();
+            $users = User::permission(PaymentIntimation::permissionFor('notify', $paymentIntimation->type))->get();
             $superAdmins = User::where('user_type', 'super-admin')->get();
             $recipients = $users->merge($superAdmins)->unique('id');
 
@@ -254,11 +254,10 @@ class SaleNotificationService
 
             $userName = auth()->user()?->name ?? 'System';
             $paymentIntimation->loadMissing(['sale_order', 'customer']);
-            $soNo = $paymentIntimation->sale_order->reference_no ?? 'N/A';
+            [$refLabel, $refNo, $targetUrl] = self::paymentIntimationReference($paymentIntimation);
             $customerName = $paymentIntimation->customer->name ?? 'N/A';
-            $targetUrl = route('sales.payment-intimation.index');
 
-            $message = '<a href="' . $targetUrl . '" style="color: inherit; text-decoration: none;"><strong>' . $userName . '</strong> created a Payment Intimation for: <strong>' . $customerName . '</strong> • SO No: <strong>' . $soNo . '</strong></a>';
+            $message = '<a href="' . $targetUrl . '" style="color: inherit; text-decoration: none;"><strong>' . $userName . '</strong> created a Payment Intimation for: <strong>' . $customerName . '</strong> • ' . $refLabel . ': <strong>' . e($refNo) . '</strong></a>';
 
             NotificationService::send($recipients, $message, 'Payment Intimation', $targetUrl, auth()->user()?->id);
         } catch (\Throwable $e) {
@@ -282,16 +281,30 @@ class SaleNotificationService
             $paymentIntimation->load(['sale_order', 'customer']);
             $userName = e($actor?->name ?? 'User');
             $status = e($paymentIntimation->status_label);
-            $soNo = e($paymentIntimation->sale_order->reference_no ?? 'N/A');
+            [$refLabel, $refNo, $targetUrl] = self::paymentIntimationReference($paymentIntimation);
+            $refNo = e($refNo);
             $customerName = e($paymentIntimation->customer->name ?? 'N/A');
-            $targetUrl = route('sales.payment-intimation.index');
 
-            $message = '<a href="' . $targetUrl . '" style="color: inherit; text-decoration: none;"><strong>' . $userName . '</strong> marked Payment Intimation as <strong>' . $status . '</strong> for: <strong>' . $customerName . '</strong> • SO No: <strong>' . $soNo . '</strong></a>';
+            $message = '<a href="' . $targetUrl . '" style="color: inherit; text-decoration: none;"><strong>' . $userName . '</strong> marked Payment Intimation as <strong>' . $status . '</strong> for: <strong>' . $customerName . '</strong> • ' . $refLabel . ': <strong>' . $refNo . '</strong></a>';
 
             NotificationService::send(collect([$creator]), $message, 'Payment Intimation ' . $paymentIntimation->status_label, $targetUrl, $actor?->id);
         } catch (\Throwable $e) {
             Log::error('Payment Intimation Status Notification Error: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Notification ke liye: [label, number(s), list url]. Sales: SO No. Export: Form-E No(s).
+     */
+    private static function paymentIntimationReference(PaymentIntimation $paymentIntimation): array
+    {
+        if ($paymentIntimation->type === PaymentIntimation::TYPE_EXPORT) {
+            $formENos = $paymentIntimation->formEs()->pluck('form_e_no')->filter()->implode(', ');
+
+            return ['Form-E No', $formENos ?: 'N/A', route('export-payment-intimation.index')];
+        }
+
+        return ['SO No', $paymentIntimation->sale_order->reference_no ?? 'N/A', route('sales.payment-intimation.index')];
     }
 }
 

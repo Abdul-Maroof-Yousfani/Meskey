@@ -181,6 +181,11 @@ Route::get('/get-export-order-details-form-e/{id}', [App\Http\Controllers\Export
 Route::get('/get-orders-by-buyer-form-e/{buyerId}', [App\Http\Controllers\Export\ExportFormEController::class, 'getOrdersByBuyer'])->name('export.get-orders-by-buyer-form-e');
 Route::get('/get-form-es-by-order/{orderId}', [App\Http\Controllers\Export\ExportFormEController::class, 'getFormEsByOrder'])->name('export.get-form-es-by-order');
 Route::get('/get-job-orders-by-order-form-e/{orderId}', [App\Http\Controllers\Export\ExportFormEController::class, 'getJobOrdersByOrder'])->name('export.get-job-orders-by-order-form-e');
+
+// export payment intimation (Form-E ke against; same table as Sales, type = export)
+Route::resource('export-payment-intimation', App\Http\Controllers\Export\PaymentIntimationController::class);
+Route::post('/get-export-payment-intimations', [App\Http\Controllers\Export\PaymentIntimationController::class, 'getList'])->name('get.export-payment-intimation.list');
+Route::get('/get-export-payment-intimation-form-es', [App\Http\Controllers\Export\PaymentIntimationController::class, 'getFormEs'])->name('get.export-payment-intimation.form-es');
 Route::post('/get-tollqty-range-by-order-id',[App\Http\Controllers\Export\ExportFormEController::class,'getTollrangeById'])->name('get.toll-range-by-order-id');
 Route::post('/export-order/close', [App\Http\Controllers\Export\ExportFormEController::class, 'closeExportOrder'])->name('export-order.close');
 

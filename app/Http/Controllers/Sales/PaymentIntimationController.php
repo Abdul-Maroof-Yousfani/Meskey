@@ -29,7 +29,7 @@ class PaymentIntimationController extends Controller
         $search = $request->search;
         $user = auth()->user();
 
-        $query = PaymentIntimation::with(['customer', 'sale_order', 'deposits.bank', 'bank_relation'])->latest();
+        $query = PaymentIntimation::ofType(PaymentIntimation::TYPE_SALE_ORDER)->with(['customer', 'sale_order', 'deposits.bank', 'bank_relation'])->latest();
 
 
         if ($search) {
@@ -135,9 +135,10 @@ class PaymentIntimationController extends Controller
             }
         }
 
-        $payload = $request->except(['_token', 'deposits', 'bank_id', 'payment_deposit', 'attachment', 'status']);
+        $payload = $request->except(['_token', 'deposits', 'bank_id', 'payment_deposit', 'attachment', 'status', 'type', 'form_e_ids']);
 
         $payload['status'] = 'pending';
+        $payload['type'] = PaymentIntimation::TYPE_SALE_ORDER;
         $payload['created_by'] = auth()->user()->id ?? null;
         $payload['company_id'] = auth()->user()->company_id ?? null;
         $payload['payment_deposit'] = $totalDeposit;
@@ -193,7 +194,7 @@ class PaymentIntimationController extends Controller
     {
         abort_unless(PaymentIntimation::canBeViewed(), 403);
         $user = auth()->user();
-        $query = PaymentIntimation::with(['sale_order', 'deposits.bank']);
+        $query = PaymentIntimation::ofType(PaymentIntimation::TYPE_SALE_ORDER)->with(['sale_order', 'deposits.bank']);
         $payment_intimation = $query->findOrFail($id);
         abort_unless($payment_intimation->canBeManaged() || canAccess('payment-intimation-status'), 403, 'Only the user who created this payment intimation can edit it.');
 
@@ -215,7 +216,7 @@ class PaymentIntimationController extends Controller
     {
         abort_unless(PaymentIntimation::canBeViewed(), 403);
         $user = auth()->user();
-        $query = PaymentIntimation::with(['customer', 'sale_order', 'deposits.bank', 'bank_relation']);
+        $query = PaymentIntimation::ofType(PaymentIntimation::TYPE_SALE_ORDER)->with(['customer', 'sale_order', 'deposits.bank', 'bank_relation']);
         $payment_intimation = $query->findOrFail($id);
         return view('management.sales.payment-intimation.show', compact('payment_intimation'));
     }
@@ -224,7 +225,7 @@ class PaymentIntimationController extends Controller
     {
         abort_unless(PaymentIntimation::canBeViewed(), 403);
         $canChangeStatus = canAccess('payment-intimation-status');
-        $query = PaymentIntimation::with(['sale_order']);
+        $query = PaymentIntimation::ofType(PaymentIntimation::TYPE_SALE_ORDER)->with(['sale_order']);
         $payment_intimation = $query->findOrFail($id);
 
         if ($payment_intimation->status === 'verified') {
@@ -308,7 +309,7 @@ class PaymentIntimationController extends Controller
             }
         }
 
-        $payload = $request->except(['_token', '_method', 'deposits', 'bank_id', 'payment_deposit', 'attachment', 'status']);
+        $payload = $request->except(['_token', '_method', 'deposits', 'bank_id', 'payment_deposit', 'attachment', 'status', 'type', 'form_e_ids']);
 
         // Without the permission the status stays as it is, even if it is sent in the request
         if ($canChangeStatus) {
@@ -350,7 +351,7 @@ class PaymentIntimationController extends Controller
     public function destroy($id)
     {
         abort_unless(canAccess('mange-payment-intimation'), 403, 'You do not have permission to manage payment intimations.');
-        $payment_intimation = PaymentIntimation::findOrFail($id);
+        $payment_intimation = PaymentIntimation::ofType(PaymentIntimation::TYPE_SALE_ORDER)->findOrFail($id);
         abort_unless($payment_intimation->canBeManaged(), 403, 'Only the user who created this payment intimation can delete it.');
 
         DB::beginTransaction();
