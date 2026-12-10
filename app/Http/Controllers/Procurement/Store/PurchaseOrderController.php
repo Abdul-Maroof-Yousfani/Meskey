@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Master\CompanyLocation;
 use App\Models\Master\Supplier;
 use App\Models\PaymentTerm;
+use App\Models\SaudaType;
 use App\Models\Procurement\Store\PurchaseOrder;
 use App\Models\Procurement\Store\PurchaseOrderData;
 use App\Models\Procurement\Store\PurchaseQuotation;
