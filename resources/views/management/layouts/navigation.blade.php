@@ -1106,7 +1106,7 @@
                     {{-- @endcanAccess --}}
 
 
-
+                    <!-- @canAccess('export-sauda') -->
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('export-soda-field.index') }}"
                             onclick="loadPageContent('{{ route('export-soda-field.index') }}')"
@@ -1114,7 +1114,7 @@
                             <span data-i18n="Task Board">Export Sauda</span>
                         </a>
                     </li>
-
+                    <!-- @endcanAccess -->
 
 
                     {{-- @canAccess('export-order') --}}
