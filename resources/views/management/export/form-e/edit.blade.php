@@ -132,7 +132,7 @@
                 <div class="col-md-4">
                     <div class="form-group">
                         <label>Input Quantity (MT): <span class="text-danger">*</span></label>
-                        <input type="number" name="input_quantity" id="input_quantity_edit" class="form-control" step="0.01" min="0.01" value="{{ $formE->input_quantity }}" required max="{{ $formE->remaining_quantity + $formE->input_quantity }}">
+                        <input type="number" name="input_quantity" id="input_quantity_edit" class="form-control" step="0.01" min="0.01" value="{{ $formE->input_quantity }}" required max="{{ $formE->remaining_quantity + $formE->input_quantity }}" readonly>
                         <span id="qty_error_edit" class="text-danger small" style="display:none;"></span>
                     </div>
                 </div>

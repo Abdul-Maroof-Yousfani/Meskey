@@ -15,7 +15,17 @@ class ExportQcController extends Controller
 {
     public function index()
     {
-        return view('management.export.export-qc.index');
+        // Summary card counts (same export-only scope as the list)
+        $base = fn() => ExportQc::whereHas('loadingProgramItem.exportLoadingProgram', fn($q) => $q->where('type', 'export_order'));
+        $stats = [
+            'total' => $base()->count(),
+            'accept' => $base()->where('status', 'accept')->count(),
+            'reject' => $base()->where('status', 'reject')->count(),
+            'reject_pending' => $base()->where('status', 'reject')
+                ->where(fn($q) => $q->whereNull('am_approval_status')->orWhere('am_approval_status', 'pending'))->count(),
+        ];
+
+        return view('management.export.export-qc.index', compact('stats'));
     }
 
     public function getList(Request $request)
@@ -36,9 +46,14 @@ class ExportQcController extends Controller
                     $sq->whereHas('loadingProgramItem', function ($query) use ($searchTerm) {
                         $query->where('transaction_number', 'like', $searchTerm)
                             ->orWhere('truck_number', 'like', $searchTerm);
-                    })->orWhere('status', 'like', $searchTerm);
+                    })->orWhere('status', 'like', $searchTerm)
+                        ->orWhere('customer', 'like', $searchTerm)
+                        ->orWhere('commodity', 'like', $searchTerm);
                 });
             })
+            ->when(in_array($request->status, ['accept', 'reject']), fn($q) => $q->where('status', $request->status))
+            ->when($request->status === 'reject_pending', fn($q) => $q->where('status', 'reject')
+                ->where(fn($w) => $w->whereNull('am_approval_status')->orWhere('am_approval_status', 'pending')))
             ->latest()
             ->paginate($request->get('per_page', 25));
 

@@ -29,18 +29,41 @@ class ExportDeliveryOrderController extends Controller
     public function index(Request $request): View
     {
         $delivery_orders = DeliveryOrder::orderBy('id', 'ASC')->paginate(0);
-        return view('management.export.delivery-order.index', compact('delivery_orders'))->with('i', ($request->input('page', 1) - 1) * 5);
+
+        // Summary card counts
+        $statusCounts = DeliveryOrder::selectRaw("
+                COUNT(*) as total,
+                SUM(CASE WHEN am_approval_status IS NULL OR am_approval_status LIKE 'pending%' THEN 1 ELSE 0 END) as pending,
+                SUM(CASE WHEN am_approval_status = 'approved' THEN 1 ELSE 0 END) as approved,
+                SUM(CASE WHEN cancel = 1 THEN 1 ELSE 0 END) as cancelled
+            ")->first();
+
+        return view('management.export.delivery-order.index', compact('delivery_orders', 'statusCounts'))->with('i', ($request->input('page', 1) - 1) * 5);
     }
 
     public function getExportDeliveryOrderTable(Request $request)
     {
-        $delivery_orders = DeliveryOrder::with(['exportOrder.packingItems', 'customer', 'exportFormE', 'exportPackingItems'])
+        $delivery_orders = DeliveryOrder::with(['exportOrder.packingItems', 'exportOrder.product', 'exportOrder.currency', 'exportOrder.incoterm', 'customer', 'exportFormE', 'exportPackingItems'])
             ->when($request->filled('search'), function ($q) use ($request) {
                 $searchTerm = '%' . $request->search . '%';
-                return $q->whereHas('exportOrder', function ($sq) use ($searchTerm) {
-                    $sq->where('voucher_no', 'like', $searchTerm)
-                        ->orWhere('contract_no', 'like', $searchTerm);
+                return $q->where(function ($w) use ($searchTerm) {
+                    $w->whereHas('exportOrder', function ($sq) use ($searchTerm) {
+                        $sq->where('voucher_no', 'like', $searchTerm)
+                            ->orWhere('contract_no', 'like', $searchTerm);
+                    })
+                        ->orWhere('reference_no', 'like', $searchTerm)
+                        ->orWhereHas('customer', fn($cq) => $cq->where('name', 'like', $searchTerm))
+                        ->orWhereHas('exportFormE', fn($fq) => $fq->where('form_e_no', 'like', $searchTerm));
                 });
+            })
+            ->when($request->filled('status'), function ($q) use ($request) {
+                if ($request->status === 'cancelled') {
+                    return $q->where('cancel', 1);
+                }
+                if ($request->status === 'pending') {
+                    return $q->where(fn($w) => $w->whereNull('am_approval_status')->orWhere('am_approval_status', 'like', 'pending%'));
+                }
+                return $q->where('am_approval_status', $request->status);
             })
             ->latest()
             ->paginate(request('per_page', 25));

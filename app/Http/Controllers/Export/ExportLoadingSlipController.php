@@ -26,7 +26,16 @@ class ExportLoadingSlipController extends Controller
 
     public function index()
     {
-        return view('management.export.loading-slip.index');
+        // Summary card counts (same export-only scope as the list)
+        $base = fn() => ExportLoadingSlip::whereHas('loadingProgramItem.exportLoadingProgram', fn($q) => $q->where('type', 'export_order'));
+        $stats = [
+            'total' => $base()->count(),
+            'bags' => (int) $base()->sum('no_of_bags'),
+            'kg' => (float) $base()->sum('kilogram'),
+            'this_month' => $base()->where('created_at', '>=', now()->startOfMonth())->count(),
+        ];
+
+        return view('management.export.loading-slip.index', compact('stats'));
     }
 
     public function getList(Request $request)

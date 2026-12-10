@@ -37,12 +37,20 @@ class ProformaController extends Controller
     {
         $proformas = Proforma::orderBy('id', 'ASC')->paginate(0);
 
-        return view('management.export.proforma.index', compact('proformas'))->with('i', ($request->input('page', 1) - 1) * 5);
+        // Summary card counts
+        $stats = [
+            'total' => Proforma::count(),
+            'this_month' => Proforma::where('proforma_date', '>=', now()->startOfMonth()->toDateString())->count(),
+            'orders' => Proforma::distinct('export_order_id')->count('export_order_id'),
+            'buyers' => ExportOrder::whereIn('id', Proforma::select('export_order_id'))->distinct('buyer_id')->count('buyer_id'),
+        ];
+
+        return view('management.export.proforma.index', compact('proformas', 'stats'))->with('i', ($request->input('page', 1) - 1) * 5);
     }
 
     public function getProformaTable(Request $request)
     {
-        $proformas = Proforma::with(['exportOrder', 'exportOrder.modeOfTerm', 'exportOrder.buyer'])
+        $proformas = Proforma::with(['exportOrder', 'exportOrder.modeOfTerm', 'exportOrder.buyer', 'exportOrder.product', 'exportOrder.incoterm', 'exportOrder.currency', 'exportOrder.packingItems'])
             ->when($request->filled('search'), function ($q) use ($request) {
                 $searchTerm = '%' . $request->search . '%';
 
@@ -50,7 +58,8 @@ class ProformaController extends Controller
                     $sq->where('proforma_no', 'like', $searchTerm)
                         ->orWhereHas('exportOrder', function ($oq) use ($searchTerm) {
                             $oq->where('voucher_no', 'like', $searchTerm)
-                                ->orWhere('contract_no', 'like', $searchTerm);
+                                ->orWhere('contract_no', 'like', $searchTerm)
+                                ->orWhereHas('buyer', fn($bq) => $bq->where('name', 'like', $searchTerm));
                         });
                 });
             })
@@ -60,17 +69,27 @@ class ProformaController extends Controller
         return view('management.export.proforma.getList', compact('proformas'));
     }
 
-    public function selectExportOrder(): View
+    public function selectExportOrder(Request $request): View
     {
-        $export_orders = ExportOrder::with(['specifications', 'packingItems.subItems', 'product', 'modeOfTerm', 'buyer'])
+        $export_orders = ExportOrder::with(['specifications', 'packingItems.subItems', 'product', 'modeOfTerm', 'buyer', 'incoterm', 'currency'])
             ->where('am_approval_status', 'approved')
             ->Where('cancel','!=',1)
             ->whereNotIn('id', function($q) {
                 $q->select('export_order_id')->from('export_order_addendums');
             })
             ->whereDoesntHave('proforma')
-            ->orderBy('id', 'ASC')
-            ->paginate(10);
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $searchTerm = '%' . $request->search . '%';
+                $q->where(function ($sq) use ($searchTerm) {
+                    $sq->where('voucher_no', 'like', $searchTerm)
+                        ->orWhere('contract_no', 'like', $searchTerm)
+                        ->orWhereHas('buyer', fn($bq) => $bq->where('name', 'like', $searchTerm))
+                        ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', $searchTerm));
+                });
+            })
+            ->orderBy('id', 'DESC')
+            ->paginate(10)
+            ->withQueryString();
 
         return view('management.export.proforma.select-export-order', compact('export_orders'));
     }

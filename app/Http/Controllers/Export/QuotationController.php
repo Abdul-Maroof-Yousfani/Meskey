@@ -44,13 +44,26 @@ class QuotationController extends Controller
 
     public function getQuotationTable(Request $request)
     {
-        $quotations = Quotation::with(['product', 'buyer'])
+        $quotations = Quotation::with(['product', 'buyer', 'company', 'currency', 'exportSoda.incoterm', 'exportSodas.incoterm'])
             ->when($request->filled('search'), function ($q) use ($request) {
                 $searchTerm = '%' . $request->search . '%';
-                return $q->whereHas('buyer', function ($cq) use ($searchTerm) {
-                    $cq->where('name', 'like', $searchTerm)
-                        ->orWhere('company_name', 'like', $searchTerm);
+                return $q->where(function ($w) use ($request, $searchTerm) {
+                    $w->whereHas('buyer', function ($cq) use ($searchTerm) {
+                        $cq->where('name', 'like', $searchTerm)
+                            ->orWhere('company_name', 'like', $searchTerm);
+                    })
+                        ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', $searchTerm))
+                        ->orWhereHas('exportSoda', fn($sq) => $sq->where('reference', 'like', $searchTerm));
+                    if (ctype_digit((string) $request->search)) {
+                        $w->orWhere('id', (int) $request->search);
+                    }
                 });
+            })
+            ->when($request->filled('status'), function ($q) use ($request) {
+                if ($request->status === 'pending') {
+                    return $q->where(fn($w) => $w->where('am_approval_status', 'pending')->orWhereNull('am_approval_status'));
+                }
+                return $q->where('am_approval_status', $request->status);
             })
             ->latest()
             ->paginate(request('per_page', 25));

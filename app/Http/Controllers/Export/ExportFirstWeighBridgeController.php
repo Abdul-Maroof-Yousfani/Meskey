@@ -19,7 +19,16 @@ class ExportFirstWeighBridgeController extends Controller
 {
     public function index()
     {
-        return view('management.export.first-weighbridge.index');
+        // Summary card counts (same export-only scope as the list)
+        $base = fn() => ExportFirstWeighbridge::whereHas('loadingProgramItem.loadingProgram', fn($q) => $q->where('type', 'export_order'));
+        $stats = [
+            'total' => $base()->count(),
+            'today' => $base()->whereDate('created_at', today())->count(),
+            'this_month' => $base()->where('created_at', '>=', now()->startOfMonth())->count(),
+            'weight_kg' => (float) $base()->sum('first_weight'),
+        ];
+
+        return view('management.export.first-weighbridge.index', compact('stats'));
     }
 
     public function getList(Request $request)
@@ -29,6 +38,12 @@ class ExportFirstWeighBridgeController extends Controller
             'loadingProgramItem.deliveryOrders.exportOrder.product',
             'loadingProgramItem.exportOrders.product',
             'loadingProgramItem',
+            'loadingProgramItem.exportLoadingProgram.deliveryOrder.customer',
+            'loadingProgramItem.exportLoadingProgram.deliveryOrder.exportOrder.product',
+            'loadingProgramItem.exportLoadingProgram.deliveryOrders.customer',
+            'loadingProgramItem.exportLoadingProgram.deliveryOrders.exportOrder.product',
+            'loadingProgramItem.exportLoadingProgram.exportOrders.product',
+            'loadingProgramItem.exportLoadingProgram.exportOrder.product',
         ])
             ->whereHas('loadingProgramItem.loadingProgram', function ($query) {
                 $query->where('type', 'export_order');

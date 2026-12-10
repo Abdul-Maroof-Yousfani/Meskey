@@ -23,18 +23,39 @@ class ExportFormEController extends Controller
             $form_es = collect();
         }
 
-        return view('management.export.form-e.index', compact('form_es'))->with('i', ($request->input('page', 1) - 1) * 5);
+        // Summary card counts (DO usage uses the same rule as DO create: cancelled DOs excluded)
+        $stats = ['total' => 0, 'input_mt' => 0, 'used_mt' => 0, 'open' => 0];
+        try {
+            $all = ExportFormE::with(['deliveryOrders' => fn($q) => $q->notCancelled()->with('exportPackingItems')])->get(['id', 'input_quantity']);
+            foreach ($all as $fe) {
+                $used = $fe->deliveryOrders->sum(fn($d) => $d->exportPackingItems->sum('metric_tons'));
+                $stats['total']++;
+                $stats['input_mt'] += (float) $fe->input_quantity;
+                $stats['used_mt'] += $used;
+                if ((float) $fe->input_quantity - $used > 0.001) {
+                    $stats['open']++;
+                }
+            }
+        } catch (QueryException $e) {
+        }
+
+        return view('management.export.form-e.index', compact('form_es', 'stats'))->with('i', ($request->input('page', 1) - 1) * 5);
     }
 
     public function getExportFormETable(Request $request)
     {
         try {
-            $form_es = ExportFormE::with(['exportOrder', 'buyer', 'jobOrder'])
+            $form_es = ExportFormE::with(['exportOrder', 'buyer', 'jobOrder', 'deliveryOrders.exportPackingItems'])
                 ->when($request->filled('search'), function ($q) use ($request) {
                     $searchTerm = '%' . $request->search . '%';
-                    return $q->whereHas('exportOrder', function ($sq) use ($searchTerm) {
-                        $sq->where('voucher_no', 'like', $searchTerm)
-                            ->orWhere('contract_no', 'like', $searchTerm);
+                    return $q->where(function ($w) use ($searchTerm) {
+                        $w->whereHas('exportOrder', function ($sq) use ($searchTerm) {
+                            $sq->where('voucher_no', 'like', $searchTerm)
+                                ->orWhere('contract_no', 'like', $searchTerm);
+                        })
+                            ->orWhere('form_e_no', 'like', $searchTerm)
+                            ->orWhereHas('buyer', fn($bq) => $bq->where('name', 'like', $searchTerm))
+                            ->orWhereHas('jobOrder', fn($jq) => $jq->where('job_order_no', 'like', $searchTerm));
                     });
                 })
                 ->latest()

@@ -26,19 +26,35 @@ class ExportSodaFieldController extends Controller
     {
         $export_soda_fields = ExportSodaField::orderBy('id', 'ASC')->paginate(0);
 
-        return view('management.export.export-soda-field.index', compact('export_soda_fields'))->with('i', ($request->input('page', 1) - 1) * 5);
+        // Status counts for the summary cards
+        $statusCounts = ExportSodaField::selectRaw("
+                COUNT(*) as total,
+                SUM(CASE WHEN am_approval_status = 'approved' THEN 1 ELSE 0 END) as approved,
+                SUM(CASE WHEN am_approval_status = 'rejected' THEN 1 ELSE 0 END) as rejected,
+                SUM(CASE WHEN am_approval_status IS NULL OR am_approval_status LIKE 'pending%' THEN 1 ELSE 0 END) as pending
+            ")->first();
+
+        return view('management.export.export-soda-field.index', compact('export_soda_fields', 'statusCounts'))->with('i', ($request->input('page', 1) - 1) * 5);
     }
 
     public function getExportSodaFieldTable(Request $request)
     {
-        $export_soda_fields = ExportSodaField::with(['product', 'buyer', 'packingItems'])
+        $export_soda_fields = ExportSodaField::with(['product', 'buyer', 'packingItems.bagPacking', 'incoterm', 'quotation', 'quotationBySoda'])
             ->when($request->filled('search'), function ($q) use ($request) {
                 $searchTerm = '%' . $request->search . '%';
                 return $q->where(
                     function ($sq) use ($searchTerm) {
-                        $sq->where('reference', 'like', $searchTerm);
+                        $sq->where('reference', 'like', $searchTerm)
+                            ->orWhereHas('buyer', fn($bq) => $bq->where('name', 'like', $searchTerm))
+                            ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', $searchTerm));
                     }
                 );
+            })
+            ->when($request->filled('status'), function ($q) use ($request) {
+                if ($request->status === 'pending') {
+                    return $q->where(fn($w) => $w->whereNull('am_approval_status')->orWhere('am_approval_status', 'like', 'pending%'));
+                }
+                return $q->where('am_approval_status', $request->status);
             })
             ->latest()
             ->paginate(request('per_page', 25));

@@ -30,12 +30,26 @@
         {{-- ====== BASIC INFORMATION ====== --}}
         <div class="col-md-12">
             <h6 class="header-heading-sepration">Basic Information</h6>
+            @php
+                // Linked export sauda: saved on the order, else the one linked through the quotation
+                $linkedSoda = $exportOrder->exportSoda
+                    ?? $exportOrder->quotation?->exportSoda
+                    ?? $exportOrder->quotation?->sodaByQuotation;
+            @endphp
             <div class="row">
-                <div class="col-md-12">
+                <div class="col-md-6">
                     <div class="form-group">
                         <label>Quotation#:</label>
                         <input type="text" class="form-control"
                             value="{{ $exportOrder->quotation ? $exportOrder->quotation_id . ' - ' . ($exportOrder->quotation->buyer->name ?? 'N/A') . ' (' . ($exportOrder->quotation->product->name ?? '') . ')' : '-' }}"
+                            readonly>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label>Export Sauda#:</label>
+                        <input type="text" class="form-control"
+                            value="{{ $linkedSoda ? ($linkedSoda->reference ?: $linkedSoda->id) . ' - ' . ($linkedSoda->buyer->name ?? 'N/A') . ' (' . ($linkedSoda->product->name ?? '') . ')' : '-' }}"
                             readonly>
                     </div>
                 </div>
@@ -123,7 +137,18 @@
             </div>
         </div>
 
+        @php
+            // Same rule as create / edit: In Container -> none, FOB -> Load Terms, CIF / CNF / C&F -> Discharge Terms, else both
+            $incoText = strtoupper(trim((string) optional($exportOrder->incoterm)->name));
+            $packText = strtoupper(trim((string) $exportOrder->packing_type));
+            $inContainer = in_array($packText, ['IN CONTAINER', 'IN CONATINER']);
+            $isFob = str_contains($incoText, 'FOB');
+            $isCif = str_contains($incoText, 'CIF') || str_contains($incoText, 'CNF') || str_contains($incoText, 'C&F');
+            $showLoadTerms = !$inContainer && ($isFob || !$isCif);
+            $showDischargeTerms = !$inContainer && !$isFob;
+        @endphp
         <div class="col-md-12 mt-2">
+            @if ($showDischargeTerms)
             <h6 class="header-heading-sepration mt-3">Discharge Terms</h6>
             <div class="row">
                 <div class="col-md-6">
@@ -148,7 +173,9 @@
                     </div>
                 </div>
             </div>
+            @endif
 
+            @if ($showLoadTerms)
             <h6 class="header-heading-sepration mt-3">Load Terms</h6>
             <div class="row">
                 <div class="col-md-6">
@@ -173,6 +200,7 @@
                     </div>
                 </div>
             </div>
+            @endif
 
             <h6 class="header-heading-sepration mt-3">Additional Details</h6>
             <div class="row">

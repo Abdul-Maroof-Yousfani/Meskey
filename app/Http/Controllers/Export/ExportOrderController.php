@@ -42,19 +42,38 @@ class ExportOrderController extends Controller
     {
         $export_orders = ExportOrder::orderBy('id', 'ASC')->paginate(0);
 
-        return view('management.export.export-order.index', compact('export_orders'))->with('i', ($request->input('page', 1) - 1) * 5);
+        // Status counts for the summary cards
+        $statusCounts = ExportOrder::selectRaw("
+                COUNT(*) as total,
+                SUM(CASE WHEN am_approval_status IS NULL OR am_approval_status LIKE 'pending%' THEN 1 ELSE 0 END) as pending,
+                SUM(CASE WHEN am_approval_status = 'approved' THEN 1 ELSE 0 END) as approved,
+                SUM(CASE WHEN cancel = 1 THEN 1 ELSE 0 END) as cancelled
+            ")->first();
+
+        return view('management.export.export-order.index', compact('export_orders', 'statusCounts'))->with('i', ($request->input('page', 1) - 1) * 5);
     }
 
     public function getExportOrderTable(Request $request)
     {
-        $export_orders = ExportOrder::with(['product', 'broker', 'currency'])
+        $export_orders = ExportOrder::with(['product', 'broker', 'currency', 'buyer', 'incoterm', 'exportSoda', 'quotation.exportSoda', 'quotation.sodaByQuotation', 'packingItems', 'deliveryOrders.exportPackingItems'])
             ->when($request->filled('search'), function ($q) use ($request) {
                 $searchTerm = '%' . $request->search . '%';
 
                 return $q->where(function ($sq) use ($searchTerm) {
                     $sq->where('voucher_no', 'like', $searchTerm)
-                        ->orWhere('contract_no', 'like', $searchTerm);
+                        ->orWhere('contract_no', 'like', $searchTerm)
+                        ->orWhereHas('buyer', fn($bq) => $bq->where('name', 'like', $searchTerm))
+                        ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', $searchTerm));
                 });
+            })
+            ->when($request->filled('status'), function ($q) use ($request) {
+                if ($request->status === 'cancelled') {
+                    return $q->where('cancel', 1);
+                }
+                if ($request->status === 'pending') {
+                    return $q->where(fn($w) => $w->whereNull('am_approval_status')->orWhere('am_approval_status', 'like', 'pending%'));
+                }
+                return $q->where('am_approval_status', $request->status);
             })
             ->latest()
             ->paginate(request('per_page', 25));

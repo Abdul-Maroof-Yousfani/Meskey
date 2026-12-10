@@ -17,19 +17,30 @@ class ExportFilingController extends Controller
 
     public function index()
     {
-        return view('management.export.export-filing.index');
+        // Summary card counts
+        $stats = [
+            'filings' => ExportFiling::count(),
+            'documents' => ExportFilingDocument::count(),
+            'orders' => ExportFiling::distinct('export_order_id')->count('export_order_id'),
+            'this_month' => ExportFiling::where('created_at', '>=', now()->startOfMonth())->count(),
+        ];
+
+        return view('management.export.export-filing.index', compact('stats'));
     }
 
     public function getList(Request $request)
     {
-        $filings = ExportFiling::with(['exportOrder.buyer', 'createdBy'])
+        $filings = ExportFiling::with(['exportOrder.buyer', 'createdBy', 'documents'])
             ->withCount('documents')
             ->when($request->filled('search'), function ($q) use ($request) {
                 $searchTerm = '%' . $request->search . '%';
 
-                $q->whereHas('exportOrder', function ($sq) use ($searchTerm) {
-                    $sq->where('voucher_no', 'like', $searchTerm)
-                        ->orWhere('contract_no', 'like', $searchTerm);
+                $q->where(function ($w) use ($searchTerm) {
+                    $w->whereHas('exportOrder', function ($sq) use ($searchTerm) {
+                        $sq->where('voucher_no', 'like', $searchTerm)
+                            ->orWhere('contract_no', 'like', $searchTerm)
+                            ->orWhereHas('buyer', fn($bq) => $bq->where('name', 'like', $searchTerm));
+                    })->orWhereHas('documents', fn($dq) => $dq->where('document_name', 'like', $searchTerm));
                 });
             })
             ->latest()

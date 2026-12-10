@@ -47,6 +47,11 @@ class Quotation extends Model
         return $this->belongsTo(Product::class);
     }
 
+    public function exportSodas()
+    {
+        return $this->hasMany(\App\Models\Export\ExportSodaField::class, 'quotation_id');
+    }
+
     public function sodaByQuotation()
     {
         return $this->hasOne(\App\Models\Export\ExportSodaField::class, 'quotation_id');
