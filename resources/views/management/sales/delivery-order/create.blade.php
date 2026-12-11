@@ -613,7 +613,9 @@
                     qtyVal = qtyBalance;
                 }
 
-                qtyVal = Math.round(qtyVal);
+                // Hamesha neeche round (27384.95 -> 27384) taake amount advance se zyada na ho.
+                // Pehle 6 decimal pe round taake 199.99999999 jaisa float error 199 na ban jaye.
+                qtyVal = Math.floor(Math.round(qtyVal * 1e6) / 1e6);
 
                 $("#qty_0").val(qtyVal);
                 $("#qty_0").prop("readonly", true);

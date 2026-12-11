@@ -992,7 +992,9 @@ function maxDoQty() {
     if (!isNaN(qtyBalance) && qtyVal > qtyBalance) {
         qtyVal = qtyBalance;
     }
-    return Math.round(qtyVal);
+    // Hamesha neeche round (27384.95 -> 27384) taake amount advance se zyada na ho.
+    // Pehle 6 decimal pe round taake 199.99999999 jaisa float error 199 na ban jaye.
+    return Math.floor(Math.round(qtyVal * 1e6) / 1e6);
 }
 
 function set_qty(qtyVal) {
