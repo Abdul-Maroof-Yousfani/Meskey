@@ -690,6 +690,7 @@
                 });
             }
 
+            @include('management.finance.journal_voucher._so_do_options')
             function populateRefDocDropdown($row) {
                 const type = $row.find('.adjustment-type-select').val();
                 const $refSelect = $row.find('.ref-doc-select');
@@ -714,8 +715,8 @@
                     updateSelect2Dropdown($refSelect, items, placeholder, null);
                     $doSelect.empty().append(new Option('N/A', '')).prop('disabled', true).trigger('change.select2');
                 } else if (type === 'so_do') {
-                    const items = accData.sales_orders || [];
-                    const placeholder = items.length ? 'Select Sales Order' : 'No Sales Orders Available';
+                    const items = adjustableOrders($row, accData.sales_orders, null);
+                    const placeholder = items.length ? 'Select Sales Order' : 'No Sales Orders with Balance';
                     updateSelect2Dropdown($refSelect, items, placeholder, null);
                     $doSelect.empty().append(new Option('Select SO First', '')).prop('disabled', true).trigger('change.select2');
                 } else if (type === 'journal_voucher') {
@@ -928,9 +929,10 @@
                         success: function (res) {
                             if (res.success) {
                                 $doSelect.empty();
-                                if (res.delivery_orders && res.delivery_orders.length > 0) {
+                                const adjustableDos = adjustableOrders($row, res.delivery_orders, null);
+                                if (adjustableDos.length > 0) {
                                     $doSelect.append(new Option('Select Delivery Order', ''));
-                                    res.delivery_orders.forEach(function (doItem) {
+                                    adjustableDos.forEach(function (doItem) {
                                         const opt = new Option(doItem.text, doItem.id);
                                         $(opt).attr('data-remaining-amount', doItem.remaining_amount);
                                         $(opt).attr('data-reference-no', doItem.reference_no);
@@ -943,15 +945,17 @@
                                     const optDirect = new Option(directLabel, 'direct_so');
                                     $(optDirect).attr('data-remaining-amount', res.so_remaining_amount);
                                     $(optDirect).attr('data-reference-no', res.so_reference_no);
-                                    $doSelect.append(optDirect);
+                                    if (canUseDirectSo($row, res)) {
+                                        $doSelect.append(optDirect);
+                                    }
 
                                     $doSelect.prop('disabled', false).trigger('change.select2');
                                     syncAllDropdownDisabledStates();
                                 } else {
-                                    // No DOs created for this SO -> Auto adjust direct SO advance
+                                    // No DO to adjust for this SO -> Auto adjust direct SO advance
                                     const directText = res.so_remaining_amount > 0.01
-                                        ? `No DOs (Direct SO Rem: Rs. ${res.so_formatted_remaining})`
-                                        : `No DOs (Direct SO: ${res.so_reference_no})`;
+                                        ? `Direct SO Advance (Rem: Rs. ${res.so_formatted_remaining})`
+                                        : `Direct SO (Order: ${res.so_reference_no})`;
                                     const opt = new Option(directText, 'direct_so', true, true);
                                     $(opt).attr('data-remaining-amount', res.so_remaining_amount);
                                     $(opt).attr('data-reference-no', res.so_reference_no);

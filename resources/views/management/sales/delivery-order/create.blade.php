@@ -1188,3 +1188,5 @@
     });
 </script>
 </div>
+
+@include('management.sales.delivery-order.partials.withhold-check')

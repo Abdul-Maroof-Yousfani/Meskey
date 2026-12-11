@@ -268,13 +268,17 @@ class JournalVoucherController extends Controller
                         return null;
                     }
                     $remAdvance = $summary['free'];
-                    $statusLabel = $so->status ? ' (' . ucfirst($so->status) . ')' : '';
+                    // Room for advance brought in by a credit line (0 remaining SOs are only useful for that)
+                    $creditRoom = $saleBalances->soCreditCapacity((int) $so->id, $excludeJvId);
+                    $statusLabel = $summary['so_closed'] ? ' (Closed)' : ' (Open)';
                     return [
                         'id' => $so->id,
                         'reference_no' => $so->reference_no,
                         'unique_no' => $so->reference_no,
                         'remaining_amount' => $remAdvance,
                         'formatted_remaining' => number_format($remAdvance, 2),
+                        'credit_room' => $creditRoom,
+                        'credit_text' => $so->reference_no . $statusLabel . ' (Can Receive: Rs. ' . number_format($creditRoom, 2) . ')',
                         'text' => $so->reference_no . $statusLabel . ($remAdvance > 0 ? ' (Rem: Rs. ' . number_format($remAdvance, 2) . ')' : ''),
                         'type' => 'sales_order'
                     ];
@@ -699,6 +703,8 @@ class JournalVoucherController extends Controller
                 $doTotalValue += (float) $dod->qty * (float) $dod->rate;
             }
             $unadvancedCapacity = max(0, $doTotalValue - $totalRemainingAmount);
+            // What a credit line can still bring into this DO (same cap as validateJournalEntries)
+            $creditRoom = round(max(0, $doTotalValue - $this->getDeliveryOrderActualAdvanceReceived($do, $excludeJvId)), 2);
 
             $hasLp = (!$this->saleBalances()->isDoReleased($do->id) && delivery_order_has_loading_program($do->id));
             $statusText = $do->do_status === 'closed' ? ' [Closed]' : ($do->am_approval_status === 'pending' ? ' [Pending Approval]' : '');
@@ -723,6 +729,8 @@ class JournalVoucherController extends Controller
                 'remaining_qty' => round($totalRemainingQty, 2),
                 'remaining_amount' => round($totalRemainingAmount, 2),
                 'unadvanced_capacity' => round($unadvancedCapacity, 2),
+                'credit_room' => $creditRoom,
+                'credit_text' => ($do->reference_no ?: ('DO #' . $do->id)) . ' (Can Receive: Rs. ' . number_format($creditRoom, 2) . "){$statusText}",
                 'formatted_remaining' => number_format($totalRemainingAmount, 2),
                 'text' => $displayText
             ];
@@ -746,6 +754,7 @@ class JournalVoucherController extends Controller
             'so_remaining_qty' => round($soRemainingQty, 2),
             'so_remaining_amount' => round($soRemainingAmount, 2),
             'so_formatted_remaining' => number_format($soRemainingAmount, 2),
+            'so_credit_room' => $this->getSalesOrderCreditCapacity($salesOrder->id, $excludeJvId),
             'has_dos' => count($dos) > 0,
             'delivery_orders' => $dos
         ]);
@@ -1831,7 +1840,12 @@ class JournalVoucherController extends Controller
                     $soDosResp = $this->getSoDeliveryOrders(request(), $detail->sales_order_id);
                     $soDosJson = $soDosResp->getData(true);
                     if (!empty($soDosJson['delivery_orders'])) {
-                        $rowDos[$index] = collect($soDosJson['delivery_orders']);
+                        // Only DOs this line can adjust: an amount left (debit) or room to receive (credit)
+                        $amountKey = (float) $detail->credit_amount > 0 ? 'credit_room' : 'remaining_amount';
+                        $rowDos[$index] = collect($soDosJson['delivery_orders'])
+                            ->filter(fn ($do) => $do['id'] == $detail->delivery_order_id || $do[$amountKey] > 0.01)
+                            ->map(fn ($do) => $amountKey === 'credit_room' ? array_merge($do, ['text' => $do['credit_text']]) : $do)
+                            ->values();
                     }
                 } catch (\Exception $e) {}
             }

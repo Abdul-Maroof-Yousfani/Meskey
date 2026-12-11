@@ -552,7 +552,8 @@ class DeliveryOrderController extends Controller
                 return $q->where(function ($subQ) use ($authUser) {
                     $subQ->where('created_by', $authUser->id)
                         ->orWhereHas('salesOrder', function ($soQ) use ($authUser) {
-                            $soQ->where('created_by', $authUser->id);
+                            // Same rule as the Sale Order list: own, children, and parent / siblings of the user's factories
+                            $soQ->visibleToUser($authUser);
                         });
                 });
             })

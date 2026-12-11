@@ -1673,3 +1673,8 @@ function checkDoStatus(selectElement) {
 }
     </script>
 </div>
+
+{{-- Approved / rejected DO ka sirf status badalta hai (close), wahan check nahi --}}
+@unless(in_array(strtolower($delivery_order->am_approval_status ?? ''), ['approved', 'rejected']))
+    @include('management.sales.delivery-order.partials.withhold-check')
+@endunless
