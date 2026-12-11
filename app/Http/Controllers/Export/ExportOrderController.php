@@ -152,7 +152,7 @@ class ExportOrderController extends Controller
         DB::beginTransaction();
 
         try {
-            $exportOrderData = $request->except(['bank_id', 'specifications', 'packing_items', 'attachment']);
+            $exportOrderData = $request->except(['bank_id', 'specifications', 'packing_items', 'attachment', 'role_id', 'permissions']);
             // Marking / labeling is entered per packing row; the order keeps a summary (Delivery Order, Proforma read it)
             if ($request->filled('packing_items')) {
                 $exportOrderData['marking_labeling'] = $this->orderMarkingLabeling($request->input('packing_items', []));
@@ -503,7 +503,7 @@ class ExportOrderController extends Controller
                 ], 400);
             }
 
-            $exportOrderData = $request->except(['bank_id', 'specifications', 'packing_items', 'attachment']);
+            $exportOrderData = $request->except(['bank_id', 'specifications', 'packing_items', 'attachment', 'role_id', 'permissions']);
             // Marking / labeling is entered per packing row; the order keeps a summary (Delivery Order, Proforma read it)
             if ($request->filled('packing_items')) {
                 $exportOrderData['marking_labeling'] = $this->orderMarkingLabeling($request->input('packing_items', []));

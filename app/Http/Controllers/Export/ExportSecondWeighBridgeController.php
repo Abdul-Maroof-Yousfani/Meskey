@@ -126,7 +126,7 @@ class ExportSecondWeighBridgeController extends Controller
             }
         }
 
-        $requestData = $request->all();
+        $requestData = $request->except(['role_id', 'permissions']);
         $requestData['created_by'] = auth()->user()->id;
         $requestData['first_weight'] = $first_weight;
         $requestData['net_weight'] = $net_weight;
@@ -276,7 +276,7 @@ class ExportSecondWeighBridgeController extends Controller
                 $loadingSlip->update(['delivery_order_id' => $request->delivery_order_id]);
             }
 
-            $updateData = $request->all();
+            $updateData = $request->except(['role_id', 'permissions']);
             $updateData['first_weight'] = $first_weight;
             $updateData['net_weight'] = $net_weight;
             $updateData['balance_kg'] = $available_balance - $net_weight;

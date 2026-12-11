@@ -287,7 +287,7 @@ class QuotationController extends Controller
                 ], 400);
             }
 
-            $quotationData = $request->except(['specifications', 'packing_items']);
+            $quotationData = $request->except(['specifications', 'packing_items', 'role_id', 'permissions']);
 
             $updateData = array_merge($quotationData, [
                 'am_change_made' => 1,

@@ -120,7 +120,7 @@ class ExportFirstWeighBridgeController extends Controller
 
             $deliveryOrders = $this->resolveDeliveryOrders($loadingProgramItem);
 
-            $payload = $request->except('delivery_order_id');
+            $payload = $request->except(['delivery_order_id', 'role_id', 'permissions']);
             $payload['created_by'] = auth()->user()->id;
             $payload['company_id'] = $request->company_id;
 
@@ -211,7 +211,7 @@ class ExportFirstWeighBridgeController extends Controller
 
             $firstWeighbridge = ExportFirstWeighbridge::findOrFail($id);
             $deliveryOrders = $this->resolveDeliveryOrders($loadingProgramItem);
-            $payload = $request->except('delivery_order_id');
+            $payload = $request->except(['delivery_order_id', 'role_id', 'permissions']);
             $payload['company_id'] = $request->company_id;
             $companyLocationId = $this->resolveCompanyLocationId($loadingProgramItem, $deliveryOrders);
 
