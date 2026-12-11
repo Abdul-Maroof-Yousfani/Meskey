@@ -96,8 +96,8 @@
                 </tr>
             @endforeach
         @else
-            <tr class="ant-table-placeholder">
-                <td colspan="11" class="ant-table-cell text-center">
+            <tr>
+                <td colspan="9" class="text-center py-5">
                     <div class="my-5">
                         <svg width="64" height="41" viewBox="0 0 64 41" xmlns="http://www.w3.org/2000/svg">
                             <g transform="translate(0 1)" fill="none" fill-rule="evenodd">
@@ -113,7 +113,7 @@
                                 </g>
                             </g>
                         </svg>
-                        <p class="ant-empty-description">No data</p>
+                        <p class="text-muted mt-3">No customers found</p>
                     </div>
                 </td>
             </tr>

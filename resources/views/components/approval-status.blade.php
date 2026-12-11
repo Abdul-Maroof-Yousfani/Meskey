@@ -20,196 +20,170 @@
     @endphp
 
 
-    @if ($model->{$module->approval_column} === 'reverted' || $model->am_change_made == 0)
-        <div class="alert alert-primary border-start border-primary border-3 mb-4">
-            <div class="d-flex align-items-center">
-                <i class="fa fa-exclamation-triangle me-3 text-primary"></i>
+    @php
+        // Overall status pill
+        $apsStatus = strtolower((string) ($model->{$module->approval_column} ?? ''));
+        $apsStatus = $apsStatus === '' || str_starts_with($apsStatus, 'pending') ? 'pending' : $apsStatus;
+        $apsStatusMap = [
+            'pending' => ['Pending', 'pending', 'fa-clock-o'],
+            'approved' => ['Approved', 'approved', 'fa-check-circle'],
+            'rejected' => ['Rejected', 'rejected', 'fa-times-circle'],
+            'reverted' => ['Reverted', 'reverted', 'fa-undo'],
+            'partial_approved' => ['Partially Approved', 'partial', 'fa-adjust'],
+        ];
+        [$apsLabel, $apsTone, $apsIcon] = $apsStatusMap[$apsStatus] ?? [ucwords(str_replace('_', ' ', $apsStatus)), 'pending', 'fa-info-circle'];
+        $apsStepIcons = [
+            'done' => 'fa-pencil',
+            'approved' => 'fa-check',
+            'rejected' => 'fa-times',
+            'reverted' => 'fa-undo',
+            'pending' => 'fa-clock-o',
+        ];
+        $apsStepLabels = [
+            'done' => 'Prepared By',
+            'approved' => 'Approved By',
+            'rejected' => 'Rejected By',
+            'reverted' => 'Reverted By',
+            'pending' => 'Awaiting Approval',
+        ];
+        $apsActionState = fn($log) => !$log ? 'pending' : ($log->action === 'rejected' ? 'rejected' : ($log->action === 'reverted' ? 'reverted' : 'approved'));
+    @endphp
+
+    <div class="aps-wrap">
+        <div class="aps-head">
+            <div class="aps-title"><i class="fa fa-sitemap"></i> Approval Workflow</div>
+            <span class="aps-pill aps-pill-{{ $apsTone }}"><i class="fa {{ $apsIcon }}"></i> {{ $apsLabel }}</span>
+        </div>
+
+        @if ($model->{$module->approval_column} === 'reverted' || $model->am_change_made == 0)
+            @php
+                $latestLog = $model->approvalLogs()->latest()->first();
+            @endphp
+            <div class="aps-note aps-note-primary">
+                <div class="aps-note-ic"><i class="fa fa-comments"></i></div>
                 <div>
-                    @php
-                        $latestLog = $model->approvalLogs()->latest()->first();
-                    @endphp
-                    <strong>Approval Authority Comments</strong><br>
+                    <div class="aps-note-title">Approval Authority Comments</div>
                     @if ($model->am_change_made == 0)
-                        <div class="small mb-1">
+                        <div class="aps-note-by">
                             <strong>{{ $latestLog->user->name ?? 'N/A' }}</strong>
-                            <span class="">({{ $latestLog->role->name ?? 'Role N/A' }})</span>
+                            <span>({{ $latestLog->role->name ?? 'Role N/A' }})</span>
                         </div>
-                        {{ $latestLog->comments ?? 'No comments available' }}
+                        <div class="aps-note-text">{{ $latestLog->comments ?? 'No comments available' }}</div>
                     @endif
                 </div>
             </div>
-        </div>
-    @endif
+        @endif
 
-
-
-    @if ($model->{$module->approval_column} === 'rejected' && $model->am_change_made == 0)
-        <div class="alert alert-warning border-start border-warning border-3 mb-4">
-            <div class="d-flex align-items-center">
-                <i class="fa  fa-exclamation-triangle me-3 text-warning"></i>
+        @if ($model->{$module->approval_column} === 'rejected' && $model->am_change_made == 0)
+            <div class="aps-note aps-note-warning">
+                <div class="aps-note-ic"><i class="fa fa-exclamation-triangle"></i></div>
                 <div>
-                    <strong>Administrative Notice</strong><br>
-                    @if ($model->am_change_made == 0)
-                        This document requires modifications before it can be resubmitted for approval
-                        consideration.
-                    @else
-                        This document has been declined. All previous approvals have been reset and the
-                        workflow must restart.
-                    @endif
+                    <div class="aps-note-title">Administrative Notice</div>
+                    <div class="aps-note-text">
+                        @if ($model->am_change_made == 0)
+                            This document requires modifications before it can be resubmitted for approval
+                            consideration.
+                        @else
+                            This document has been declined. All previous approvals have been reset and the
+                            workflow must restart.
+                        @endif
+                    </div>
                 </div>
             </div>
-        </div>
-    @endif
+        @endif
 
-    @foreach ($approvalCycles as $cycle => $rows)
+        @foreach ($approvalCycles as $cycle => $rows)
+            @php
+                $apsSteps = [];
 
-        <div class="approval-cycle-section mb-4 {{ $cycle !== $model->getCurrentApprovalCycle() ? 'd-none' : '' }}">
-            @if ($approvalCycles->count() > 1)
-                @if ($cycle == $model->getCurrentApprovalCycle())
-                    <span class="badge bg-primary d-none">Current Approval Flow</span>
-                @else
-                    <div class="cycle-header mb-3">
-                        <span class="badge bg-secondary">Previous Approval Flow #{{ $cycle }}</span>
-                    </div>
+                if (isset($model->createdBy)) {
+                    $apsSteps[] = [
+                        'state' => 'done',
+                        'name' => $model->createdBy->name,
+                        'role' => 'Creator',
+                        'date' => $model->created_at,
+                        'hint' => '',
+                    ];
+                }
+
+                if ($model instanceof \App\Models\Sales\SalesOrder) {
+                    // Stage 1 (Branch / Parent) and Stage 2 (Head Office)
+                    $s1Log = $model->getStage1ApprovalLog($cycle);
+                    $s1Candidates = $model->getStage1EligibleApproverNames();
+                    $s2Log = $model->getStage2ApprovalLog($cycle);
+                    $s2Candidates = $model->getStage2EligibleApproverNames();
+
+                    foreach ([[$s1Log, $s1Candidates, $model->getStage1RoleName($cycle)], [$s2Log, $s2Candidates, 'Head Office']] as [$sLog, $sCandidates, $sRole]) {
+                        $hasUser = $sLog && isset($sLog->user);
+                        $apsSteps[] = [
+                            'state' => $apsActionState($sLog),
+                            'name' => $hasUser ? $sLog->user->name : ($sCandidates ?: '-'),
+                            'role' => $sRole,
+                            'date' => $hasUser ? $sLog->created_at : null,
+                            'hint' => $hasUser ? '' : 'Eligible Approvers: ' . $sCandidates,
+                        ];
+                    }
+                } else {
+                    // Group rows by role_id to avoid duplicate role displays
+                    foreach ($rows->sortBy('id')->groupBy('role_id') as $role_id => $roleRows) {
+                        $role = $roleRows->first()->role;
+                        $logs = $model
+                            ->approvalLogs()
+                            ->where('role_id', $role_id)
+                            ->where('module_id', $module->id)
+                            ->where('approval_cycle', $cycle)
+                            ->with('user')
+                            ->get();
+
+                        $approvedLogs = $logs->whereIn('action', ['approved', 'partial_approved']);
+                        $rejectedLogs = $logs->where('action', 'rejected');
+                        $revertedLogs = $logs->where('action', 'reverted');
+                        $eligibleNames = method_exists($model, 'getEligibleApproverNamesForRole')
+                            ? $model->getEligibleApproverNamesForRole($role)
+                            : '';
+
+                        if ($approvedLogs->isNotEmpty()) {
+                            $names = $approvedLogs->pluck('user.name')->filter()->unique()->join(', ');
+                            $step = ['approved', $names ?: ($approvedLogs->first()->user->name ?? 'N/A'), $approvedLogs->last()->created_at];
+                        } elseif ($rejectedLogs->isNotEmpty()) {
+                            $step = ['rejected', $rejectedLogs->first()->user->name ?? 'N/A', $rejectedLogs->first()->created_at];
+                        } elseif ($revertedLogs->isNotEmpty()) {
+                            $step = ['reverted', $revertedLogs->first()->user->name ?? ($eligibleNames ?: '-'), $revertedLogs->first()->created_at];
+                        } else {
+                            $step = ['pending', $eligibleNames ?: '-', null];
+                        }
+
+                        $apsSteps[] = [
+                            'state' => $step[0],
+                            'name' => $step[1],
+                            'role' => $role->name ?? 'N/A',
+                            'date' => $step[2],
+                            'hint' => $step[0] === 'pending' ? 'Eligible Approvers: ' . $eligibleNames : '',
+                        ];
+                    }
+                }
+            @endphp
+
+            <div class="approval-cycle-section {{ $cycle !== $model->getCurrentApprovalCycle() ? 'd-none' : '' }}">
+                @if ($approvalCycles->count() > 1 && $cycle != $model->getCurrentApprovalCycle())
+                    <div class="aps-cycle">Previous Approval Flow #{{ $cycle }}</div>
                 @endif
-            @endif
 
-            <div class="d-flex w-100 mb-3" style="gap:12px;">
-                @if (isset($model->createdBy))
-                    <div class="dash-item flex-fill">
-                        <div class="dash-value d-flex flex-column text-uppercase text-center">
-                            <strong>{{ $model->createdBy->name }}</strong>
-                            <small style="font-size: 10px;">&nbsp;</small>
-                        </div>
-                        <div class="dash-line">______________________</div>
-                        <div class="approver-name mt-1">
-                            Prepared By
-                        </div>
-                    </div>
-                @endif
-                @if ($model instanceof \App\Models\Sales\SalesOrder)
-                    @php
-                        // Stage 1 Approver vs Candidates
-                        $s1Log = $model->getStage1ApprovalLog($cycle);
-                        $s1Candidates = $model->getStage1EligibleApproverNames();
-                        $s1RoleName = $model->getStage1RoleName($cycle);
-
-                        // Stage 2 (Head Office) Approver vs Candidates
-                        $s2Log = $model->getStage2ApprovalLog($cycle);
-                        $s2Candidates = $model->getStage2EligibleApproverNames();
-                    @endphp
-
-                    {{-- Stage 1 Box (Branch / Parent) --}}
-                    <div class="dash-item flex-fill">
-                        <div class="dash-value d-flex flex-column text-center">
-                            @if ($s1Log && isset($s1Log->user))
-                                <strong class="text-uppercase">{{ $s1Log->user->name }}</strong>
-                            @else
-                                <span style="font-size: 11px; font-weight: 600; text-transform: capitalize; color: #4b5563; line-height: 1.3;" title="Eligible Approvers: {{ $s1Candidates }}">
-                                    {{ $s1Candidates ?: '-' }}
-                                </span>
+                <div class="aps-steps">
+                    @foreach ($apsSteps as $step)
+                        <div class="aps-step aps-{{ $step['state'] }}">
+                            <div class="aps-dot"><i class="fa {{ $apsStepIcons[$step['state']] }}"></i></div>
+                            <div class="aps-label">{{ $apsStepLabels[$step['state']] }}</div>
+                            <div class="aps-name" @if ($step['hint']) title="{{ $step['hint'] }}" @endif>{{ $step['name'] }}</div>
+                            <span class="aps-role">{{ $step['role'] }}</span>
+                            @if ($step['date'])
+                                <div class="aps-date"><i class="fa fa-calendar"></i> {{ \Carbon\Carbon::parse($step['date'])->format('d M Y, h:i A') }}</div>
                             @endif
-                            <small style="font-size: 10px; color: #6c757d;">({{ $s1RoleName }})</small>
-                        </div>
-                        <div class="dash-line">______________________</div>
-                        <div class="approver-name mt-1">
-                            @if ($s1Log && $s1Log->action === 'rejected')
-                                <span class="text-danger">Rejected By</span>
-                            @elseif ($s1Log && $s1Log->action === 'reverted')
-                                <span class="text-warning">Reverted By</span>
-                            @else
-                                Approved By
-                            @endif
-                        </div>
-                    </div>
-
-                    {{-- Stage 2 Box (Head Office) --}}
-                    <div class="dash-item flex-fill">
-                        <div class="dash-value d-flex flex-column text-center">
-                            @if ($s2Log && isset($s2Log->user))
-                                <strong class="text-uppercase">{{ $s2Log->user->name }}</strong>
-                            @else
-                                <span style="font-size: 11px; font-weight: 600; text-transform: capitalize; color: #4b5563; line-height: 1.3;" title="Eligible Approvers: {{ $s2Candidates }}">
-                                    {{ $s2Candidates ?: '-' }}
-                                </span>
-                            @endif
-                            <small style="font-size: 10px; color: #6c757d;">(Head Office)</small>
-                        </div>
-                        <div class="dash-line">______________________</div>
-                        <div class="approver-name mt-1">
-                            @if ($s2Log && $s2Log->action === 'rejected')
-                                <span class="text-danger">Rejected By</span>
-                            @elseif ($s2Log && $s2Log->action === 'reverted')
-                                <span class="text-warning">Reverted By</span>
-                            @else
-                                Approved By
-                            @endif
-                        </div>
-                    </div>
-                @else
-                    @php
-                        // Group rows by role_id to avoid duplicate role displays
-                        $rowsByRole = $rows->sortBy('id')->groupBy('role_id');
-                    @endphp
-
-                    @foreach ($rowsByRole as $role_id => $roleRows)
-                        @php
-                            $role = $roleRows->first()->role; // Get the role from the first row
-                            $requiredCount = $roleRows->sum('required_count'); // Sum required counts for this role
-                            $logs = $model
-                                ->approvalLogs()
-                                ->where('role_id', $role_id)
-                                ->where('module_id', $module->id)
-                                ->where('approval_cycle', $cycle)
-                                ->with('user')
-                                ->get();
-
-                            $approvedLogs = $logs->whereIn('action', ['approved', 'partial_approved']);
-                            $rejectedLogs = $logs->where('action', 'rejected');
-                            $revertedLogs = $logs->where('action', 'reverted');
-                            $rejectedIDS = [];
-                            $eligibleNames = method_exists($model, 'getEligibleApproverNamesForRole')
-                                ? $model->getEligibleApproverNamesForRole($role)
-                                : '';
-                        @endphp
-
-                        <div class="dash-item flex-fill">
-                            <div class="dash-value d-flex flex-column text-center">
-                                @if ($approvedLogs->isNotEmpty())
-                                    @php
-                                        $approverNames = $approvedLogs->pluck('user.name')->filter()->unique()->join(', ');
-                                    @endphp
-                                    <strong class="text-uppercase">{{ $approverNames ?: ($approvedLogs->first()->user->name ?? 'N/A') }}</strong>
-                                @elseif ($rejectedLogs->isNotEmpty() && !in_array($rejectedLogs->first()->user->id, $rejectedIDS))
-                                    <strong class="text-uppercase text-danger">{{ $rejectedLogs->first()->user->name }}</strong>
-                                    @php
-                                        $rejectedIDS[] = $rejectedLogs->first()->user->id;
-                                    @endphp
-                                @else
-                                    <span style="font-size: 11px; font-weight: 600; text-transform: capitalize; color: #4b5563; line-height: 1.3;" title="Eligible Approvers: {{ $eligibleNames }}">
-                                        {{ $eligibleNames ?: '-' }}
-                                    </span>
-                                @endif
-                                <small style="font-size: 10px; color: #6c757d;">({{ $role->name }})</small>
-                            </div>
-                            <div class="dash-line">______________________</div>
-                            <div class="approver-name mt-1">
-                                @if ($approvedLogs->isNotEmpty())
-                                    Approved By
-                                @elseif ($rejectedLogs->isNotEmpty())
-                                    <span class="text-danger">Rejected By</span>
-                                @elseif ($revertedLogs->isNotEmpty())
-                                    <span class="text-warning">Reverted By</span>
-                                @else
-                                    Approved By
-                                @endif
-                            </div>
                         </div>
                     @endforeach
-                @endif
+                </div>
             </div>
-        </div>
-    @endforeach
+        @endforeach
 
     {{-- @php
 
@@ -268,179 +242,143 @@
         @endforeach --}}
 
         @if (!$readOnly && $model->canApprove() && !$userAlreadyActed && !$changesRequired)
-            <div class="row g-3 mx-auto">
-                <div class="col-md-8 mx-auto">
-                    <div class="action-form">
-                        @php
-                            $routeName = in_array(class_basename($model), ['PurchaseQuotationData', 'PurchaseQuotation'])
-                                ? 'approval.bulk_quotation_approval'
-                                : 'approval.approve';
-                        @endphp
+            <div class="aps-action">
+                @php
+                    $routeName = in_array(class_basename($model), ['PurchaseQuotationData', 'PurchaseQuotation'])
+                        ? 'approval.bulk_quotation_approval'
+                        : 'approval.approve';
+                @endphp
 
-                        <form id="ajaxSubmit" method="POST"
-                            action="{{ route($routeName, ['modelType' => class_basename($model), 'id' => $model->id]) }}">
+                <form id="ajaxSubmit" method="POST"
+                    action="{{ route($routeName, ['modelType' => class_basename($model), 'id' => $model->id]) }}">
 
-                            @csrf
-                            <input type="hidden" name="class" value="{{ class_basename($model) }}">
-                            <input type="hidden" name="mc" value="{{ $module->id }}">
-                            <input type="hidden" name="id" value="{{ $model->id }}">
-                            <input type="hidden" name="model_data_ids" id="model_data_ids">
-                            <input type="hidden" name="type" id="approvalTypeInput" value="">
-                            @if($listRefresh)
-                                <input type="hidden" id="listRefresh" value="{{ $listRefresh }}" />
-                            @endif
+                    @csrf
+                    <input type="hidden" name="class" value="{{ class_basename($model) }}">
+                    <input type="hidden" name="mc" value="{{ $module->id }}">
+                    <input type="hidden" name="id" value="{{ $model->id }}">
+                    <input type="hidden" name="model_data_ids" id="model_data_ids">
+                    <input type="hidden" name="type" id="approvalTypeInput" value="">
+                    @if($listRefresh)
+                        <input type="hidden" id="listRefresh" value="{{ $listRefresh }}" />
+                    @endif
 
-                            <div class="mb-3">
-                                <label for="comment" class="form-label fw-medium">Comment
-                                    <span class="text-danger">*</span></label>
-                                <textarea name="comments" id="comment" class="form-control" rows="3"
-                                    placeholder="Enter your remarks or observations..."></textarea>
-                            </div>
+                    <div class="aps-action-head"><i class="fa fa-gavel"></i> Your Decision</div>
 
-                            <div class="d-flex" style="gap: 8px">
-                                <button type="submit" id="approveSubmitBtn" style="display: none;"
-                                    formaction="{{ route('approval.approve', ['modelType' => class_basename($model), 'id' => $model->id]) }}">
-                                </button>
+                    <label for="comment" class="aps-field-label">Comment <span class="text-danger">*</span></label>
+                    <textarea name="comments" id="comment" class="form-control aps-textarea" rows="3"
+                        placeholder="Enter your remarks or observations..."></textarea>
 
-                                <button type="submit" id="rejectSubmitBtn" style="display: none;"
-                                    formaction="{{ route('approval.reject', ['modelType' => class_basename($model), 'id' => $model->id]) }}">
-                                </button>
+                    <div class="aps-btns">
+                        <button type="submit" id="approveSubmitBtn" style="display: none;"
+                            formaction="{{ route('approval.approve', ['modelType' => class_basename($model), 'id' => $model->id]) }}">
+                        </button>
 
-                                {{-- Buttons can be hidden per page via :hide-buttons="['reject']" --}}
-                                @unless (in_array('approve', $hideButtons))
-                                    <button type="button" class="btn btn-success w-50 fw-semibold"
-                                        onclick="confirmApproval('approve')">
-                                        <i class="fa fa-check me-2"></i>
-                                        Grant Approval
-                                    </button>
-                                @endunless
-                                @unless (in_array('revert', $hideButtons))
-                                    <button type="button" class="btn btn-primary w-50 fw-semibold"
-                                        onclick="confirmApproval('revert')">
-                                        <i class="fa fa-return me-2"></i>
-                                        Revert Request
-                                    </button>
-                                @endunless
-                                {{-- No decline for records that only approve / revert (e.g. Production Voucher) --}}
-                                @if (!in_array('reject', $hideButtons) && (!method_exists($model, 'approvalAllowsReject') || $model->approvalAllowsReject()))
-                                    <button type="button" class="btn btn-danger w-50 fw-semibold"
-                                        onclick="confirmApproval('reject')">
-                                        <i class="fa fa-times me-2"></i>
-                                        Decline Request
-                                    </button>
-                                @endif
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        @elseif(!$readOnly && $model->getApprovalStatus() === 'pending')
-            <div class="alert alert-info border-start border-info border-3">
-                <div class="d-flex align-items-center">
-                    <i class="fa  fa-info-circle me-3 text-info"></i>
-                    <div>
-                        @if ($changesRequired)
-                            <strong>Document Status:</strong> This document requires revisions. Please update
-                            the record and save your changes before resubmitting for approval.
-                        @elseif ($userAlreadyActed)
-                            <strong>Action Completed:</strong> You have already
-                            {{ $userAlreadyApproved ? 'granted approval for' : 'declined' }} this document.
-                        @elseif ($module->requires_sequential_approval)
-                            <strong>Workflow Status:</strong> This document is awaiting completion of
-                            prerequisite approval steps before your review.
-                        @else
-                            <strong>Access Restricted:</strong> You do not have the necessary permissions to
-                            approve this document.
+                        <button type="submit" id="rejectSubmitBtn" style="display: none;"
+                            formaction="{{ route('approval.reject', ['modelType' => class_basename($model), 'id' => $model->id]) }}">
+                        </button>
+
+                        {{-- Buttons can be hidden per page via :hide-buttons="['reject']" --}}
+                        @unless (in_array('approve', $hideButtons))
+                            <button type="button" class="btn aps-btn aps-btn-approve" onclick="confirmApproval('approve')">
+                                <i class="fa fa-check"></i> Grant Approval
+                            </button>
+                        @endunless
+                        @unless (in_array('revert', $hideButtons))
+                            <button type="button" class="btn aps-btn aps-btn-revert" onclick="confirmApproval('revert')">
+                                <i class="fa fa-undo"></i> Revert Request
+                            </button>
+                        @endunless
+                        {{-- No decline for records that only approve / revert (e.g. Production Voucher) --}}
+                        @if (!in_array('reject', $hideButtons) && (!method_exists($model, 'approvalAllowsReject') || $model->approvalAllowsReject()))
+                            <button type="button" class="btn aps-btn aps-btn-reject" onclick="confirmApproval('reject')">
+                                <i class="fa fa-times"></i> Decline Request
+                            </button>
                         @endif
                     </div>
+                </form>
+            </div>
+        @elseif(!$readOnly && $model->getApprovalStatus() === 'pending')
+            <div class="aps-note aps-note-info mb-0">
+                <div class="aps-note-ic"><i class="fa fa-info-circle"></i></div>
+                <div class="aps-note-text">
+                    @if ($changesRequired)
+                        <strong>Document Status:</strong> This document requires revisions. Please update
+                        the record and save your changes before resubmitting for approval.
+                    @elseif ($userAlreadyActed)
+                        <strong>Action Completed:</strong> You have already
+                        {{ $userAlreadyApproved ? 'granted approval for' : 'declined' }} this document.
+                    @elseif ($module->requires_sequential_approval)
+                        <strong>Workflow Status:</strong> This document is awaiting completion of
+                        prerequisite approval steps before your review.
+                    @else
+                        <strong>Access Restricted:</strong> You do not have the necessary permissions to
+                        approve this document.
+                    @endif
                 </div>
             </div>
         @endif
+    </div>
 
         <style>
-            .header-heading-sepration {
-                border-bottom: 2px solid #e9ecef;
-                padding-bottom: 10px;
-                margin-bottom: 20px;
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-            }
+            .aps-wrap{background:#fff;border:1px solid #e6e9f0;border-radius:12px;padding:18px 20px;margin:10px 0 20px;box-shadow:0 2px 10px rgba(30,41,59,.05)}
+            .aps-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:12px;margin-bottom:16px;border-bottom:1px solid #eef0f5}
+            .aps-title{font-size:15px;font-weight:700;color:#1e293b}
+            .aps-title i{color:#4a6cf7;margin-right:6px}
+            .aps-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:600}
+            .aps-pill-pending{background:#fff6e5;color:#b7791f}
+            .aps-pill-approved{background:#e7f8f1;color:#0f8a5f}
+            .aps-pill-rejected{background:#fdecec;color:#c53030}
+            .aps-pill-reverted{background:#eef1fe;color:#3b5bdb}
+            .aps-pill-partial{background:#e6f6fb;color:#0e7490}
 
-            .role-container {
-                margin-bottom: 25px;
-            }
+            .aps-note{display:flex;gap:12px;align-items:flex-start;border-radius:10px;padding:12px 14px;margin-bottom:16px;border-left:4px solid}
+            .aps-note-ic{font-size:18px;line-height:1.2}
+            .aps-note-title{font-weight:700;margin-bottom:2px}
+            .aps-note-by{font-size:12px;margin-bottom:2px}
+            .aps-note-text{font-size:13px;color:#334155}
+            .aps-note-primary{background:#eef1fe;border-color:#4a6cf7}.aps-note-primary .aps-note-ic{color:#4a6cf7}
+            .aps-note-warning{background:#fff8eb;border-color:#f59e0b}.aps-note-warning .aps-note-ic{color:#f59e0b}
+            .aps-note-info{background:#eaf6fb;border-color:#0ea5e9}.aps-note-info .aps-note-ic{color:#0ea5e9}
 
-            .role-title {
-                font-weight: 600;
-                color: #2c3e50;
-                margin-bottom: 15px;
-                font-size: 1.1rem;
-            }
+            .aps-cycle{display:inline-block;background:#f1f3f7;color:#64748b;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px;margin-bottom:12px}
+            .aps-steps{display:flex;margin-bottom:6px}
+            .aps-step{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;position:relative;padding:0 8px 8px}
+            .aps-step:not(:last-child)::after{content:'';position:absolute;top:19px;left:calc(50% + 24px);right:calc(-50% + 24px);height:3px;border-radius:2px;background:#e2e8f0}
+            .aps-step.aps-done:not(:last-child)::after,.aps-step.aps-approved:not(:last-child)::after{background:#10b981}
+            .aps-dot{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;margin-bottom:8px;border:3px solid #fff;box-shadow:0 0 0 2px currentColor}
+            .aps-done .aps-dot{background:#4a6cf7;color:#fff;box-shadow:0 0 0 2px #4a6cf7}
+            .aps-approved .aps-dot{background:#10b981;color:#fff;box-shadow:0 0 0 2px #10b981}
+            .aps-rejected .aps-dot{background:#ef4444;color:#fff;box-shadow:0 0 0 2px #ef4444}
+            .aps-reverted .aps-dot{background:#f59e0b;color:#fff;box-shadow:0 0 0 2px #f59e0b}
+            .aps-pending .aps-dot{background:#f8fafc;color:#94a3b8;box-shadow:0 0 0 2px #cbd5e1}
+            .aps-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#64748b}
+            .aps-approved .aps-label{color:#0f8a5f}.aps-rejected .aps-label{color:#c53030}.aps-reverted .aps-label{color:#b7791f}.aps-done .aps-label{color:#3b5bdb}
+            .aps-name{font-size:13px;font-weight:700;color:#1e293b;text-transform:uppercase;margin-top:3px;word-break:break-word}
+            .aps-pending .aps-name{font-size:12px;font-weight:600;color:#64748b;text-transform:capitalize}
+            .aps-role{display:inline-block;margin-top:4px;background:#f1f3f7;color:#475569;font-size:11px;padding:2px 8px;border-radius:10px}
+            .aps-date{font-size:11px;color:#94a3b8;margin-top:4px}
 
-            .dash-container {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 15px;
-                margin-bottom: 10px;
-            }
-
-            .dash-item {
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                min-width: 150px;
-            }
-
-            .dash-line {
-                font-size: 16px;
-                color: #6c757d;
-                margin-bottom: 5px;
-                font-family: monospace;
-                line-height: 0px
-            }
-
-            .approver-name {
-                font-size: 14px;
-                color: #495057;
-                text-align: center;
-                min-height: 20px;
-            }
-
-            .action-form {
-                background: #ffffff;
-                border: 1px solid #e9ecef;
-                border-radius: 8px;
-                padding: 24px;
-                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-                margin-bottom: 20px;
-            }
-
-            .approval-cycle-section {
-                /* border: 1px solid #e9ecef;
-                                border-radius: 8px;
-                                padding: 15px;
-                                background-color: #f8f9fa; */
-            }
-
-            .cycle-header {
-                padding-bottom: 10px;
-                border-bottom: 1px solid #dee2e6;
-            }
+            .aps-action{border-top:1px dashed #e2e8f0;margin-top:14px;padding-top:16px}
+            .aps-action-head{font-size:14px;font-weight:700;color:#1e293b;margin-bottom:10px}
+            .aps-action-head i{color:#4a6cf7;margin-right:6px}
+            .aps-field-label{font-size:12px;font-weight:600;color:#475569;margin-bottom:5px}
+            .aps-textarea{border-radius:8px;border-color:#dbe1ea;resize:vertical}
+            .aps-textarea:focus{border-color:#4a6cf7;box-shadow:0 0 0 3px rgba(74,108,247,.12)}
+            .aps-btns{display:flex;gap:10px;margin-top:14px}
+            .aps-btn{flex:1 1 0;border-radius:8px;padding:10px 12px;font-weight:600;color:#fff;border:0;transition:transform .12s,box-shadow .12s}
+            .aps-btn i{margin-right:6px}
+            .aps-btn:hover{color:#fff;transform:translateY(-1px);box-shadow:0 6px 14px rgba(30,41,59,.15)}
+            .aps-btn-approve{background:#10b981}.aps-btn-approve:hover{background:#0ea371}
+            .aps-btn-revert{background:#4a6cf7}.aps-btn-revert:hover{background:#3b5bdb}
+            .aps-btn-reject{background:#ef4444}.aps-btn-reject:hover{background:#dc2626}
 
             @media (max-width: 768px) {
-                .dash-container {
-                    flex-direction: column;
-                    gap: 10px;
-                }
-
-                .dash-item {
-                    width: 100%;
-                }
-
-                .action-form {
-                    padding: 18px;
-                }
+                .aps-wrap{padding:14px}
+                .aps-steps{flex-direction:column;gap:6px}
+                .aps-step{flex-direction:row;flex-wrap:wrap;align-items:center;text-align:left;gap:4px 10px;padding:0 0 10px}
+                .aps-step:not(:last-child)::after{display:none}
+                .aps-dot{margin-bottom:0}
+                .aps-btns{flex-direction:column}
             }
         </style>
 @endif

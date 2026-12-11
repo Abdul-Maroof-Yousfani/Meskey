@@ -31,7 +31,12 @@ class CustomerController extends Controller
      */
     public function index()
     {
-        return view('management.master.customer.index');
+        $locations = CompanyLocation::where('status', 'active')
+            ->when(request('company_id'), fn ($q) => $q->where('company_id', request('company_id')))
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        return view('management.master.customer.index', compact('locations'));
     }
 
     /**
@@ -54,6 +59,24 @@ class CustomerController extends Controller
                                 ->orWhere('name', 'like', $searchTerm);
                         });
                 });
+            })
+            ->when($request->filled('type'), fn ($q) => $q->where('type', $request->type))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
+            // Location ids are stored as a JSON array of strings
+            ->when($request->filled('location_id'), fn ($q) => $q->whereJsonContains('company_location_ids', (string) $request->location_id))
+            ->when($request->filled('daterange'), function ($q) use ($request) {
+                $dates = explode(' - ', $request->daterange);
+                if (count($dates) !== 2) {
+                    return $q;
+                }
+                try {
+                    $start = \Carbon\Carbon::createFromFormat('m/d/Y', trim($dates[0]))->format('Y-m-d');
+                    $end = \Carbon\Carbon::createFromFormat('m/d/Y', trim($dates[1]))->format('Y-m-d');
+                } catch (\Throwable $e) {
+                    return $q;
+                }
+
+                return $q->whereDate('created_at', '>=', $start)->whereDate('created_at', '<=', $end);
             })
             ->where('company_id', $request->company_id)
             ->latest()

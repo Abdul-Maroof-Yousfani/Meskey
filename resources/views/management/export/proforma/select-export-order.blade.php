@@ -117,12 +117,11 @@
                                 </td>
                                 <td class="text-center">
                                     <div class="se-act">
-                                        @canAccess('export-order-show')
+                                        @canAccess('create-proforma')
                                         <a class="v" title="Show Export Order"
                                             onclick="openModal(this,'{{ route('export-order.show', $export->id) }}','Show Export Order',false,'90%')">
                                             <i class="ft-eye"></i></a>
-                                        @endcanAccess
-                                        @canAccess('create-proforma')
+
                                         <a class="c" title="Create Proforma"
                                             onclick="openModal(this,'{{ route('proforma.create', $export->id) }}','Create Proforma',false,'90%')">
                                             <i class="ft-plus mr-1"></i> Proforma</a>

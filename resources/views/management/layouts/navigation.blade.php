@@ -1116,7 +1116,7 @@
                     </li>
                     @endcanAccess
 
-                    {{-- @canAccess('quotation') --}}
+                    @canAccess('export-quotation')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('quotation.index') }}"
                             onclick="loadPageContent('{{ route('quotation.index') }}')" data-toggle="dropdown"><i
@@ -1124,10 +1124,10 @@
                             <span data-i18n="Task Board">Quotation</span>
                         </a>
                     </li>
-                    {{-- @endcanAccess --}}
+                    @endcanAccess
 
 
-                    <!-- @canAccess('export-sauda') -->
+                    @canAccess('export-sauda')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('export-soda-field.index') }}"
                             onclick="loadPageContent('{{ route('export-soda-field.index') }}')"
@@ -1135,28 +1135,28 @@
                             <span data-i18n="Task Board">Export Sauda</span>
                         </a>
                     </li>
-                    <!-- @endcanAccess -->
+                    @endcanAccess
 
 
-                    {{-- @canAccess('export-order') --}}
+                    @canAccess('export-order')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('export-order.index') }}"
                             onclick="loadPageContent('{{ route('export-order.index') }}')" data-toggle="dropdown"><i
                                 class="ft-arrow-right submenu-icon"></i><span data-i18n="Extended">Export
                                 Order</span></a>
                     </li>
-                    {{-- @endcanAccess --}}
+                    @endcanAccess
 
-                    {{-- @canAccess('export-filing') --}}
+                    @canAccess('export-filing')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('export-filing.index') }}"
                             onclick="loadPageContent('{{ route('export-filing.index') }}')" data-toggle="dropdown"><i
                                 class="ft-arrow-right submenu-icon"></i><span data-i18n="Extended">Filing
                                 Documents</span></a>
                     </li>
-                    {{-- @endcanAccess --}}
+                    @endcanAccess
 
-                    <!-- @canAccess('proforma') -->
+                    @canAccess('export-proforma')
                     <li data-menu="">
                         <a class="dropdown-item d-flex align-items-center" href="{{ route('proforma.index') }}"
                             onclick="loadPageContent('{{ route('proforma.index') }}')" data-toggle="dropdown">
@@ -1164,15 +1164,15 @@
                             <span data-i18n="Extended">Proforma</span>
                         </a>
                     </li>
-                    <!-- @endcanAccess -->
+                    @endcanAccess
 
-                    <!-- @canAccess('export-form-e') -->
+                    @canAccess('export-form-e')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('export-form-e.index') }}"
                             onclick="loadPageContent('{{ route('export-form-e.index') }}')" data-toggle="dropdown"><i
                                 class="ft-arrow-right submenu-icon"></i><span data-i18n="Extended">Form-E</span></a>
                     </li>
-                    <!-- @endcanAccess -->
+                    @endcanAccess
 
                     @if(\App\Models\Sales\PaymentIntimation::canBeViewed(\App\Models\Sales\PaymentIntimation::TYPE_EXPORT))
                         <li data-menu=""><a class="dropdown-item d-flex align-items-center"
@@ -1183,7 +1183,7 @@
                         </li>
                     @endif
 
-                    {{-- @canAccess('export-delivery-order') --}}
+                    @canAccess('export-delivery-order')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('export-delivery-order.index') }}"
                             onclick="loadPageContent('{{ route('export-delivery-order.index') }}')"
@@ -1191,7 +1191,7 @@
                                 data-i18n="Extended">Delivery
                                 Order</span></a>
                     </li>
-                    {{-- @endcanAccess --}}
+                    @endcanAccess
 
                     @canAccess('export-loading-program')
                     <li class="dropdown dropdown-submenu" data-menu="dropdown-submenu"><a
@@ -1199,104 +1199,132 @@
                             data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
                                 data-i18n="Bootstrap Tables">Loading Program</span></a>
                         <ul class="dropdown-menu">
+                            @canAccess('export-loading-program-manage')
                             <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                                     href="{{ route('export-loading-program.index') }}"
                                     onclick="loadPageContent('{{ route('export-loading-program.index') }}')"
                                     data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
                                         data-i18n="Extended">Loading Program</span></a>
                             </li>
+                            @endcanAccess
+                            @canAccess('export-loading-program-pending')
                             <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                                     href="{{ route('export-loading-program-complete.index') }}"
                                     onclick="loadPageContent('{{ route('export-loading-program-complete.index') }}')"
                                     data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
                                         data-i18n="Extended">Pending Loading Program</span></a>
                             </li>
+                            @endcanAccess
                         </ul>
                     </li>
                     @endcanAccess
 
+                    @canAccess('export-loading-program-qc')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('export-qc.index') }}"
                             onclick="loadPageContent('{{ route('export-qc.index') }}')" data-toggle="dropdown"><i
                                 class="ft-arrow-right submenu-icon"></i><span data-i18n="Extended">QC</span></a>
                     </li>
+                    @endcanAccess
 
+                    @canAccess('export-loading-program-first-weighbridge')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('export-first-weighbridge.index') }}"
                             onclick="loadPageContent('{{ route('export-first-weighbridge.index') }}')"
                             data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
                                 data-i18n="Extended">First Weighbridge</span></a>
                     </li>
+                    @endcanAccess
 
+                    @canAccess('export-loading-program-loading-slip')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('export-loading-slip.index') }}"
                             onclick="loadPageContent('{{ route('export-loading-slip.index') }}')"
                             data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
                                 data-i18n="Extended">Loading Slip</span></a>
                     </li>
+                    @endcanAccess
 
+                    @canAccess('export-loading-program-outer-items')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('export-outer-item.index') }}"
                             onclick="loadPageContent('{{ route('export-outer-item.index') }}')"
                             data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
                                 data-i18n="Extended">Outer Items</span></a>
                     </li>
+                    @endcanAccess
 
+                    @canAccess('export-loading-program-dispatch-qc')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('export-dispatch-qc.index') }}"
                             onclick="loadPageContent('{{ route('export-dispatch-qc.index') }}')"
                             data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
                                 data-i18n="Extended">Dispatch QC</span></a>
                     </li>
+                    @endcanAccess
 
+                    @canAccess('export-loading-program-second-weighbridge')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('export-second-weighbridge.index') }}"
                             onclick="loadPageContent('{{ route('export-second-weighbridge.index') }}')"
                             data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
                                 data-i18n="Extended">Second Weighbridge</span></a>
                     </li>
+                    @endcanAccess
 
+                    @canAccess('export-delivery-challan')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('export-delivery-challan.index') }}"
                             onclick="loadPageContent('{{ route('export-delivery-challan.index') }}')"
                             data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
                                 data-i18n="Extended">Delivery Challan</span></a>
                     </li>
+                    @endcanAccess
 
+                    @canAccess('export-order-addendum')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('export-order-addendum.index') }}"
                             onclick="loadPageContent('{{ route('export-order-addendum.index') }}')"
                             data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
                                 data-i18n="Extended">Addendum</span></a>
                     </li>
+                    @endcanAccess
 
+                    @canAccess('export-bill-of-lading')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('bill-of-lading.index') }}"
                             onclick="loadPageContent('{{ route('bill-of-lading.index') }}')" data-toggle="dropdown"><i
                                 class="ft-arrow-right submenu-icon"></i><span data-i18n="Extended">Bill Of
                                 Lading</span></a>
                     </li>
+                    @endcanAccess
 
+                    @canAccess('export-commercial-invoice')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('commercial-invoice.index') }}"
                             onclick="loadPageContent('{{ route('commercial-invoice.index') }}')"
                             data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
                                 data-i18n="Extended">Commercial Invoice</span></a>
                     </li>
+                    @endcanAccess
 
+                    @canAccess('export-packing-list')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('packing-list.index') }}"
                             onclick="loadPageContent('{{ route('packing-list.index') }}')" data-toggle="dropdown"><i
                                 class="ft-arrow-right submenu-icon"></i><span data-i18n="Extended">Packing
                                 List</span></a>
                     </li>
+                    @endcanAccess
 
+                    @canAccess('export-shipment-advise')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('shipment-advise.index') }}"
                             onclick="loadPageContent('{{ route('shipment-advise.index') }}')" data-toggle="dropdown"><i
                                 class="ft-arrow-right submenu-icon"></i><span data-i18n="Extended">Shipment
                                 Advise</span></a>
                     </li>
+                    @endcanAccess
                 </ul>
 
             </li>

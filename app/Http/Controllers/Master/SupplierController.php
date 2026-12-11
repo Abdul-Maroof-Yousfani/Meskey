@@ -28,7 +28,12 @@ class SupplierController extends Controller
      */
     public function index()
     {
-        return view('management.master.supplier.index');
+        $locations = CompanyLocation::where('status', 'active')
+            ->when(request('company_id'), fn ($q) => $q->where('company_id', request('company_id')))
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        return view('management.master.supplier.index', compact('locations'));
     }
 
     /**
@@ -39,11 +44,34 @@ class SupplierController extends Controller
         $Suppliers = Supplier::when($request->filled('search'), function ($q) use ($request) {
             $searchTerm = '%' . $request->search . '%';
 
+            // Grouped so the company scope below still applies
             return $q->where(function ($sq) use ($searchTerm) {
                 $sq->where('name', 'like', $searchTerm)
-                    ->orWhere('company_name', 'like', $searchTerm);
-            })->orWhere("owner_name", "like", $searchTerm);
+                    ->orWhere('company_name', 'like', $searchTerm)
+                    ->orWhere('owner_name', 'like', $searchTerm)
+                    ->orWhere('unique_no', 'like', $searchTerm);
+            });
         })
+            ->when($request->filled('type'), fn ($q) => $q->where('type', $request->type))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
+            ->when($request->filled('gate_buying'), fn ($q) => $q->where('is_gate_buying_supplier', $request->gate_buying))
+            ->when($request->filled('defaulter'), fn ($q) => $q->where('defaulter', (int) $request->defaulter))
+            // Location ids are stored as a JSON array of strings
+            ->when($request->filled('location_id'), fn ($q) => $q->whereJsonContains('company_location_ids', (string) $request->location_id))
+            ->when($request->filled('daterange'), function ($q) use ($request) {
+                $dates = explode(' - ', $request->daterange);
+                if (count($dates) !== 2) {
+                    return $q;
+                }
+                try {
+                    $start = \Carbon\Carbon::createFromFormat('m/d/Y', trim($dates[0]))->format('Y-m-d');
+                    $end = \Carbon\Carbon::createFromFormat('m/d/Y', trim($dates[1]))->format('Y-m-d');
+                } catch (\Throwable $e) {
+                    return $q;
+                }
+
+                return $q->whereDate('created_at', '>=', $start)->whereDate('created_at', '<=', $end);
+            })
             ->where('company_id', $request->company_id)
             ->latest()
             ->paginate(request('per_page', 25));

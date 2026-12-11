@@ -1136,6 +1136,9 @@
         // Initialize Location Dropdowns for Edit Mode
         $('.location-select, .arrival-select, .storage-select').select2({ width: '100%' });
 
+        // Logistics & Shipment dropdowns
+        $('#transporter_id, #c_agent, #fumigation_by, #inspection_by, #phyto_certificate').select2({ width: '100%' });
+
         if ($('#locationRows tr.location-row').length > 1) {
             $('.remove-location-row').show();
         } else {

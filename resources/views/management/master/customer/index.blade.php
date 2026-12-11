@@ -3,6 +3,21 @@
     Customers
 @endsection
 @section('content')
+    <style>
+        .cu-filters{display:flex;align-items:flex-end;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin:4px 0}
+        .cu-field{display:flex;flex-direction:column;width:160px}
+        .cu-field label{font-size:12px;font-weight:600;color:#64748b;margin-bottom:4px}
+        .cu-field .form-control{height:38px;margin:0;border-radius:8px}
+        .cu-date{width:210px}
+        .cu-search-field{width:280px}
+        .cu-reset-field{width:auto}
+        .cu-search{display:flex;align-items:stretch;height:38px;border:1px solid #d9dee7;border-radius:8px;background:#fff;overflow:hidden}
+        .cu-search:focus-within{border-color:#4a6cf7}
+        .cu-search .cu-search-ic{display:flex;align-items:center;justify-content:center;width:38px;flex-shrink:0;color:#9aa4b5;background:#f8fafc;border-right:1px solid #eef0f4}
+        .cu-search .form-control{border:0 !important;box-shadow:none !important;border-radius:0;height:36px;padding-left:10px !important;flex:1;min-width:0}
+        .cu-reset{height:38px;border-radius:8px;margin:0;white-space:nowrap}
+        @media (max-width:767px){.cu-field,.cu-date,.cu-search-field{width:100%}.cu-reset-field{width:100%}.cu-reset{width:100%}}
+    </style>
     <div class="content-wrapper">
 
         <section id="extended">
@@ -30,19 +45,52 @@
                 <div class="col-12">
                     <div class="card">
                         <div class="card-header">
-                            <form id="filterForm" class="form">
-                                <div class="row ">
-                                    <div class="col-md-12 my-1 ">
-                                        <div class="row justify-content-end text-right">
-                                            <div class="col-md-2">
-                                                <label for="customers" class="form-label">Search</label>
-                                                <input type="hidden" name="page" value="{{ request('page', 1) }}">
-                                                <input type="hidden" name="per_page" value="{{ request('per_page', 25) }}">
-                                                <input type="text" class="form-control" id="search"
-                                                    placeholder="Search here" name="search"
-                                                    value="{{ request('search', '') }}">
-                                            </div>
+                            <form id="filterForm" class="form" onsubmit="return false;">
+                                <input type="hidden" name="page" value="{{ request('page', 1) }}">
+                                <input type="hidden" name="per_page" value="{{ request('per_page', 25) }}">
+                                <div class="cu-filters">
+                                    <div class="cu-field">
+                                        <label>Type</label>
+                                        <select name="type" id="cuType" class="form-control">
+                                            <option value="">All Types</option>
+                                            <option value="local" @selected(request('type') === 'local')>Local</option>
+                                            <option value="international" @selected(request('type') === 'international')>International</option>
+                                        </select>
+                                    </div>
+                                    <div class="cu-field">
+                                        <label>Status</label>
+                                        <select name="status" id="cuStatus" class="form-control">
+                                            <option value="">All Status</option>
+                                            <option value="active" @selected(request('status') === 'active')>Active</option>
+                                            <option value="inactive" @selected(request('status') === 'inactive')>Inactive</option>
+                                        </select>
+                                    </div>
+                                    <div class="cu-field">
+                                        <label>Location</label>
+                                        <select name="location_id" id="cuLocation" class="form-control">
+                                            <option value="">All Locations</option>
+                                            @foreach ($locations as $location)
+                                                <option value="{{ $location->id }}" @selected((string) request('location_id') === (string) $location->id)>{{ $location->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="cu-field cu-date">
+                                        <label>Created Date</label>
+                                        <input type="text" name="daterange" id="cuDaterange" class="form-control"
+                                            placeholder="All dates" autocomplete="off" value="{{ request('daterange', '') }}">
+                                    </div>
+                                    <div class="cu-field cu-search-field">
+                                        <label>Search</label>
+                                        <div class="cu-search">
+                                            <span class="cu-search-ic"><i class="ft-search"></i></span>
+                                            <input type="text" class="form-control" id="search" name="search"
+                                                placeholder="Name, company, code, account" value="{{ request('search', '') }}">
                                         </div>
+                                    </div>
+                                    <div class="cu-field cu-reset-field">
+                                        <button type="button" id="cuReset" class="btn btn-outline-secondary cu-reset" title="Clear filters">
+                                            <i class="ft-rotate-ccw"></i> Reset
+                                        </button>
                                     </div>
                                 </div>
                             </form>
@@ -82,6 +130,21 @@
     <script>
         $(document).ready(function () {
             filterationCommon(`{{ route('get.customer') }}`)
+
+            // Date range "Clear": reload the list without the date filter
+            $('#cuDaterange').on('cancel.daterangepicker', function () {
+                $(this).val('').data('fcLastVal', null).trigger('keyup');
+            });
+
+            // Reset all filters and reload from page 1
+            $('#cuReset').on('click', function () {
+                $('#cuType, #cuStatus, #cuLocation').val('');
+                $('#cuDaterange, #search').val('');
+                $('#filterForm').find('input, select').each(function () {
+                    $(this).data('fcLastVal', $(this).val());
+                });
+                $('#cuType').trigger('change');
+            });
         });
     </script>
 @endsection

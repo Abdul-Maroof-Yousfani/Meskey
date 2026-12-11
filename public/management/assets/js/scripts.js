@@ -3203,3 +3203,159 @@ $(document).ready(function () {
     });
 })(window.jQuery);
 /* ===== END: Drawer / modal scroll guard ===== */
+/* ===== START: Date input "Today" button ===== */
+// Always-visible "Today" button inside every date input + Ctrl+Alt shortcuts. Skips readonly/disabled and data-no-today.
+(function ($) {
+    if (!$) return;
+
+    var SELECTOR = 'input[type="date"], input[type="datetime-local"]';
+    var ICON_SPACE = 34;            // native calendar icon area
+    var TEXT_SPACE = { 'date': 105, 'datetime-local': 185 };
+    var FULL_W = 64, ICON_W = 24;
+    var inputs = [];
+    var queued = false;
+
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+    // Local date (not UTC) so late-night entries keep the right day; offset in days
+    function dateValue(el, offset) {
+        var d = new Date();
+        d.setDate(d.getDate() + (offset || 0));
+        var v = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+        if (el.type === 'datetime-local') v += 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+        return v;
+    }
+
+    function isEligible(el, offset) {
+        if (el.readOnly || el.disabled || el.hasAttribute('data-no-today')) return false;
+        var day = dateValue(el, offset).slice(0, 10);
+        if (el.min && day < el.min.slice(0, 10)) return false;
+        if (el.max && day > el.max.slice(0, 10)) return false;
+        return true;
+    }
+
+    function setDate(el, offset) {
+        if (!isEligible(el, offset)) return;
+        el.value = dateValue(el, offset);
+        // Native events so jQuery, inline and addEventListener handlers all run
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    $('<style>').text(
+        '.date-today-btn{position:absolute;z-index:3;display:none;margin:0;padding:0 8px;height:22px;font-size:11px;' +
+        'font-weight:600;line-height:20px;color:#2f5bd3;background:#eef3ff;border:1px solid #c7d6fb;border-radius:11px;' +
+        'cursor:pointer;white-space:nowrap}' +
+        '.date-today-btn.compact{padding:0;width:22px;text-align:center}' +
+        '.date-today-btn:hover{background:#2f5bd3;color:#fff;border-color:#2f5bd3}'
+    ).appendTo('head');
+
+    function attach(el) {
+        if (el._todayBtn || el.hasAttribute('data-no-today')) return;
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'date-today-btn';
+        btn.tabIndex = -1;
+        btn.title = 'Today';
+        btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            setDate(el, 0);
+        });
+        el.parentNode.insertBefore(btn, el.nextSibling);
+        el._todayBtn = btn;
+        inputs.push(el);
+        if (window.ResizeObserver) {
+            new ResizeObserver(queueLayout).observe(el);
+        }
+    }
+
+    function layout(el) {
+        var btn = el._todayBtn;
+        var w = el.offsetWidth, h = el.offsetHeight;
+        var free = w - ICON_SPACE - (TEXT_SPACE[el.type] || 105);
+        var mode = !w || !h || !isEligible(el) ? '' : (free >= FULL_W ? 'full' : (free >= ICON_W ? 'compact' : ''));
+
+        if (!mode) { if (btn.style.display !== 'none') btn.style.display = 'none'; return; }
+
+        if (btn.getAttribute('data-mode') !== mode) {
+            btn.setAttribute('data-mode', mode);
+            btn.classList.toggle('compact', mode === 'compact');
+            btn.innerHTML = mode === 'full' ? '<i class="fa fa-calendar-check-o"></i> Today' : '<i class="fa fa-calendar-check-o"></i>';
+        }
+        btn.style.display = 'block';
+
+        // Measure from the button's own origin so any containing block works
+        btn.style.top = '0px';
+        btn.style.left = '0px';
+        var o = btn.getBoundingClientRect();
+        var r = el.getBoundingClientRect();
+        btn.style.top = Math.round(r.top - o.top + (r.height - o.height) / 2) + 'px';
+        btn.style.left = Math.round(r.right - o.left - o.width - ICON_SPACE) + 'px';
+    }
+
+    function layoutAll() {
+        queued = false;
+        $(SELECTOR).each(function () { attach(this); });
+        inputs = inputs.filter(function (el) {
+            if (document.documentElement.contains(el)) return true;
+            if (el._todayBtn && el._todayBtn.parentNode) el._todayBtn.parentNode.removeChild(el._todayBtn);
+            return false;
+        });
+        inputs.forEach(layout);
+    }
+
+    function queueLayout() {
+        if (queued) return;
+        queued = true;
+        (window.requestAnimationFrame || setTimeout)(layoutAll);
+    }
+
+    // AJAX forms, tabs, drawers: re-check when the DOM changes
+    if (window.MutationObserver) {
+        new MutationObserver(function (list) {
+            for (var i = 0; i < list.length; i++) {
+                var t = list[i].target;
+                if (t && t.classList && t.classList.contains('date-today-btn')) continue;
+                queueLayout();
+                return;
+            }
+        }).observe(document.documentElement, {
+            childList: true, subtree: true, attributes: true,
+            attributeFilter: ['class', 'style', 'readonly', 'disabled', 'min', 'max']
+        });
+    }
+    // Shortcuts on a focused date input: Ctrl+Alt+T today, +Y yesterday, +M tomorrow,
+    // +number N days ahead (keep Ctrl+Alt held to type more digits, e.g. 1 then 5 = 15)
+    var digits = '', digitsAt = 0;
+    $(document).on('keydown', SELECTOR, function (e) {
+        if (!e.ctrlKey || !e.altKey || e.shiftKey || e.metaKey) return;
+        var code = e.originalEvent ? e.originalEvent.code : e.code;
+        var offset = null;
+
+        if (code === 'KeyT') offset = 0;
+        else if (code === 'KeyY') offset = -1;
+        else if (code === 'KeyM') offset = 1;
+        else {
+            var m = /^(?:Digit|Numpad)(\d)$/.exec(code || '');
+            if (m) {
+                digits = (Date.now() - digitsAt < 1000 ? digits : '') + m[1];
+                digits = digits.slice(-3);
+                digitsAt = Date.now();
+                offset = parseInt(digits, 10);
+            }
+        }
+        if (offset === null) return;
+        e.preventDefault();
+        setDate(this, offset);
+    });
+    $(document).on('keyup', SELECTOR, function (e) {
+        if (e.key === 'Control' || e.key === 'Alt') digits = '';
+    });
+
+    $(window).on('resize load', queueLayout);
+    $(document).on('shown.bs.modal shown.bs.tab shown.bs.collapse', queueLayout);
+    $(queueLayout);
+})(window.jQuery);
+/* ===== END: Date input "Today" button ===== */
