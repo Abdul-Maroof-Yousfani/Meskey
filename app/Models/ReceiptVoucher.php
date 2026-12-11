@@ -212,6 +212,12 @@ class ReceiptVoucher extends Model
         return $this->hasMany(ReceiptVoucherBankDetail::class, 'receipt_voucher_id');
     }
 
+    /** Ledger entries carry the RV's own date, not the day it was approved / posted. */
+    public function ledgerDate(): string
+    {
+        return ($this->rv_date ?: now())->format('Y-m-d');
+    }
+
     protected function onApprovalComplete()
     {
         $module = $this->getApprovalModule();
@@ -235,6 +241,7 @@ class ReceiptVoucher extends Model
                     "debit",
                     "no",
                     [
+                        "voucher_date" => $this->ledgerDate(),
                         "purpose" => $purpose,
                         "payment_against" => $this->unique_no,
                         "counter_account_id" => $customerAccountId,
@@ -252,6 +259,7 @@ class ReceiptVoucher extends Model
                         "credit",
                         "no",
                         [
+                            "voucher_date" => $this->ledgerDate(),
                             "purpose" => $purpose,
                             "payment_against" => $this->unique_no,
                             "counter_account_id" => $detail->account_id,
@@ -273,6 +281,7 @@ class ReceiptVoucher extends Model
                 "debit",
                 "no",
                 [
+                    "voucher_date" => $this->ledgerDate(),
                     "purpose" => $purpose,
                     "payment_against" => $this->unique_no,
                     "counter_account_id" => $customerAccountId,
@@ -289,6 +298,7 @@ class ReceiptVoucher extends Model
                     "credit",
                     "no",
                     [
+                        "voucher_date" => $this->ledgerDate(),
                         "purpose" => $purpose,
                         "payment_against" => $this->unique_no,
                         "counter_account_id" => $this->account_id,

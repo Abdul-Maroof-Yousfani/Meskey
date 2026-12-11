@@ -85,6 +85,7 @@ class ReceiptVoucherController extends Controller
                     'credit',
                     'no',
                     [
+                        'voucher_date' => $receipt_voucher->ledgerDate(),
                         'counter_account_id' => $request->account_id,
                     ]
                 );
@@ -111,6 +112,7 @@ class ReceiptVoucherController extends Controller
                 $receipt_voucher->unique_no,
                 'debit',
                 'no',
+                ['voucher_date' => $receipt_voucher->ledgerDate()]
             );
 
             $receipt_voucher->update(['total_amount' => $amount]);
@@ -598,6 +600,7 @@ class ReceiptVoucherController extends Controller
                     'debit',
                     'no',
                     [
+                        'voucher_date' => $receiptVoucher->ledgerDate(),
                         'purpose' => $purpose,
                         'payment_against' => $unique_no,
                         'counter_account_id' => $item_account_id,
@@ -614,6 +617,7 @@ class ReceiptVoucherController extends Controller
                     'credit',
                     'no',
                     [
+                        'voucher_date' => $receiptVoucher->ledgerDate(),
                         'purpose' => $purpose,
                         'payment_against' => $unique_no,
                         'counter_account_id' => $main_account_id,
