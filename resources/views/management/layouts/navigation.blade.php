@@ -686,6 +686,27 @@
                         </a>
                     </li>
                     @endcanAccess
+                    <li class="dropdown dropdown-submenu" data-menu="dropdown-submenu"><a
+                            class="dropdown-item d-flex align-items-center dropdown-toggle" href="javascript:;"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                data-i18n="Forward Booking">Forward Booking</span></a>
+                        <ul class="dropdown-menu">
+                            <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('forward-booking.index') }}"
+                                    onclick="loadPageContent('{{ route('forward-booking.index') }}')"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Booking Form">Booking Form</span>
+                                </a>
+                            </li>
+                            <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('forward-booking.realization.index') }}"
+                                    onclick="loadPageContent('{{ route('forward-booking.realization.index') }}')"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Booking Realization">Booking Realization</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
                     @canAccess('payment-voucher')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('payment-voucher.index') }}"
@@ -1929,6 +1950,16 @@
                             onclick="loadPageContent('{{ route('pay-type.index') }}')" data-toggle="dropdown"><i
                                 class="ft-arrow-right submenu-icon"></i>
                             <span data-i18n="Task Board">Manage Pay Types</span>
+                        </a>
+                    </li>
+                    @endcanAccess
+
+                    @canAccess('currency')
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('currency.index') }}"
+                            onclick="loadPageContent('{{ route('currency.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i>
+                            <span data-i18n="Task Board">Manage Currency</span>
                         </a>
                     </li>
                     @endcanAccess

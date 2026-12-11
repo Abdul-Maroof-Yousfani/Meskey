@@ -17,6 +17,7 @@
                     'id' => $savedFormE->id,
                     'text' => $savedFormE->form_e_no ?: ('Form-E #' . $savedFormE->id),
                     'currency' => $savedCurrency ? ($savedCurrency->currency_code ?: $savedCurrency->currency_name) : null,
+                    'bank_id' => \App\Http\Controllers\Export\PaymentIntimationController::formEBankId($savedFormE),
                 ]);
             }
         }
@@ -48,7 +49,7 @@
                         <select name="form_e_ids[]" id="form_e_ids" class="form-control select2" style="width: 100%" multiple
                             data-placeholder="Select Form-E" required>
                             @foreach ($formEOptions as $option)
-                                <option value="{{ $option['id'] }}" data-currency="{{ $option['currency'] ?? '' }}" {{ in_array((int) $option['id'], $selectedFormEIds, true) ? 'selected' : '' }}>{{ $option['text'] }}</option>
+                                <option value="{{ $option['id'] }}" data-currency="{{ $option['currency'] ?? '' }}" data-bank-id="{{ $option['bank_id'] ?? '' }}" {{ in_array((int) $option['id'], $selectedFormEIds, true) ? 'selected' : '' }}>{{ $option['text'] }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -108,7 +109,7 @@
                     data: { customer_id: customer_id },
                     success: function(response) {
                         response.forEach(function(formE) {
-                            $formEs.append($(new Option(formE.text, formE.id, false, false)).attr('data-currency', formE.currency || ''));
+                            $formEs.append($(new Option(formE.text, formE.id, false, false)).attr('data-currency', formE.currency || '').attr('data-bank-id', formE.bank_id || ''));
                         });
                         $formEs.trigger('change');
                     },

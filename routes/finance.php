@@ -1,10 +1,36 @@
 <?php
 
+use App\Http\Controllers\Finance\ForwardBookingController;
+use App\Http\Controllers\Finance\ForwardBookingRealizationController;
 use App\Http\Controllers\Finance\PaymentVoucherController;
 use App\Http\Controllers\Finance\JournalVoucherController;
 use App\Http\Controllers\Finance\ReceiptVoucherController;
-use App\Models\ReceiptVoucher;
 use Illuminate\Support\Facades\Route;
+
+// Forward Booking
+Route::prefix('forward-booking')->name('forward-booking.')->group(function () {
+    // Booking Form
+    Route::get('/', [ForwardBookingController::class, 'index'])->name('index');
+    Route::post('generate-booking-no', [ForwardBookingController::class, 'generateBookingNo'])->name('generate-booking-no');
+    Route::get('booking-modal/{mode}/{id?}', [ForwardBookingController::class, 'modal'])->whereIn('mode', ['create', 'edit'])->name('booking-modal');
+    Route::post('booking', [ForwardBookingController::class, 'store'])->name('store');
+    Route::put('booking/{id}', [ForwardBookingController::class, 'update'])->name('update');
+    Route::delete('booking/{id}', [ForwardBookingController::class, 'destroy'])->name('destroy');
+    Route::get('booking-letter/{id}', [ForwardBookingController::class, 'letter'])->name('booking-letter');
+    Route::get('booking-view/{id}', [ForwardBookingController::class, 'show'])->name('show');
+    Route::get('close-out-modal/{id}', [ForwardBookingController::class, 'closeOutModal'])->name('close-out-modal');
+    Route::post('close-out/{id}', [ForwardBookingController::class, 'closeOut'])->name('close-out');
+    Route::get('close-out-letter/{id}', [ForwardBookingController::class, 'closeOutLetter'])->name('close-out-letter');
+
+    // Booking Realization
+    Route::get('realization', [ForwardBookingRealizationController::class, 'index'])->name('realization.index');
+    Route::get('realization-modal/{mode}/{id?}', [ForwardBookingRealizationController::class, 'modal'])->whereIn('mode', ['create', 'edit'])->name('realization-modal');
+    Route::post('realization', [ForwardBookingRealizationController::class, 'store'])->name('realization.store');
+    Route::put('realization/{id}', [ForwardBookingRealizationController::class, 'update'])->name('realization.update');
+    Route::delete('realization/{id}', [ForwardBookingRealizationController::class, 'destroy'])->name('realization.destroy');
+    Route::get('realization-letter/{id}', [ForwardBookingRealizationController::class, 'letter'])->name('realization-letter');
+    Route::get('realization-view/{id}', [ForwardBookingRealizationController::class, 'show'])->name('realization.show');
+});
 
 Route::prefix('payment-voucher')->group(function () {
     Route::get('approvals/{id}', [PaymentVoucherController::class, 'manageApprovals'])->name('payment-voucher.approvals');

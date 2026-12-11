@@ -173,5 +173,39 @@
         }
         $('#form_e_ids').on('change', updateCurrency);
         updateCurrency();
+
+        // Bank: selected Form-E ke Export Order ka Beneficiary Bank (option ka data-bank-id).
+        // Sirf khali rows ya pehle auto-select hui rows bharti hain; user ka chuna hua bank nahi badalta.
+        let autoSettingBank = false;
+
+        function formEBankId() {
+            let bankId = '';
+            $('#form_e_ids option:selected').each(function() {
+                const id = $(this).attr('data-bank-id') || '';
+                if (id && !bankId) bankId = id;
+            });
+            return bankId;
+        }
+
+        function autoSelectBank() {
+            const bankId = formEBankId();
+
+            $('#depositContainer .deposit-bank').each(function() {
+                const $select = $(this);
+                if ($select.prop('disabled') || ($select.val() && !$select.data('auto-bank'))) return;
+                if (bankId && !$select.find('option[value="' + bankId + '"]').length) return; // inactive bank
+
+                autoSettingBank = true;
+                $select.val(bankId).trigger('change');
+                autoSettingBank = false;
+                $select.data('auto-bank', !!bankId);
+            });
+        }
+
+        $('#depositContainer').on('change', '.deposit-bank', function() {
+            if (!autoSettingBank) $(this).removeData('auto-bank');
+        });
+        $('#form_e_ids').on('change', autoSelectBank);
+        $('#addDepositBtn').on('click', autoSelectBank); // naye row me bhi wahi bank
     });
 </script>

@@ -307,7 +307,20 @@ class PaymentIntimationController extends Controller
         return Customer::whereIn('id', $buyerIds->unique())->orderBy('name')->get();
     }
 
-    /** Buyer ke saare Form-E: [id, text] */
+    /**
+     * Payment kis bank me aayegi: Form-E ke Export Order ka Beneficiary Bank,
+     * jab wo hamara (shipper) bank ho - wahi Bank master ka record hai.
+     */
+    public static function formEBankId(ExportFormE $formE): ?int
+    {
+        $exportOrder = $formE->exportOrder;
+
+        return $exportOrder && $exportOrder->customer_bank_type === 'shipper' && $exportOrder->customer_bank_id
+            ? (int) $exportOrder->customer_bank_id
+            : null;
+    }
+
+    /** Buyer ke saare Form-E: [id, text, currency, bank_id] */
     private function formEOptions($customerId): array
     {
         if (!$customerId) {
@@ -321,6 +334,7 @@ class PaymentIntimationController extends Controller
             ->map(fn ($formE) => [
                 'id' => $formE->id,
                 'currency' => $this->currencyCode($formE->exportOrder?->currency),
+                'bank_id' => self::formEBankId($formE),
                 'text' => collect([
                     $formE->form_e_no ?: ('Form-E #' . $formE->id),
                     $formE->form_e_date ? date('d-m-Y', strtotime($formE->form_e_date)) : null,

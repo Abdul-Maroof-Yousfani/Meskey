@@ -58,7 +58,7 @@
                     data: { customer_id: customer_id },
                     success: function(response) {
                         response.forEach(function(formE) {
-                            $formEs.append($(new Option(formE.text, formE.id, false, false)).attr('data-currency', formE.currency || ''));
+                            $formEs.append($(new Option(formE.text, formE.id, false, false)).attr('data-currency', formE.currency || '').attr('data-bank-id', formE.bank_id || ''));
                         });
                         $formEs.trigger('change');
                     },
