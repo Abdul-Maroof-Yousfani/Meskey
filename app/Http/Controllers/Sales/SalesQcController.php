@@ -87,13 +87,10 @@ class SalesQcController extends Controller
         $isSuperAdmin = $authUser && $authUser->user_type === 'super-admin';
         $locations = $this->getUserArrivalLocations();
         // Get tickets that have first weighbridge created
-        $Tickets = LoadingProgramItem::whereHas('firstWeighbridge')
+        $Tickets = LoadingProgramItem::availableForSalesQc()
             ->when(!$isSuperAdmin, function ($query) use ($locations) {
                 $query->whereIn('arrival_location_id', $locations);
             })
-            ->whereDoesntHaveClosedSaleOrder()
-            ->WhereDeliveryStatusNotClosed()
-            ->whereDoesntHave('salesQc')
             ->with([
                 'deliveryOrders.customer',
                 'saleOrders.customer',

@@ -307,6 +307,15 @@ class LoadingProgramItem extends Model
         return collect([$this->transaction_number, $this->truck_number, $this->party_name])->filter()->implode(' -- ');
     }
 
+    /** Tickets with a first weighbridge, open orders and no Sales QC yet. */
+    public function scopeAvailableForSalesQc($query)
+    {
+        return $query->whereHas('firstWeighbridge')
+            ->whereDoesntHaveClosedSaleOrder()
+            ->whereDeliveryStatusNotClosed()
+            ->whereDoesntHave('salesQc');
+    }
+
     /** Tickets with an accepted Sales QC, open orders and no loading slip yet. */
     public function scopeAvailableForLoadingSlip($query)
     {
@@ -317,6 +326,29 @@ class LoadingProgramItem extends Model
             ->whereDoesntHaveClosedSaleOrder()
             ->whereDeliveryStatusNotClosed()
             ->whereDoesntHave('loadingSlip');
+    }
+
+    /**
+     * Tickets with a loading slip, open orders and no accepted Dispatch QC.
+     * After a rejection the loading slip must be edited before the ticket is available again.
+     */
+    public function scopeAvailableForDispatchQc($query)
+    {
+        $latestRejectedQc = DispatchQc::select('id')
+            ->whereColumn('loading_program_item_id', 'loading_program_items.id')
+            ->where('status', 'reject')
+            ->latest()
+            ->latest('id')
+            ->limit(1);
+
+        return $query->whereHas('loadingSlip')
+            ->whereDoesntHaveClosedSaleOrder()
+            ->whereDeliveryStatusNotClosed()
+            ->whereDoesntHave('dispatchQcs', fn($q) => $q->where('status', 'accept'))
+            ->where(function ($q) use ($latestRejectedQc) {
+                $q->whereDoesntHave('dispatchQcs')
+                    ->orWhereHas('loadingSlip.logs', fn($log) => $log->where('dispatch_qc_id', $latestRejectedQc));
+            });
     }
 
     public function scopeWhereDeliveryStatusNotClosed($query)

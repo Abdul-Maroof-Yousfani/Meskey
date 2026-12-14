@@ -9,24 +9,15 @@ use App\Models\Sales\LoadingProgramItem;
 use App\Models\Sales\LoadingSlip;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class LoadingSlipController extends Controller
 {
+    use SalesApiAccess;
+
     /** Ticket data and saving go through the web controller, so both follow the same rules. */
     public function __construct(private WebLoadingSlipController $web)
     {
-        $this->middleware(function ($request, $next) {
-            try {
-                $allowed = canAccess('loading-slip') || auth()->user()->can('loading-slip');
-            } catch (HttpException $e) {
-                return ApiResponse::error($e->getMessage(), $e->getStatusCode());
-            }
-
-            return $allowed
-                ? $next($request)
-                : ApiResponse::error('You do not have permission to access Loading Slips', 403);
-        });
+        $this->requirePermission('loading-slip', 'Loading Slips');
     }
 
     /** Tickets a loading slip can be made for. */
@@ -215,17 +206,5 @@ class LoadingSlipController extends Controller
             'reject' => $slip->logs->contains('dispatch_qc_id', $dispatchQc->id) ? 'pending' : 'rejected',
             default => $dispatchQc->status,
         };
-    }
-
-    private function isSuperAdmin(): bool
-    {
-        return auth()->user()->user_type === 'super-admin';
-    }
-
-    private function userArrivalLocations(): array
-    {
-        $locations = getUserCurrentCompanyArrivalLocations();
-
-        return $locations ?: array_filter([auth()->user()->arrival_location_id]);
     }
 }
