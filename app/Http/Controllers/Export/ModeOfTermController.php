@@ -152,11 +152,13 @@ class ModeOfTermController extends Controller
             $searchTerm = '%'.$request->search.'%';
 
             return $q->where(function ($sq) use ($searchTerm) {
-                $sq->where('name', 'like', $searchTerm);
+                $sq->where('name', 'like', $searchTerm)
+                    ->orWhere('description', 'like', $searchTerm);
             });
         })
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
             ->latest()
-            ->paginate(10);
+            ->paginate($request->get('per_page', 10));
 
         return view('management.export.modeofterm.getList', compact('modes'));
     }

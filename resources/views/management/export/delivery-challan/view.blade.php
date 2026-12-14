@@ -82,7 +82,7 @@
     <div class="col-md-6 d-none">
         <div class="form-group">
             <label class="form-label">DO Number:</label>
-            <input type="text" class="form-control" value="{{ $delivery_challan->delivery_order->pluck('reference_no')->implode(', ') }}" readonly>
+            <input type="text" class="form-control" value="{{ $delivery_challan->delivery_order->pluck('do_no_with_ref')->implode(', ') }}" readonly>
         </div>
     </div>
     <div class="col-md-6">

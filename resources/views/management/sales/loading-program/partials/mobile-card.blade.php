@@ -11,7 +11,7 @@
         'no' => $sos->pluck('reference_no')->filter()->implode(', '),
         'date' => $row->created_at->format('d-m-Y H:i'),
         'heading' => $sos->map(fn ($so) => $so->customer?->name)->filter()->unique()->implode(', '),
-        'tags' => $dos->map(fn ($do) => ['DO ' . $do->reference_no . ($do->is_auto_created_from_so ? ' (Dummy)' : ''), 'is-inner'])->values()->all(),
+        'tags' => $dos->map(fn ($do) => ['DO ' . $do->do_no_with_ref . ($do->is_auto_created_from_so ? ' (Dummy)' : ''), 'is-inner'])->values()->all(),
         'grid' => ['Commodity' => $sos->map(fn ($so) => $so->sales_order_data->first()?->item?->name)->filter()->unique()->implode(', ')],
         'items' => $tickets->map(fn ($t) => [
             'name' => $t->transaction_number ?? 'N/A',

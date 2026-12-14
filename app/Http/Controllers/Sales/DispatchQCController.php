@@ -103,6 +103,8 @@ class DispatchQCController extends Controller
                 $q->where('status', 'accept');
             })
             ->with([
+                'deliveryOrders.customer',
+                'saleOrders.customer',
                 'loadingProgram.deliveryOrder.customer',
                 'loadingProgram.deliveryOrder.delivery_order_data.item',
                 'loadingProgram.deliveryOrder',
@@ -365,6 +367,8 @@ class DispatchQCController extends Controller
                 $query->whereIn('arrival_location_id', $locations);
             })
             ->with([
+                'deliveryOrders.customer',
+                'saleOrders.customer',
                 'loadingProgram.deliveryOrder.customer',
                 'loadingProgram.deliveryOrder.delivery_order_data.item',
                 'loadingProgram.deliveryOrder',
@@ -605,7 +609,7 @@ class DispatchQCController extends Controller
 
                 $orders[] = [
                     'type' => 'DO',
-                    'number' => $do->reference_no,
+                    'number' => $do->do_no_with_ref,
                     'is_auto' => $do->is_auto_created_from_so,
                     'customer' => $do->customer->name ?? '',
                     'commodity' => $do->delivery_order_data->first()->item->name ?? '',
@@ -633,7 +637,7 @@ class DispatchQCController extends Controller
 
             $orders[] = [
                 'type' => 'DO',
-                'number' => $do->reference_no,
+                'number' => $do->do_no_with_ref,
                 'is_auto' => $do->is_auto_created_from_so,
                 'customer' => $do->customer->name ?? '',
                 'commodity' => $do->delivery_order_data->first()->item->name ?? '',
@@ -736,6 +740,6 @@ class DispatchQCController extends Controller
             return response()->json(['error' => 'Gate Out Pass is only available for accepted Dispatch QC.'], 403);
         }
 
-        return view('management.sales.dispatch-qc.gate-out', compact('DispatchQc'));
+        return view('management.sales.dispatch-qc.gate-out', ['dispatchQcs' => collect([$DispatchQc])]);
     }
 }

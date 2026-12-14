@@ -483,7 +483,8 @@
             }
         });
 
-        var html = '<!doctype html><html><head><meta charset="utf-8"><title>Purchase Order - Contract #{{ $arrivalPurchaseOrder->contract_no }}</title>' +
+        // Printed from an iframe, so the page's own style is copied in
+        var html = '<!doctype html><html><head>' + document.getElementById('hidePrintHeaderFooter').outerHTML + '<meta charset="utf-8"><title>Purchase Order - Contract #{{ $arrivalPurchaseOrder->contract_no }}</title>' +
             '<style>' +
             '@page{size:A4;margin:12mm}' +
             'body{font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#222;margin:0}' +

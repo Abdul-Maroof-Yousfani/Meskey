@@ -141,9 +141,9 @@ class LoadingProgramController extends Controller
                     })->orWhereHas('saleOrders', function ($query) use ($searchTerm) {
                         $query->where('reference_no', 'like', $searchTerm);
                     })->orWhereHas('deliveryOrder', function ($query) use ($searchTerm) {
-                        $query->where('reference_no', 'like', $searchTerm);
+                        $query->where('reference_no', 'like', $searchTerm)->orWhere('ref_no', 'like', $searchTerm);
                     })->orWhereHas('deliveryOrders', function ($query) use ($searchTerm) {
-                        $query->where('reference_no', 'like', $searchTerm);
+                        $query->where('reference_no', 'like', $searchTerm)->orWhere('ref_no', 'like', $searchTerm);
                     })->orWhereHas('loadingProgramItems', function ($query) use ($searchTerm) {
                         $query->where('transaction_number', 'like', $searchTerm)
                             ->orWhere('truck_number', 'like', $searchTerm);
@@ -161,9 +161,9 @@ class LoadingProgramController extends Controller
             // DO No filter
             ->when($request->filled('do_no'), function ($q) use ($request) {
                 $q->whereHas('deliveryOrders', function ($sq) use ($request) {
-                    $sq->where('reference_no', 'like', '%' . $request->do_no . '%');
+                    $sq->where('reference_no', 'like', '%' . $request->do_no . '%')->orWhere('ref_no', 'like', '%' . $request->do_no . '%');
                 })->orWhereHas('deliveryOrder', function ($sq) use ($request) {
-                    $sq->where('reference_no', 'like', '%' . $request->do_no . '%');
+                    $sq->where('reference_no', 'like', '%' . $request->do_no . '%')->orWhere('ref_no', 'like', '%' . $request->do_no . '%');
                 });
             })
             // Customer filter
@@ -720,7 +720,7 @@ class LoadingProgramController extends Controller
 
 
         $deliveryOrders = $deliveryOrders->map(function ($deliveryOrder) {
-            $deliveryOrder->reference_no = $deliveryOrder->reference_no . " - " . getLocation($deliveryOrder->location_id)?->name;
+            $deliveryOrder->reference_no = $deliveryOrder->do_no_with_ref . " - " . getLocation($deliveryOrder->location_id)?->name;
             return $deliveryOrder;
         });
 
@@ -1135,7 +1135,8 @@ class LoadingProgramController extends Controller
             // })
             ->map(function ($delivery_order) use ($request) {
                 $location_name = getLocation($delivery_order->location_id)?->name ?? 'N/A';
-                $delivery_order->reference_no = $delivery_order->reference_no . " - " . $location_name;
+                $delivery_order->reference_no = $delivery_order->do_no_with_ref . " - " . $location_name;
+                $delivery_order->location_label = $location_name;
 
                 $lpBalance = getLoadingProgramBalance($delivery_order->id, $request->loading_program_item_id);
                 $swbBalance = get_second_weighbridge_balance_by_delivery_order($delivery_order->id);
@@ -1219,7 +1220,7 @@ class LoadingProgramController extends Controller
                 return $q->whereRaw('FIND_IN_SET(?, location_id)', [(string) $company_location_id]);
             })
             ->with('customer', 'delivery_order_data.item', 'delivery_order_data.brand')
-            ->select('id', 'reference_no', 'customer_id', 'so_id', 'location_id', 'arrival_location_id', 'sub_arrival_location_id', 'am_approval_status')
+            ->select('id', 'reference_no', 'ref_no', 'customer_id', 'so_id', 'location_id', 'arrival_location_id', 'sub_arrival_location_id', 'am_approval_status')
             ->get();
 
         $deliveryOrders = $deliveryOrders->reject(function ($deliveryOrder) use ($request) {
@@ -1232,7 +1233,7 @@ class LoadingProgramController extends Controller
             $locationIds = explode(',', $deliveryOrder->location_id);
             $locationNames = \App\Models\Master\CompanyLocation::whereIn('id', $locationIds)->pluck('name')->toArray();
             $locationNameStr = implode(', ', $locationNames);
-            $deliveryOrder->reference_no = $deliveryOrder->reference_no . " - " . ($locationNameStr ?: 'N/A');
+            $deliveryOrder->reference_no = $deliveryOrder->do_no_with_ref . " - " . ($locationNameStr ?: 'N/A');
 
             $lpBalance = getLoadingProgramBalance($deliveryOrder->id, $request->loading_program_item_id);
             $swbBalance = get_second_weighbridge_balance_by_delivery_order($deliveryOrder->id);
@@ -1298,7 +1299,7 @@ class LoadingProgramController extends Controller
                 return $q->whereRaw('FIND_IN_SET(?, location_id)', [(string) $company_location_id]);
             })
             ->with('customer', 'delivery_order_data.item', 'delivery_order_data.brand')
-            ->select('id', 'reference_no', 'customer_id', 'so_id', 'location_id', 'arrival_location_id', 'sub_arrival_location_id', 'am_approval_status')
+            ->select('id', 'reference_no', 'ref_no', 'customer_id', 'so_id', 'location_id', 'arrival_location_id', 'sub_arrival_location_id', 'am_approval_status')
             ->get();
 
         $lpId = $request->loading_program_id;
@@ -1334,7 +1335,7 @@ class LoadingProgramController extends Controller
             $locationIds = explode(',', $deliveryOrder->location_id);
             $locationNames = \App\Models\Master\CompanyLocation::whereIn('id', $locationIds)->pluck('name')->toArray();
             $locationNameStr = implode(', ', $locationNames);
-            $deliveryOrder->reference_no = $deliveryOrder->reference_no . " - " . ($locationNameStr ?: 'N/A');
+            $deliveryOrder->reference_no = $deliveryOrder->do_no_with_ref . " - " . ($locationNameStr ?: 'N/A');
 
             $lpBalance = getLoadingProgramBalance($deliveryOrder->id, $request->loading_program_item_id);
             $swbBalance = get_second_weighbridge_balance_by_delivery_order($deliveryOrder->id);
@@ -1476,7 +1477,7 @@ class LoadingProgramController extends Controller
         $familyUserIds = $this->getFamilyUserIds();
 
         $isSuperAdmin = auth()->user() && auth()->user()->user_type === 'super-admin';
-        $SaleOrders = SalesOrder::where('am_approval_status', 'approved')->when(!$isSuperAdmin, function ($q) use ($familyUserIds) {
+        $SaleOrders = SalesOrder::with('sales_order_data')->where('am_approval_status', 'approved')->when(!$isSuperAdmin, function ($q) use ($familyUserIds) {
                 $q->where(function ($sub) use ($familyUserIds) {
                     $sub->whereIn('created_by', $familyUserIds)
                         ->orWhereIn('parent_user_id', $familyUserIds);

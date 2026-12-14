@@ -46,8 +46,8 @@
             $canChange && !$do->is_auto_created_from_so
                 ? ['icon' => 'ft-edit', 'label' => 'Edit', 'url' => route('sales.delivery-order.edit', ['delivery_order' => $group['id']]), 'title' => 'Edit Delivery Order', 'width' => '90%']
                 : null,
-            $canList ? ['icon' => 'ft-bar-chart-2', 'label' => 'DO Stats', 'url' => route('sales.delivery-order.stats', ['id' => $group['id']]), 'title' => 'Delivery Order Stats - DO #' . $group['so_no'], 'width' => '80%'] : null,
-            $canList ? ['icon' => 'fa fa-history', 'label' => 'Audit Logs', 'url' => route('sales.delivery-order.audit-logs', ['id' => $group['id']]), 'title' => 'Audit Logs: Delivery Order #' . $group['so_no'], 'width' => '55%'] : null,
+            $canList ? ['icon' => 'ft-bar-chart-2', 'label' => 'DO Stats', 'url' => route('sales.delivery-order.stats', ['id' => $group['id']]), 'title' => 'Delivery Order Stats - DO #' . $group['sale_order']->reference_no, 'width' => '80%'] : null,
+            $canList ? ['icon' => 'fa fa-history', 'label' => 'Audit Logs', 'url' => route('sales.delivery-order.audit-logs', ['id' => $group['id']]), 'title' => 'Audit Logs: Delivery Order #' . $group['sale_order']->reference_no, 'width' => '55%'] : null,
             $canChange && in_array($group['status'], ['pending', 'reverted'])
                 ? ['icon' => 'ft-trash-2', 'label' => 'Delete', 'class' => 'is-danger', 'delete' => route('sales.delivery-order.destroy', ['delivery_order' => $group['id']]), 'list' => route('sales.get.delivery-order.list')]
                 : null,

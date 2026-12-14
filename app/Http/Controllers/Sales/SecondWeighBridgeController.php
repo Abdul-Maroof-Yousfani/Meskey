@@ -100,6 +100,8 @@ class SecondWeighBridgeController extends Controller
                 $query->where('status', 'accept');
             })
             ->with([
+                'loadingProgramItem.deliveryOrders.customer',
+                'loadingProgramItem.saleOrders.customer',
                 'loadingProgramItem.loadingProgram.deliveryOrder.customer',
                 'loadingProgramItem.loadingProgram.deliveryOrder.delivery_order_data.item',
                 'loadingProgramItem.loadingProgram.saleOrder'

@@ -29,7 +29,7 @@
                     @endphp
                     @foreach ($availableTickets as $ticket)
                         <option value="{{ $ticket->id }}" {{ $ticket->id == $FirstWeighbridge->loading_program_item_id ? 'selected' : '' }}>
-                            {{ $ticket->transaction_number }} -- {{ $ticket->truck_number }}
+                            {{ $ticket->ticket_label }}
                         </option>
                     @endforeach
                 </select>

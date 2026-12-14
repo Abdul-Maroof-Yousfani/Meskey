@@ -271,6 +271,14 @@ class DeliveryOrder extends Model
         return false;
     }
 
+    // DO number with the optional reference number in brackets (display only)
+    public function getDoNoWithRefAttribute(): string
+    {
+        return filled($this->ref_no)
+            ? "{$this->reference_no} ({$this->ref_no})"
+            : (string) $this->reference_no;
+    }
+
     public function delivery_order_data()
     {
         return $this->hasMany(DeliveryOrderData::class, 'delivery_order_id');

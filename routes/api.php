@@ -6,6 +6,7 @@ use App\Helpers\ApiResponse;
 use App\Http\Controllers\API\Arrival\ArrivalApproveController;
 use App\Http\Controllers\API\Arrival\InnerSampleRequestController;
 use App\Http\Controllers\API\MasterController;
+use App\Http\Controllers\API\Sales\LoadingSlipController;
 use App\Http\Controllers\API\Auth\LoginController;
 use App\Http\Controllers\Procurement\Store\PaymentCalculationController;
 
@@ -45,6 +46,13 @@ Route::prefix('v1')->middleware(['api', 'throttle:60,1'])->group(function () {
             Route::get('available-tickets-with-status', [ArrivalApproveController::class, 'getAvailableTicketsInnerSamplingStatus']);
             Route::get('available-tickets-with-qc-status', [ArrivalApproveController::class, 'getAvailableTicketsWithQcStatus']);
             Route::get('available-tickets-with-qc-status-v2', [ArrivalApproveController::class, 'getAvailableTicketsWithQcStatusV2']);
+        });
+
+        Route::prefix('sales/loading-slip')->controller(LoadingSlipController::class)->group(function () {
+            Route::get('available-tickets', 'availableTickets');
+            Route::get('ticket-details/{id}', 'ticketDetails')->whereNumber('id');
+            Route::post('store', 'store');
+            Route::get('list', 'index');
         });
 
         Route::prefix('master')->controller(MasterController::class)->group(function () {

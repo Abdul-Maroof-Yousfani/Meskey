@@ -91,17 +91,13 @@ class LoadingSlipController extends Controller
         $locations = $this->getUserArrivalLocations();
 
         // Get available tickets that have accepted Sales QC and no loading slip
-        $availableTickets = LoadingProgramItem::whereHas('salesQc', function ($query) {
-            $query->where('status', 'accept')
-                ->orWhere("am_approval_status", "approved");
-        })
+        $availableTickets = LoadingProgramItem::availableForLoadingSlip()
             ->when(!$isSuperAdmin, function ($query) use ($locations) {
                 $query->whereIn('arrival_location_id', $locations);
             })
-            ->whereDoesntHaveClosedSaleOrder()
-            ->WhereDeliveryStatusNotClosed()
-            ->whereDoesntHave('loadingSlip')
             ->with([
+                'deliveryOrders.customer',
+                'saleOrders.customer',
                 'loadingProgram.deliveryOrder.customer',
                 'loadingProgram.deliveryOrder.delivery_order_data.item',
                 'salesQc'
@@ -509,7 +505,7 @@ class LoadingSlipController extends Controller
 
                 $orders[] = [
                     'type' => 'DO',
-                    'number' => $do->reference_no,
+                    'number' => $do->do_no_with_ref,
                     'is_auto' => $do->is_auto_created_from_so,
                     'customer' => $do->customer->name ?? '',
                     'commodity' => $do->delivery_order_data->first()->item->name ?? '',
@@ -540,7 +536,7 @@ class LoadingSlipController extends Controller
 
             $orders[] = [
                 'type' => 'DO',
-                'number' => $do->reference_no,
+                'number' => $do->do_no_with_ref,
                 'is_auto' => $do->is_auto_created_from_so,
                 'customer' => $do->customer->name ?? '',
                 'commodity' => $do->delivery_order_data->first()->item->name ?? '',

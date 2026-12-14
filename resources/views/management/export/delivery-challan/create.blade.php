@@ -334,7 +334,7 @@
                         $f('#transporter').val(JSON.stringify(transporters));
                     }
 
-                    $f('#do_no').empty().append(`<option value="${response.delivery_order.id}" selected>${response.delivery_order.reference_no}</option>`).trigger('change');
+                    $f('#do_no').empty().append(new Option(response.delivery_order.do_no_with_ref, response.delivery_order.id, true, true)).trigger('change');
                     setReadonlyMultiSelect('#locations', response.locations.company_locations || []);
                     setReadonlyMultiSelect('#arrivals', response.locations.arrival_locations || []);
                     setReadonlyMultiSelect('#storages', response.locations.sub_arrival_locations || []);

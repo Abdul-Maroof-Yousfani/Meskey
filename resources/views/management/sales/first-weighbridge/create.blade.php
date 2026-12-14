@@ -15,7 +15,7 @@
                     @foreach ($Tickets as $ticket)
                         <option value="{{ $ticket->id }}">
                             {{ $ticket->transaction_number }} -- {{ $ticket->truck_number }} --
-                            {{ $ticket->arrivalLocation->companyLocation->code ?? 'N/A' }}
+                            {{ $ticket->arrivalLocation->companyLocation->code ?? 'N/A' }}{{ $ticket->party_name ? ' -- ' . $ticket->party_name : '' }}
                         </option>
                     @endforeach
                 </select>

@@ -138,7 +138,7 @@
         @foreach($DeliveryOrders as $deliveryOrder)
             var selected = currentSelectedDeliveryOrders.includes('{{ $deliveryOrder->id }}') ? 'selected' : '';
             var autoText = '{{ $deliveryOrder->is_auto_created_from_so ? " (Dummy DO)" : "" }}';
-            $('#delivery_order_id').append('<option value="{{ $deliveryOrder->id }}" ' + selected + '>{{ $deliveryOrder->reference_no }}' + autoText + '</option>');
+            $('#delivery_order_id').append('<option value="{{ $deliveryOrder->id }}" data-location="{{ $deliveryOrder->location_label }}' + autoText + '" ' + selected + '>{{ $deliveryOrder->reference_no }}' + autoText + '</option>');
         @endforeach
         $('#delivery_order_id').trigger('change');
 

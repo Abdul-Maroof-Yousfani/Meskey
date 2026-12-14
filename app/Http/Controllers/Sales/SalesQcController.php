@@ -95,6 +95,8 @@ class SalesQcController extends Controller
             ->WhereDeliveryStatusNotClosed()
             ->whereDoesntHave('salesQc')
             ->with([
+                'deliveryOrders.customer',
+                'saleOrders.customer',
                 'loadingProgram.deliveryOrder.customer',
                 'loadingProgram.deliveryOrder.delivery_order_data.item',
                 'loadingProgram.deliveryOrder'
@@ -281,7 +283,6 @@ class SalesQcController extends Controller
             'loadingProgramItem.loadingProgram.deliveryOrder.subArrivalLocation',
             'loadingProgramItem.loadingProgram.saleOrder.customer',
             'loadingProgramItem.loadingProgram.saleOrder.sales_order_data.item',
-            'loadingProgramItem.loadingProgram.saleOrder.sales_order_data.salesOrderData',
             'loadingProgramItem.deliveryOrders.customer',
             'loadingProgramItem.deliveryOrders.delivery_order_data.item',
             'loadingProgramItem.deliveryOrders.delivery_order_data.salesOrderData',
@@ -302,6 +303,8 @@ class SalesQcController extends Controller
                 $query->whereIn('arrival_location_id', $locations);
             })
             ->with([
+                'deliveryOrders.customer',
+                'saleOrders.customer',
                 'loadingProgram.deliveryOrder.customer',
                 'loadingProgram.deliveryOrder.delivery_order_data.item',
                 'loadingProgram.deliveryOrder',
@@ -534,7 +537,7 @@ class SalesQcController extends Controller
 
                 $orders[] = [
                     'type' => 'DO',
-                    'number' => $do->reference_no,
+                    'number' => $do->do_no_with_ref,
                     'is_auto' => $do->is_auto_created_from_so,
                     'customer' => $do->customer->name ?? '',
                     'commodity' => $do->delivery_order_data->first()->item->name ?? '',
@@ -560,7 +563,7 @@ class SalesQcController extends Controller
 
             $orders[] = [
                 'type' => 'DO',
-                'number' => $do->reference_no,
+                'number' => $do->do_no_with_ref,
                 'is_auto' => $do->is_auto_created_from_so,
                 'customer' => $do->customer->name ?? '',
                 'commodity' => $do->delivery_order_data->first()->item->name ?? '',

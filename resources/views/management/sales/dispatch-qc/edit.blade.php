@@ -14,7 +14,7 @@
                     <option value="">Select Ticket</option>
                     @foreach ($Tickets as $ticket)
                         <option value="{{ $ticket->id }}" {{ $ticket->id == $DispatchQc->loading_program_item_id ? 'selected' : '' }}>
-                            {{ $ticket->transaction_number }} -- {{ $ticket->truck_number }}
+                            {{ $ticket->ticket_label }}
                         </option>
                     @endforeach
                 </select>
@@ -41,7 +41,7 @@
 
                     $orders[] = [
                         'type' => 'DO',
-                        'number' => $do->reference_no,
+                        'number' => $do->do_no_with_ref,
                         'is_auto' => $do->is_auto_created_from_so,
                         'customer' => $do->customer->name ?? '',
                         'commodity' => $do->delivery_order_data->first()->item->name ?? '',
@@ -68,7 +68,7 @@
 
                 $orders[] = [
                     'type' => 'DO',
-                    'number' => $do->reference_no,
+                    'number' => $do->do_no_with_ref,
                     'is_auto' => $do->is_auto_created_from_so,
                     'customer' => $do->customer->name ?? '',
                     'commodity' => $do->delivery_order_data->first()->item->name ?? '',
@@ -332,7 +332,7 @@
             tabsHtml += `
                 <li class="nav-item">
                     <a class="nav-link ${activeClass}" id="${tabId}" data-toggle="tab" href="#${contentId}" role="tab" aria-controls="${contentId}" aria-selected="${selectedAttr}">
-                        ${order.type}: ${order.number}
+                        ${order.type}: ${$('<div>').text(order.number).html()}
                     </a>
                 </li>
             `;

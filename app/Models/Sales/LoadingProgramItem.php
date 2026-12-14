@@ -290,6 +290,35 @@ class LoadingProgramItem extends Model
             $q->whereIn('contract_status', $closedStatuses)->orWhereIn('status', $cancelledStatuses);
         });
     }
+    /** Customer name(s) of the ticket. Eager load deliveryOrders.customer and saleOrders.customer for lists. */
+    public function getPartyNameAttribute(): string
+    {
+        $orders = $this->deliveryOrders->isNotEmpty() ? $this->deliveryOrders : $this->saleOrders;
+        if ($orders->isEmpty()) {
+            $orders = collect([$this->loadingProgram?->deliveryOrder ?? $this->loadingProgram?->saleOrder])->filter();
+        }
+
+        return $orders->pluck('customer.name')->filter()->unique()->implode(', ');
+    }
+
+    /** Ticket text for the dropdowns: ticket no -- truck no -- party name */
+    public function getTicketLabelAttribute(): string
+    {
+        return collect([$this->transaction_number, $this->truck_number, $this->party_name])->filter()->implode(' -- ');
+    }
+
+    /** Tickets with an accepted Sales QC, open orders and no loading slip yet. */
+    public function scopeAvailableForLoadingSlip($query)
+    {
+        return $query->whereHas('salesQc', function ($q) {
+            $q->where('status', 'accept')
+                ->orWhere('am_approval_status', 'approved');
+        })
+            ->whereDoesntHaveClosedSaleOrder()
+            ->whereDeliveryStatusNotClosed()
+            ->whereDoesntHave('loadingSlip');
+    }
+
     public function scopeWhereDeliveryStatusNotClosed($query)
     {
         return $query->whereHas('deliveryOrders', function ($q) {
