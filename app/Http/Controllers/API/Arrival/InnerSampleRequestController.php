@@ -98,8 +98,10 @@ class InnerSampleRequestController extends Controller
             $isSuperAdmin = $authUser->user_type === 'super-admin';
 
             if (!$isSuperAdmin) {
+                // Same rule as getAvailableTickets(): any arrival location assigned to the user in the current company
+                $userArrivalLocationIds = array_map('intval', (array) getUserCurrentCompanyArrivalLocations());
                 $hasAccess = $ticket->unloadingLocation &&
-                    $ticket->unloadingLocation->arrival_location_id == $authUser->arrival_location_id;
+                    in_array((int) $ticket->unloadingLocation->arrival_location_id, $userArrivalLocationIds, true);
 
                 if (!$hasAccess) {
                     return ApiResponse::error('You do not have permission to create sampling requests for this location', 403, [
