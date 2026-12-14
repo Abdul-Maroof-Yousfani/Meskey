@@ -167,10 +167,10 @@
                     </div>
                 </div>
 
-                <div class="col-12 mt-3">
+                <div class="col-12 mt-3 labour-field">
                     <h6 class="header-heading-sepration">Service Providers</h6>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-4 labour-field">
                     <div class="form-group">
                         <label class="form-label">Labour:</label>
                         <select name="labour" id="labour" onchange="" class="form-control select2">
@@ -181,7 +181,7 @@
                         </select>
                     </div>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-4 labour-field">
                     <div class="form-group">
                         <label class="form-label">Labour Status:</label>
                         <select name="labour_status" id="labour_status" class="form-control select2">
@@ -359,6 +359,11 @@
         });
     }
 
+    // Labour already paid on the loading slip: hide both labour fields and their heading, the values are still submitted
+    function toggleLabourFields(slipLabour) {
+        $(".labour-field").toggle(slipLabour !== 'paid');
+    }
+
     // Handle initial ticket selection - auto-fill form fields
     function onInitialTicketSelect(el) {
         const ticketId = $(el).val();
@@ -391,6 +396,7 @@
                     if (response.loading_slip_labour) {
                         $("#labour_status").val(response.loading_slip_labour).trigger('change');
                     }
+                    toggleLabourFields(response.loading_slip_labour);
 
                     // Set Standard Labour Rate
                     if (response.rate) {
@@ -575,6 +581,7 @@
         $("#addTicketContainer").hide();
         $("#add_ticket_id").empty().append('<option value="">Select Ticket to Add</option>');
         $("#labour_status").val('').trigger('change');
+        toggleLabourFields(null);
         $("#standard_labour_rate").val('');
         $("#transporter_display").empty().append('<option value="">Select Transporter</option>').trigger('change');
         $("#transporter").val('');
