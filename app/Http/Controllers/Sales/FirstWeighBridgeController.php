@@ -104,6 +104,7 @@ class FirstWeighBridgeController extends Controller
                     $query->whereIn('arrival_location_id', $locations);
                 })
                 ->with([
+                    'arrivalLocation.companyLocation',
                     'deliveryOrders.customer',
                     'deliveryOrders.delivery_order_data.item',
                     'saleOrders.customer',

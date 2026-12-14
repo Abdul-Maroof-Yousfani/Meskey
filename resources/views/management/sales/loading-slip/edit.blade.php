@@ -36,7 +36,7 @@
         <div class="col-xs-12 col-sm-12 col-md-12">
             <div class="form-group">
                 <label>Tickets:</label>
-                <input type="text" class="form-control" value="{{ $loadingSlip->loadingProgramItem->transaction_number ?? '' }} -- {{ $loadingSlip->loadingProgramItem->truck_number ?? '' }}" readonly>
+                <input type="text" class="form-control" value="{{ $loadingSlip->loadingProgramItem->ticket_label ?? '' }}" readonly>
                 <input type="hidden" name="loading_program_item_id" value="{{ $loadingSlip->loading_program_item_id }}">
             </div>
         </div>
@@ -61,7 +61,7 @@
 
                     $orders[] = [
                         'type' => 'DO',
-                        'number' => $do->reference_no,
+                        'number' => $do->do_no_with_ref,
                         'is_auto' => $do->is_auto_created_from_so,
                         'customer' => $do->customer->name ?? '',
                         'commodity' => $do->delivery_order_data->first()->item->name ?? '',
@@ -88,7 +88,7 @@
 
                 $orders[] = [
                     'type' => 'DO',
-                    'number' => $do->reference_no,
+                    'number' => $do->do_no_with_ref,
                     'is_auto' => $do->is_auto_created_from_so,
                     'customer' => $do->customer->name ?? '',
                     'commodity' => $do->delivery_order_data->first()->item->name ?? '',

@@ -1,49 +1,38 @@
-<div class="row">
+@include('management.export.modeofterm.partials.styles')
 
-    <div class="col-md-12">
-        <label>Company:</label>
-        <select class="form-control select2" disabled>
-            @foreach ($companies as $company)
-                <option value="{{ $company->id }}" {{ $mode->company_id == $company->id ? 'selected' : '' }}>
-                    {{ $company->name }}
-                </option>
-            @endforeach
-        </select>
-    </div>
+<div class="mot-form">
+    <div class="mot-form-title"><i class="ft-file-text"></i> Mode Of Term</div>
 
-    <div class="col-xs-12 col-sm-12 col-md-12 mt-3">
-        <div class="form-group">
-            <label class="form-label">Name:</label>
-            <input type="text" class="form-control" value="{{ $mode->name }}" disabled>
+    <div class="mot-view">
+        <div class="mot-view-row">
+            <div class="mot-view-label">Name</div>
+            <div class="mot-view-val"><strong>{{ $mode->name }}</strong></div>
+        </div>
+        <div class="mot-view-row">
+            <div class="mot-view-label">Company</div>
+            <div class="mot-view-val">{{ $companies->firstWhere('id', $mode->company_id)?->name ?? '--' }}</div>
+        </div>
+        <div class="mot-view-row">
+            <div class="mot-view-label">Status</div>
+            <div class="mot-view-val">
+                <span class="mot-pill {{ $mode->status === 'active' ? 'mot-pill-on' : 'mot-pill-off' }}">
+                    <span class="mot-dot"></span>{{ ucfirst($mode->status) }}
+                </span>
+            </div>
+        </div>
+        <div class="mot-view-row">
+            <div class="mot-view-label">Description</div>
+            <div class="mot-view-val">{{ filled($mode->description) ? $mode->description : '--' }}</div>
+        </div>
+        <div class="mot-view-row">
+            <div class="mot-view-label">Created</div>
+            <div class="mot-view-val">{{ optional($mode->created_at)->format('d M Y, h:i A') ?? '--' }}</div>
         </div>
     </div>
 
-    <div class="col-xs-12 col-sm-12 col-md-12 mt-2">
-        <div class="form-group">
-            <label class="form-label">Description:</label>
-            <textarea class="form-control" rows="3" disabled>{{ $mode->description }}</textarea>
-        </div>
-    </div>
-
-    <div class="col-xs-12 col-sm-12 col-md-12">
-        <div class="form-group">
-            <label>Status:</label>
-            <select class="form-control select2" disabled>
-                <option value="active" {{ $mode->status == 'active' ? 'selected' : '' }}>Active</option>
-                <option value="inactive" {{ $mode->status == 'inactive' ? 'selected' : '' }}>Inactive</option>
-            </select>
-        </div>
-    </div>
-
-    <div class="text-center mt-3">
+    <div class="row bottom-button-bar mt-3">
         <div class="col-12">
             <button type="button" class="btn btn-danger modal-sidebar-close">Close</button>
         </div>
     </div>
 </div>
-
-<script>
-    $(document).ready(function() {
-        $('.select2').select2();
-    });
-</script>

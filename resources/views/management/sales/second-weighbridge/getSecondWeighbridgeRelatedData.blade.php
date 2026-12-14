@@ -23,7 +23,7 @@
                 <option value="">Select Delivery Order</option>
                 @foreach($deliveryOrders as $deliveryOrder)
                     <option value="{{ $deliveryOrder->id }}">
-                        {{ $deliveryOrder->reference_no }}{{ $deliveryOrder->is_auto_created_from_so ? " (Dummy DO)" : "" }} - {{ $deliveryOrder->customer->name ?? 'N/A' }}
+                        {{ $deliveryOrder->do_no_with_ref }}{{ $deliveryOrder->is_auto_created_from_so ? " (Dummy DO)" : "" }} - {{ $deliveryOrder->customer->name ?? 'N/A' }}
                     </option>
                 @endforeach
             </select>
@@ -66,7 +66,7 @@
             $orders[] = [
                 'id' => $do->id,
                 'type' => 'DO',
-                'number' => $do->reference_no,
+                'number' => $do->do_no_with_ref,
                 'is_auto' => $do->is_auto_created_from_so,
                 'customer' => $do->customer->name ?? '',
                 'commodity' => $do->delivery_order_data->first()->item->name ?? '',

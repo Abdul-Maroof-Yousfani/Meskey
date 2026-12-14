@@ -11,7 +11,7 @@
                     @foreach($DeliveryOrders as $index => $do)
                         <li class="nav-item">
                             <a class="nav-link {{ $index === 0 ? 'active' : '' }}" id="do-tab-{{ $do->id }}" data-toggle="pill" href="#do-content-{{ $do->id }}" role="tab" aria-controls="do-content-{{ $do->id }}" aria-selected="{{ $index === 0 ? 'true' : 'false' }}">
-                                DO: {{ $do->reference_no }}
+                                DO: {{ $do->do_no_with_ref }}
                                 @if($do->is_auto_created_from_so)
                                     <span class="badge badge-primary" style="font-size: 0.6rem;">Dummy DO</span>
                                 @endif

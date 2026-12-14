@@ -85,7 +85,7 @@
                             @endphp
                             @if($currentTicket)
                                 <option value="{{ $currentTicket->id }}" selected>
-                                    {{ $currentTicket->transaction_number . ' -- ' . $currentTicket->truck_number }}
+                                    {{ $currentTicket->ticket_label }}
                                 </option>
                             @endif
                         </select>
@@ -469,7 +469,7 @@
                                 <td>
                                     @php
                                         $ticket = \App\Models\Sales\LoadingProgramItem::find($data->ticket_id);
-                                        $ticketText = $ticket ? ($ticket->transaction_number . ' -- ' . $ticket->truck_number) : '';
+                                        $ticketText = $ticket->ticket_label ?? '';
                                     @endphp
                                     <button type="button" class="btn btn-danger btn-sm removeRowBtn"
                                         data-ticket-id="{{ $data->ticket_id }}" data-ticket-text="{{ $ticketText }}"
@@ -664,7 +664,7 @@
 
                 if (response.tickets && response.tickets.length > 0) {
                     response.tickets.forEach(function (ticket) {
-                        select.append(`<option value="${ticket.id}" ${ticket.id == currentValue ? 'selected' : ''}>${ticket.text}</option>`);
+                        select.append(new Option(ticket.text, ticket.id, false, ticket.id == currentValue));
                     });
                 }
 
@@ -873,7 +873,7 @@
                     response.tickets.forEach(function (ticket) {
                         // Exclude already added tickets
                         if (!addedTicketIds.includes(ticket.id)) {
-                            select.append(`<option value="${ticket.id}">${ticket.text}</option>`);
+                            select.append(new Option(ticket.text, ticket.id));
                             hasOptions = true;
                         }
                     });
@@ -960,7 +960,7 @@
 
         // Add back to dropdown
         const select = $("#add_ticket_id");
-        select.append(`<option value="${ticketId}">${ticketText}</option>`);
+        select.append(new Option(ticketText, ticketId));
         select.select2();
 
         // Show the dropdown if it was hidden

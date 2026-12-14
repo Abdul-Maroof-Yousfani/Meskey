@@ -31,7 +31,7 @@
 
                     $orders[] = [
                         'type' => 'DO',
-                        'number' => $do->reference_no,
+                        'number' => $do->do_no_with_ref,
                         'is_auto' => $do->is_auto_created_from_so,
                         'customer' => $do->customer->name ?? '',
                         'commodity' => $do->delivery_order_data->first()->item->name ?? '',
@@ -60,7 +60,7 @@
 
                 $orders[] = [
                     'type' => 'DO',
-                    'number' => $do->reference_no,
+                    'number' => $do->do_no_with_ref,
                     'is_auto' => $do->is_auto_created_from_so,
                     'customer' => $do->customer->name ?? '',
                     'commodity' => $do->delivery_order_data->first()->item->name ?? '',

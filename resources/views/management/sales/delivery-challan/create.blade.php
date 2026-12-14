@@ -347,7 +347,7 @@
 
                 if (response.tickets && response.tickets.length > 0) {
                     response.tickets.forEach(function (ticket) {
-                        select.append(`<option value="${ticket.id}">${ticket.text}</option>`);
+                        select.append(new Option(ticket.text, ticket.id));
                     });
                 }
 
@@ -606,7 +606,7 @@
                     response.tickets.forEach(function (ticket) {
                         // Exclude already added tickets
                         if (!addedTicketIds.includes(ticket.id)) {
-                            select.append(`<option value="${ticket.id}">${ticket.text}</option>`);
+                            select.append(new Option(ticket.text, ticket.id));
                             hasOptions = true;
                         }
                     });
@@ -690,7 +690,7 @@
 
         // Add back to dropdown
         const select = $("#add_ticket_id");
-        select.append(`<option value="${ticketId}">${ticketText}</option>`);
+        select.append(new Option(ticketText, ticketId));
         select.select2();
 
         // Show the dropdown if it was hidden

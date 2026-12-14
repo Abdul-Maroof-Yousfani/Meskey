@@ -14,7 +14,7 @@
                     <option value="">Select Loading Slip</option>
                     @foreach ($LoadingSlips as $loadingSlip)
                         <option value="{{ $loadingSlip->id }}" {{ $loadingSlip->id == $SecondWeighbridge->loading_slip_id ? 'selected' : '' }}>
-                            {{ $loadingSlip->loadingProgramItem->transaction_number }} -- {{ $loadingSlip->loadingProgramItem->truck_number }}
+                            {{ $loadingSlip->loadingProgramItem->ticket_label }}
                         </option>
                     @endforeach
                 </select>

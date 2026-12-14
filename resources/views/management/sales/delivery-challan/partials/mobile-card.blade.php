@@ -6,7 +6,7 @@
     $canList = canAccess('sales-delivery-challan-list');
     $canChange = canAccess('sales-delivery-challan-create') && in_array($group['status'], ['pending', 'reverted'])
         && ($user->id == $group['created_by_id'] || $user->user_type === 'super-admin' || $user->hasRole('Admin') || $user->hasRole('admin'));
-    $gateOuts = $canList && $status === 'approved' ? array_values(array_filter($group['items'], fn ($i) => !empty($i['accepted_qc_id']))) : [];
+    $hasGatePass = $canList && $status === 'approved' && collect($group['items'])->pluck('accepted_qc_id')->filter()->isNotEmpty();
 
     $card = [
         'no' => '#' . $group['so_no'],
@@ -32,14 +32,8 @@
         'actions' => [
             $canList ? ['icon' => 'ft-eye', 'label' => 'View', 'url' => route('sales.get.delivery-challan.view', ['delivery_challan' => $group['id']]), 'title' => 'View Delivery Challan', 'width' => '60%'] : null,
             $canChange ? ['icon' => 'ft-edit', 'label' => 'Edit', 'url' => route('sales.delivery-challan.edit', ['delivery_challan' => $group['id']]), 'title' => 'Edit Delivery Challan', 'width' => '60%'] : null,
-            ...array_map(fn ($i) => [
-                'icon' => 'ft-file',
-                'label' => 'Gate Out Pass' . (count($gateOuts) > 1 ? ' - ' . ($i['truck_no'] ?: '#' . $i['accepted_qc_id']) : ''),
-                'url' => route('sales.get.dispatch-qc.gate-out', $i['accepted_qc_id']),
-                'title' => 'Gate Out',
-                'readonly' => true,
-                'width' => '100%',
-            ], $gateOuts),
+            $hasGatePass ? ['icon' => 'ft-printer', 'label' => 'Gate Out Pass', 'href' => route('sales.delivery-challan.gate-pass', [$group['id'], 'only' => 'gate-pass'])] : null,
+            $hasGatePass ? ['icon' => 'ft-file-text', 'label' => 'Loading Slip', 'href' => route('sales.delivery-challan.gate-pass', [$group['id'], 'only' => 'loading-slip'])] : null,
             $canList ? ['icon' => 'fa fa-history', 'label' => 'Audit Logs', 'url' => route('sales.delivery-challan.audit-logs', ['id' => $group['id']]), 'title' => 'Audit Logs: Delivery Challan #' . $group['so_no'], 'width' => '55%'] : null,
             $canChange
                 ? ['icon' => 'ft-trash-2', 'label' => 'Delete', 'class' => 'is-danger', 'delete' => route('sales.delivery-challan.destroy', ['delivery_challan' => $group['id']]), 'list' => route('sales.get.delivery-challan.list')]

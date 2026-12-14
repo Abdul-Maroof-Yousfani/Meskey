@@ -138,16 +138,16 @@
                                     <i class="fa fa-history"></i>
                                 </button>
 
-                                {{-- Gate Out Pass Buttons for each item --}}
-                                @if(strtolower($group['status']) === 'approved')
-                                    @foreach($group['items'] as $item)
-                                        @if(!empty($item['accepted_qc_id']))
-                                            <a onclick="openModal(this,'{{ route('sales.get.dispatch-qc.gate-out', $item['accepted_qc_id']) }}', 'Gate Out', true, '100%')"
-                                                class="btn btn-sm btn-success" title="Gate Out Pass" style="margin-right: 10px;">
-                                                <i class="ft-file"></i>
-                                            </a>
-                                        @endif
-                                    @endforeach
+                                {{-- Gate Out Pass (3 copies) and Loading Slip print separately --}}
+                                @if(strtolower($group['status']) === 'approved' && collect($group['items'])->pluck('accepted_qc_id')->filter()->isNotEmpty())
+                                    <a href="{{ route('sales.delivery-challan.gate-pass', [$group['id'], 'only' => 'gate-pass']) }}" target="_blank"
+                                        class="btn btn-sm btn-success" title="Gate Out Pass" style="margin-right: 10px;">
+                                        <i class="ft-printer"></i>
+                                    </a>
+                                    <a href="{{ route('sales.delivery-challan.gate-pass', [$group['id'], 'only' => 'loading-slip']) }}" target="_blank"
+                                        class="btn btn-sm btn-primary" title="Loading Slip" style="margin-right: 10px;">
+                                        <i class="ft-file-text"></i>
+                                    </a>
                                 @endif
                                 @endcanAccess
 

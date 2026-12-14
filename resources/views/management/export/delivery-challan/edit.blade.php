@@ -329,7 +329,7 @@
                     $f('#customer_id_display').val(response.customer.id).trigger('change');
                     $f('#customer_id').val(response.customer.id);
                     $f('#delivery_order_id').val(response.delivery_order.id);
-                    $f('#do_no').empty().append(`<option value="${response.delivery_order.id}" selected>${response.delivery_order.reference_no}</option>`).trigger('change');
+                    $f('#do_no').empty().append(new Option(response.delivery_order.do_no_with_ref, response.delivery_order.id, true, true)).trigger('change');
                     $f('#labour_status').val(response.loading_slip_labour || 'paid').trigger('change');
                     $f('#labour_status_hidden').val(response.loading_slip_labour || 'paid');
                     $f('#labour_rate').val(response.rate || 0);

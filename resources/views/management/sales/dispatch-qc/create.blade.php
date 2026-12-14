@@ -13,7 +13,7 @@
                     <option value="">Select Ticket</option>
                     @foreach ($Tickets as $ticket)
                         <option value="{{ $ticket->id }}">
-                            {{ $ticket->transaction_number }} -- {{ $ticket->truck_number }}
+                            {{ $ticket->ticket_label }}
                         </option>
                     @endforeach
                 </select>
@@ -133,7 +133,7 @@
             tabsHtml += `
                 <li class="nav-item">
                     <a class="nav-link ${activeClass}" id="${tabId}" data-toggle="tab" href="#${contentId}" role="tab" aria-controls="${contentId}" aria-selected="${selectedAttr}">
-                        ${order.type}: ${order.number} ${autoBadge}
+                        ${order.type}: ${$('<div>').text(order.number).html()} ${autoBadge}
                     </a>
                 </li>
             `;

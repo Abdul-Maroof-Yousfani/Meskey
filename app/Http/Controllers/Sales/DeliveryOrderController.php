@@ -505,6 +505,7 @@ class DeliveryOrderController extends Controller
                 $searchTerm = '%' . strtolower($request->search_for_filter) . '%';
                 return $q->where(function ($sq) use ($searchTerm) {
                     $sq->whereRaw('LOWER(`reference_no`) LIKE ?', [$searchTerm])
+                        ->orWhereRaw('LOWER(`ref_no`) LIKE ?', [$searchTerm])
                         ->orWhereHas('delivery_order_data', function ($q) use ($searchTerm) {
                             $q->whereRaw('CAST(`qty` AS CHAR) LIKE ?', [$searchTerm])
                                 ->orWhereRaw('CAST(`rate` AS CHAR) LIKE ?', [$searchTerm])
@@ -514,7 +515,10 @@ class DeliveryOrderController extends Controller
             })
             // Filter by DO No
             ->when($request->filled('do_no_for_filter'), function ($q) use ($request) {
-                $q->where('reference_no', 'like', '%' . $request->do_no_for_filter . '%');
+                $q->where(function ($sq) use ($request) {
+                    $sq->where('reference_no', 'like', '%' . $request->do_no_for_filter . '%')
+                        ->orWhere('ref_no', 'like', '%' . $request->do_no_for_filter . '%');
+                });
             })
             // Filter by SO No
             ->when($request->filled('so_id_for_filter') && $request->so_id_for_filter != 'all', function ($q) use ($request) {
@@ -564,7 +568,7 @@ class DeliveryOrderController extends Controller
 
         foreach ($delivery_orders as $delivery_order) {
             // dd();
-            $so_no = $delivery_order->reference_no;
+            $so_no = $delivery_order->do_no_with_ref;
             $items = $delivery_order->delivery_order_data;
 
             if ($items->isEmpty()) {

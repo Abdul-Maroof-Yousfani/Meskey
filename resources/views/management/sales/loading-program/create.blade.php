@@ -199,7 +199,8 @@
                         window.isUpdatingUI = true;
                         // $soSelect.append('<option value="">Select Sale Order</option>');
                         response.sale_orders.forEach(so => {
-                            $soSelect.append(`<option value="${so.id}" data-type="${so.pay_type_id}">${so.reference_no}</option>`);
+                            const commodityIds = (so.sales_order_data || []).map(item => item.item_id).filter(Boolean).join(',');
+                            $soSelect.append(`<option value="${so.id}" data-type="${so.pay_type_id}" data-commodities="${commodityIds}">${so.reference_no}</option>`);
                         });
                         $soSelect.prop('disabled', false).trigger('change.select2');
 
@@ -262,7 +263,7 @@
             
             var delivery_order_texts = [...new Set(
                 $(this).find('option:selected').map(function() {
-                    return $(this).text().split(" - ")[1];
+                    return $(this).attr('data-location');
                 }).get()
             )];
 
@@ -538,36 +539,38 @@
         }
 
         function updateAllRowSaleOrderOptions() {
-            const mainSOOptions = [];
-            $('#sale_order_id option:selected').each(function() {
-                mainSOOptions.push({id: $(this).val(), text: $(this).text(), type: $(this).data('type')});
-            });
-
             $('.row-so-select').each(function() {
-                const $select = $(this);
-                const currentValues = $select.val() || [];
-                $select.empty();
-                mainSOOptions.forEach(opt => {
-                    let newOption = new Option(opt.text, opt.id, false, currentValues.includes(opt.id.toString()));
-                    $(newOption).attr('data-type', opt.type);
-                    $select.append(newOption);
-                });
-                $select.trigger('change.select2');
+                refreshRowSoOptions($(this));
                 updateRowDORequiredStatus($(this).closest('tr'));
             });
         }
 
-        function addItemRow(index) {
-            const mainSOOptions = [];
-            $('#sale_order_id option:selected').each(function() {
-                mainSOOptions.push({id: $(this).val(), text: $(this).text(), type: $(this).data('type')});
-            });
+        // A row takes Sale Orders of one commodity only: the commodity of its first selected SO
+        function refreshRowSoOptions($select) {
+            const $mainOptions = $('#sale_order_id option:selected');
+            const commoditiesOf = option => ($(option).attr('data-commodities') || '').split(',').filter(Boolean);
+            const currentValues = $select.val() || [];
+            const firstSelected = $mainOptions.get().find(option => currentValues.includes(option.value));
+            const rowCommodities = firstSelected ? commoditiesOf(firstSelected) : [];
 
+            $select.empty();
+            $mainOptions.each(function() {
+                const isSelected = currentValues.includes(this.value);
+                const isSameCommodity = !rowCommodities.length || commoditiesOf(this).some(id => rowCommodities.includes(id));
+                if (!isSelected && !isSameCommodity) return;
+
+                const newOption = new Option($(this).text(), this.value, false, isSelected);
+                $(newOption).attr('data-type', $(this).data('type'));
+                $select.append(newOption);
+            });
+            $select.trigger('change.select2');
+        }
+
+        function addItemRow(index) {
             const itemHtml = `
                 <tr class="item-row" data-index="${index}">
                     <td>
                         <select name="loading_program_items[${index}][sale_order_id][]" class="form-control select2 row-so-select" multiple>
-                            ${mainSOOptions.map(opt => `<option value="${opt.id}" data-type="${opt.type}">${opt.text}</option>`).join('')}
                         </select>
                     </td>
                     <td>
@@ -619,9 +622,11 @@
             $('#noItemsRow').hide();
             const $newRow = $('#itemsList tr.item-row').last();
             $newRow.find('.select2').select2({ width: '100%' });
+            refreshRowSoOptions($newRow.find('.row-so-select'));
 
             $newRow.find('.row-so-select').change(function() {
                 if (window.isUpdatingUI) return;
+                refreshRowSoOptions($(this));
                 const $row = $(this).closest('tr');
                 const rowSOIds = $(this).val() || [];
                 const $doSelect = $row.find('.delivery-order-select');
@@ -965,12 +970,11 @@
         function updateDeliveryOrderOptionsForAllRows() {
             $('.delivery-order-select').each(function() {
                 const $select = $(this);
-                const currentValue = $select.val();
-                $select.empty().append('<option value="">Select Delivery Order</option>');
-                const selectedDOIds = $('#delivery_order_id').val() || [];
-                $('#delivery_order_id option').each(function() {
-                    if ($(this).val() && selectedDOIds.includes($(this).val())) {
-                        $select.append(new Option($(this).text(), $(this).val(), false, currentValue == $(this).val()));
+                const currentValues = $select.val() || [];
+                $select.empty();
+                $('#delivery_order_id option:selected').each(function() {
+                    if ($(this).val()) {
+                        $select.append(new Option($(this).text(), $(this).val(), false, currentValues.includes($(this).val())));
                     }
                 });
                 $select.select2({ width: '100%' });

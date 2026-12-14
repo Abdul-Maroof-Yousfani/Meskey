@@ -849,6 +849,15 @@ if (!SUBMISSION_ON_ENTER) {
   });
 }
 
+// Prints a page from a hidden iframe; a new tab after an AJAX call would be stopped by the popup blocker.
+// The page opens the print dialog itself.
+function printFromUrl(url) {
+  $("#printFrame").remove();
+  $("<iframe>", { id: "printFrame", src: url })
+    .css({ position: "fixed", right: 0, bottom: 0, width: 0, height: 0, border: 0 })
+    .appendTo("body");
+}
+
 $(document).on("submit", "#ajaxSubmit", function (e) {
   var formhunyr = $(this);
 
@@ -1003,6 +1012,10 @@ $(document).on("submit", "#ajaxSubmit", function (e) {
 
           if (ajaxLoadFlag == 1) {
             getAjaxDataOnEditColumns();
+          }
+
+          if (data && data.print_url) {
+            printFromUrl(data.print_url);
           }
 
           if (data && data.redirect) {

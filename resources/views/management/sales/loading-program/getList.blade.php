@@ -35,13 +35,13 @@
                     $doReferences = [];
                     foreach ($loadingProgram->deliveryOrders as $do) {
                         $doReferences[$do->reference_no] = [
-                            'ref' => $do->reference_no,
+                            'ref' => $do->do_no_with_ref,
                             'is_auto' => $do->is_auto_created_from_so
                         ];
                     }
                     if ($loadingProgram->deliveryOrder) {
                         $doReferences[$loadingProgram->deliveryOrder->reference_no] = [
-                            'ref' => $loadingProgram->deliveryOrder->reference_no,
+                            'ref' => $loadingProgram->deliveryOrder->do_no_with_ref,
                             'is_auto' => $loadingProgram->deliveryOrder->is_auto_created_from_so
                         ];
                     }
@@ -153,8 +153,13 @@
                             @endforelse
                         </td>
                         <td style="background-color: #e8f5e8; vertical-align: middle;">
-                            @forelse($doReferences as $ref)
-                                <div class="badge badge-success mb-1 d-block">{{ $ref }}</div>
+                            @forelse($doReferences as $doItem)
+                                <div class="badge badge-success mb-1 d-block">
+                                    {{ $doItem['ref'] }}
+                                    @if($doItem['is_auto'])
+                                        <span class="badge badge-primary ml-1">Dummy DO</span>
+                                    @endif
+                                </div>
                             @empty
                                 N/A
                             @endforelse

@@ -75,6 +75,7 @@ Route::name("sales.")->group(function () {
     Route::get("/get-delivery-challan-tickets", [DeliveryChallanController::class, "getTickets"])->name("delivery-challan.get-tickets");
     Route::get("/get-items-against-tickets", [DeliveryChallanController::class, "getItemsByTickets"])->name("delivery-challan.get-ticket-items");
     Route::get("/delivery-challan/{delivery_challan}/view", [DeliveryChallanController::class, "view"])->name("get.delivery-challan.view");
+    Route::get("/delivery-challan/{delivery_challan}/gate-pass", [DeliveryChallanController::class, "gatePass"])->name("delivery-challan.gate-pass");
     Route::get("/get-tickets-with-dispatch-qc", [DeliveryChallanController::class, "getTicketsWithDispatchQc"])->name("delivery-challan.get-tickets-with-dispatch-qc");
     Route::get("/get-ticket-data-for-dc", [DeliveryChallanController::class, "getTicketDataForDC"])->name("delivery-challan.get-ticket-data");
     Route::get("/delivery-challan/{id}/audit-logs", [\App\Http\Controllers\AuditLogController::class, "showModal"])->defaults('modelType', 'delivery-challan')->name("delivery-challan.audit-logs");

@@ -738,6 +738,7 @@ class ExportDeliveryChallanController extends Controller
             'delivery_order' => [
                 'id' => $deliveryOrder->id,
                 'reference_no' => $deliveryOrder->reference_no,
+                'do_no_with_ref' => $deliveryOrder->do_no_with_ref,
                 'sauda_type' => strtolower($deliveryOrder->sauda_type ?? ''),
             ],
             'customer' => [

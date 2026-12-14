@@ -495,7 +495,47 @@ class DeliveryChallanController extends Controller
             return response()->json(['error' => $e->getMessage()], 500);
         }
 
-        return response()->json(["Delivery Challan has been created"]);
+        return response()->json([
+            'success' => 'Delivery Challan has been created',
+            'print_url' => route('sales.delivery-challan.gate-pass', $delivery_challan->id),
+        ]);
+    }
+
+    /** Gate pass copies and loading slip of every truck on the challan, ready to print. */
+    // ?only=gate-pass prints the 3 copies, ?only=loading-slip the slip; without it all 4 pages
+    public function gatePass(Request $request, DeliveryChallan $delivery_challan)
+    {
+        abort_if(!canAccess('sales-delivery-challan-create') && !canAccess('sales-delivery-challan-list'), 403);
+        abort_if(!$this->canUserAccessDeliveryChallan($delivery_challan), 403);
+
+        $delivery_challan->load([
+            'delivery_challan_data.loadingProgramItem.acceptedDispatchQc.loadingProgramItem' => fn($q) => $q->with([
+                'saleOrders',
+                'deliveryOrders.customer',
+                'deliveryOrders.delivery_order_data.item',
+                'arrivalLocation',
+                'subArrivalLocation',
+                'brand',
+                'loadingSlip.secondWeighbridge',
+                'loadingSlip.loadingProgramItem',
+            ]),
+        ]);
+
+        $dispatchQcs = $delivery_challan->delivery_challan_data
+            ->pluck('loadingProgramItem.acceptedDispatchQc')
+            ->filter()
+            ->unique('id')
+            ->values();
+        abort_if($dispatchQcs->isEmpty(), 404, 'No accepted Dispatch QC found for this Delivery Challan.');
+
+        $only = $request->query('only');
+        abort_if(
+            $only === 'loading-slip' && $dispatchQcs->pluck('loadingProgramItem.loadingSlip')->filter()->isEmpty(),
+            404,
+            'No Loading Slip found for this Delivery Challan.'
+        );
+
+        return view('management.sales.dispatch-qc.gate-out', compact('dispatchQcs', 'only'));
     }
 
     public function destroy(DeliveryChallan $delivery_challan) {
@@ -1303,6 +1343,8 @@ class DeliveryChallanController extends Controller
         // Get tickets (loading program items) that belong to selected DOs and have second weighbridges
         // First get all loading program items that belong to selected DOs
         $query = LoadingProgramItem::with([
+                'deliveryOrders.customer',
+                'saleOrders.customer',
                 'loadingProgram.deliveryOrder',
                 'dispatchQc'
             ])
@@ -1335,7 +1377,7 @@ class DeliveryChallanController extends Controller
         })->map(function($ticket) {
             return [
                 'id' => $ticket->id,
-                'text' => $ticket->transaction_number . ' -- ' . $ticket->truck_number
+                'text' => $ticket->ticket_label
             ];
         });
 
@@ -1363,6 +1405,8 @@ class DeliveryChallanController extends Controller
         $delivery_challan_id = $request->delivery_challan_id;
 
         $query = LoadingProgramItem::with([
+                'deliveryOrders.customer',
+                'saleOrders.customer',
                 'loadingProgram.deliveryOrder.customer',
                 'loadingProgram.deliveryOrder',
                 'loadingProgram.saleOrder',
@@ -1393,7 +1437,7 @@ class DeliveryChallanController extends Controller
             ->map(function($ticket) {
                 return [
                     'id' => $ticket->id,
-                    'text' => $ticket->transaction_number . ' -- ' . $ticket->truck_number,
+                    'text' => $ticket->ticket_label,
                     'transaction_number' => $ticket->transaction_number,
                     'truck_number' => $ticket->truck_number
                 ];

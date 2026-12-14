@@ -43,7 +43,7 @@
                 <select class="form-control select2" name="delivery_order_id[]" id="delivery_order_id" multiple>
                     {{-- Options will be populated via AJAX --}}
                     @foreach($LoadingProgram->deliveryOrders as $do)
-                        <option value="{{ $do->id }}" selected>{{ $do->reference_no }}{{ $do->is_auto_created_from_so ? " (Dummy DO)" : "" }}</option>
+                        <option value="{{ $do->id }}" selected>{{ $do->do_no_with_ref }}{{ $do->is_auto_created_from_so ? " (Dummy DO)" : "" }}</option>
                     @endforeach
                 </select>
                 <small id="delivery_order_optional_note" class="text-muted" style="display: none;">
@@ -193,7 +193,7 @@
                                                 @foreach ($rowDos as $do)
                                                     @if (in_array($do->id, $mainSelectedDoIds))
                                                         <option value="{{ $do->id }}" @selected($item->deliveryOrders->contains($do->id))>
-                                                            {{ $do->reference_no }}{{ $do->is_auto_created_from_so ? " (Dummy DO)" : "" }}
+                                                            {{ $do->do_no_with_ref }}{{ $do->is_auto_created_from_so ? " (Dummy DO)" : "" }}
                                                         </option>
                                                     @endif
                                                 @endforeach
@@ -606,7 +606,7 @@
             
             var delivery_order_texts = [...new Set(
                 $(this).find('option:selected').map(function() {
-                    return $(this).text().split(" - ")[1];
+                    return $(this).attr('data-location');
                 }).get()
             )];
 

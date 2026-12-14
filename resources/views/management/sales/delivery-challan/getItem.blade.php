@@ -143,7 +143,7 @@
             <td>
                 <button type="button" class="btn btn-danger btn-sm removeRowBtn"
                     data-ticket-id="{{ $loading_program_item->id }}"
-                    data-ticket-text="{{ $loading_program_item->transaction_number }} -- {{ $loading_program_item->truck_number }}"
+                    data-ticket-text="{{ $loading_program_item->ticket_label }}"
                     onclick="removeTicketRow(this)" style="width:60px;">
                     <i class="fa fa-trash"></i>
                 </button>
