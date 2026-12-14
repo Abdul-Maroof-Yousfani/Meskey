@@ -1,4 +1,5 @@
 {{-- tkf-page: mobile form UI (mobile-ui.css section 7 + 9 modal). Desktop same. --}}
+@include('management.acl.users-test.partials.styles')
 <div class="tkf-page ut-form">
 {!! Form::open([
     'route' => ['users-test.assign.save', $user->id],
@@ -10,7 +11,7 @@
 <div class="row">
     <div class="col-12 mb-2">
         <h6 class="header-heading-sepration">
-            Company Detail
+            <i class="ft-briefcase mr-1"></i> Company Detail
         </h6>
     </div>
 
@@ -178,7 +179,7 @@
             </div>
 
           <!-- Purchase Order Approval -->
-            <div class="col-md-12 mt-3">
+            <div class="col-md-12 mt-3 ut-po">
                 <div class="d-flex align-items-center">
                     <input type="checkbox" name="purchase_order_approval[0]" class="mr-2 po-approval-checkbox" id="po_approval_0" value="1" style="width: 20px; height: 20px;">
                     <label class="font-weight-bold mb-0" for="po_approval_0">Purchase Order Approval</label>

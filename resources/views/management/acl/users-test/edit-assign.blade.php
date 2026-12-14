@@ -1,4 +1,5 @@
 {{-- tkf-page: mobile form UI (mobile-ui.css section 7 + 9 modal). Desktop same. --}}
+@include('management.acl.users-test.partials.styles')
 <div class="tkf-page ut-form">
 {!! Form::open([
     'route' => ['users-test.assign.save', $user->id],
@@ -11,7 +12,7 @@
 <div class="row align-items-center mb-2">
     <div class="col-12 col-md-8">
         <h6 class="header-heading-sepration mb-0">
-            Company Detail
+            <i class="ft-briefcase mr-1"></i> Company Detail
         </h6>
     </div>
     {{-- Audit Logs: mobile par chhupa (company card ke 3-dots me mojood hai) --}}
@@ -218,7 +219,7 @@
                 </div>
             </div>
 
-            <div class="col-md-12 mt-3">
+            <div class="col-md-12 mt-3 ut-po">
                 <div class="d-flex align-items-center">
                     <input type="checkbox" name="purchase_order_approval" class="mr-2 po-approval-checkbox"
                         id="po_approval_0" value="1" {{ $purchaseOrderApproval ? 'checked' : '' }}

@@ -3204,7 +3204,8 @@ $(document).ready(function () {
 })(window.jQuery);
 /* ===== END: Drawer / modal scroll guard ===== */
 /* ===== START: Date input "Today" button ===== */
-// Always-visible "Today" button inside every date input + Ctrl+Alt shortcuts. Skips readonly/disabled and data-no-today.
+// Always-visible "Today" button inside every date input and date-range (daterangepicker) input,
+// plus Ctrl+Alt shortcuts on date inputs. Skips readonly/disabled and data-no-today.
 (function ($) {
     if (!$) return;
 
@@ -3212,8 +3213,38 @@ $(document).ready(function () {
     var ICON_SPACE = 34;            // native calendar icon area
     var TEXT_SPACE = { 'date': 105, 'datetime-local': 185 };
     var FULL_W = 64, ICON_W = 24;
+    var RANGE_ICON_SPACE = 6;       // date-range inputs have no native icon
     var inputs = [];
     var queued = false;
+    var measureCtx = null;
+
+    // Text input with a daterangepicker attached
+    function isRange(el) {
+        return el.type === 'text' && !!$(el).data('daterangepicker');
+    }
+
+    // Width of the range text (or placeholder) so the button never covers it
+    function rangeTextWidth(el) {
+        try {
+            measureCtx = measureCtx || document.createElement('canvas').getContext('2d');
+            var cs = window.getComputedStyle(el);
+            measureCtx.font = cs.fontSize + ' ' + cs.fontFamily;
+            var text = el.value || el.placeholder || '00/00/0000 - 00/00/0000';
+            return measureCtx.measureText(text).width + (parseFloat(cs.paddingLeft) || 12) + 6;
+        } catch (e) {
+            return 175;
+        }
+    }
+
+    // Select today as the range and apply it like a user click (callback + apply event run)
+    function setRangeToday(el) {
+        var picker = $(el).data('daterangepicker');
+        if (!picker || !window.moment) return;
+        picker.show();
+        picker.setStartDate(moment().startOf('day'));
+        picker.setEndDate(moment().endOf('day'));
+        picker.clickApply();
+    }
 
     function pad(n) { return (n < 10 ? '0' : '') + n; }
 
@@ -3228,6 +3259,7 @@ $(document).ready(function () {
 
     function isEligible(el, offset) {
         if (el.readOnly || el.disabled || el.hasAttribute('data-no-today')) return false;
+        if (el.type === 'text') return true;   // date-range: the picker handles limits
         var day = dateValue(el, offset).slice(0, 10);
         if (el.min && day < el.min.slice(0, 10)) return false;
         if (el.max && day > el.max.slice(0, 10)) return false;
@@ -3261,7 +3293,11 @@ $(document).ready(function () {
         btn.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
-            setDate(el, 0);
+            if (isRange(el)) {
+                if (isEligible(el)) setRangeToday(el);
+            } else {
+                setDate(el, 0);
+            }
         });
         el.parentNode.insertBefore(btn, el.nextSibling);
         el._todayBtn = btn;
@@ -3274,7 +3310,9 @@ $(document).ready(function () {
     function layout(el) {
         var btn = el._todayBtn;
         var w = el.offsetWidth, h = el.offsetHeight;
-        var free = w - ICON_SPACE - (TEXT_SPACE[el.type] || 105);
+        var range = el.type === 'text';
+        var iconSpace = range ? RANGE_ICON_SPACE : ICON_SPACE;
+        var free = w - iconSpace - (range ? rangeTextWidth(el) : (TEXT_SPACE[el.type] || 105));
         var mode = !w || !h || !isEligible(el) ? '' : (free >= FULL_W ? 'full' : (free >= ICON_W ? 'compact' : ''));
 
         if (!mode) { if (btn.style.display !== 'none') btn.style.display = 'none'; return; }
@@ -3292,12 +3330,13 @@ $(document).ready(function () {
         var o = btn.getBoundingClientRect();
         var r = el.getBoundingClientRect();
         btn.style.top = Math.round(r.top - o.top + (r.height - o.height) / 2) + 'px';
-        btn.style.left = Math.round(r.right - o.left - o.width - ICON_SPACE) + 'px';
+        btn.style.left = Math.round(r.right - o.left - o.width - iconSpace) + 'px';
     }
 
     function layoutAll() {
         queued = false;
         $(SELECTOR).each(function () { attach(this); });
+        $('input[type="text"]').each(function () { if (isRange(this)) attach(this); });
         inputs = inputs.filter(function (el) {
             if (document.documentElement.contains(el)) return true;
             if (el._todayBtn && el._todayBtn.parentNode) el._todayBtn.parentNode.removeChild(el._todayBtn);
@@ -3326,6 +3365,8 @@ $(document).ready(function () {
             attributeFilter: ['class', 'style', 'readonly', 'disabled', 'min', 'max']
         });
     }
+    // Range text changes length after a pick: re-check the space
+    $(document).on('apply.daterangepicker cancel.daterangepicker', queueLayout);
     // Shortcuts on a focused date input: Ctrl+Alt+T today, +Y yesterday, +M tomorrow,
     // +number N days ahead (keep Ctrl+Alt held to type more digits, e.g. 1 then 5 = 15)
     var digits = '', digitsAt = 0;
@@ -3357,5 +3398,7 @@ $(document).ready(function () {
     $(window).on('resize load', queueLayout);
     $(document).on('shown.bs.modal shown.bs.tab shown.bs.collapse', queueLayout);
     $(queueLayout);
+    // Pickers are often set up after page scripts run
+    $(function () { setTimeout(queueLayout, 500); setTimeout(queueLayout, 1500); });
 })(window.jQuery);
 /* ===== END: Date input "Today" button ===== */
