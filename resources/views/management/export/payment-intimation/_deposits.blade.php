@@ -10,10 +10,26 @@
     $excludeId = $excludeId ?? null;
 @endphp
 <style>
-    .deposit-row .fe-amount-info { font-size: 0.75rem; line-height: 1.35; margin-top: 4px; }
-    .deposit-row .fe-amount-info .fe-remaining { font-weight: 600; }
-    .deposit-row .fe-amount-info.fe-over .fe-remaining { color: #d32f2f; }
     .deposit-row .deposit-amount.is-over { border-color: #d32f2f; background-color: #fdecea; }
+
+    /* Form-E amount / remaining strip (row ke neeche) */
+    .fe-summary { margin-top: 8px; border: 1px solid #e3e8ef; border-radius: 6px; background: #f8fafc; padding: 8px 12px 10px; }
+    .fe-summary.is-over { border-color: #f1b0b0; background: #fff5f5; }
+    .fe-summary-items { display: flex; flex-wrap: wrap; gap: 6px 28px; }
+    .fe-summary-item { display: flex; flex-direction: column; min-width: 120px; }
+    .fe-summary-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: .03em; color: #8a94a6; font-weight: 600; }
+    .fe-summary-value { font-size: 0.9rem; font-weight: 600; color: #2b3445; white-space: nowrap; }
+    .fe-summary-sub { font-size: 0.7rem; color: #8a94a6; white-space: nowrap; }
+    .fe-summary-item.is-remaining { margin-left: auto; text-align: right; }
+    .fe-summary-item.is-remaining .fe-summary-value { font-size: 1rem; color: #1e8e3e; }
+    .fe-summary.is-over .fe-summary-item.is-remaining .fe-summary-value { color: #d32f2f; }
+    .fe-summary-bar { height: 5px; border-radius: 3px; background: #e3e8ef; margin-top: 8px; overflow: hidden; display: flex; }
+    .fe-summary-bar span { display: block; height: 100%; }
+    .fe-summary-bar .is-before { background: #90a4ae; }
+    .fe-summary-bar .is-this { background: #3b82f6; }
+    .fe-summary.is-over .fe-summary-bar .is-this { background: #d32f2f; }
+    .fe-summary-note { font-size: 0.72rem; color: #8a94a6; margin-top: 6px; }
+    @media (max-width: 767px) { .fe-summary-item.is-remaining { margin-left: 0; text-align: left; } }
 </style>
 
 <div class="col-md-12 mt-2 mb-2">
@@ -40,7 +56,6 @@
                                 <option value="{{ $option['id'] }}" {{ $deposit && (int) $deposit->export_form_e_id === (int) $option['id'] ? 'selected' : '' }}>{{ $option['text'] }}</option>
                             @endforeach
                         </select>
-                        <small class="fe-amount-info d-block text-muted"></small>
                     </div>
                 </div>
                 <div class="col-md-3">
@@ -74,6 +89,7 @@
                         <i class="ft-trash-2"></i>
                     </button>
                 </div>
+                <div class="col-12"><div class="fe-summary d-none"></div></div>
             </div>
         @endforeach
     </div>
@@ -128,7 +144,6 @@
                         <div class="form-group mb-0">
                             <label class="form-label">Form-E <span class="text-danger">*</span></label>
                             <select name="deposits[${depositIndex}][form_e_id]" class="form-control select2 deposit-form-e" style="width: 100%" required>${formEOptionsHtml()}</select>
-                            <small class="fe-amount-info d-block text-muted"></small>
                         </div>
                     </div>
                     <div class="col-md-3">
@@ -154,6 +169,7 @@
                             <i class="ft-trash-2"></i>
                         </button>
                     </div>
+                    <div class="col-12"><div class="fe-summary d-none"></div></div>
                 </div>
             `);
             $('#depositContainer').append($row);
@@ -216,31 +232,63 @@
             }
             $('#pi_currency_warning').toggleClass('d-none', codes.length <= 1);
 
-            // har row: Form-E amount + remaining (is form ki saari rows us Form-E ki minus karke)
+            // Form-E summary: us Form-E ki aakhri row ke neeche ek strip (ek Form-E kai rows me ho to ek hi baar)
             const entered = enteredByFormE();
-            $('#depositContainer .deposit-row').each(function() {
-                const $row = $(this);
-                const $info = $row.find('.fe-amount-info');
-                const fe = formEById($row.find('.deposit-form-e').val());
+            const $rows = $('#depositContainer .deposit-row');
+            const lastRowOf = {};
+            $rows.each(function(i) {
+                const feId = $(this).find('.deposit-form-e').val();
+                if (feId) lastRowOf[feId] = i;
+            });
 
-                if (!fe) {
-                    $info.removeClass('fe-over').html('');
-                    $row.find('.deposit-amount').removeClass('is-over');
+            $rows.each(function(i) {
+                const $row = $(this);
+                const $box = $row.find('.fe-summary');
+                const fe = formEById($row.find('.deposit-form-e').val());
+                const thisAmount = fe ? (entered[fe.id] || 0) : 0;
+                const left = fe ? Math.round((Number(fe.remaining) - thisAmount) * 100) / 100 : 0;
+                const over = !!fe && left < 0;
+
+                $row.find('.deposit-amount').toggleClass('is-over', over);
+
+                if (!fe || lastRowOf[fe.id] !== i) {
+                    $box.addClass('d-none').empty();
                     return;
                 }
 
                 const cur = fe.currency ? ' ' + fe.currency : '';
-                const left = Math.round((Number(fe.remaining) - (entered[fe.id] || 0)) * 100) / 100;
-                const over = left < 0;
+                const total = Number(fe.total_amount) || 0;
+                const before = Number(fe.intimated) || 0;
+                const pct = v => total > 0 ? Math.max(0, Math.min(100, v / total * 100)) : 0;
+                const rowsCount = $rows.filter((_, r) => $(r).find('.deposit-form-e').val() === String(fe.id)).length;
 
-                $info.toggleClass('fe-over', over).html(
-                    'Amount: <b>' + fmt(fe.total_amount) + cur + '</b> (' + fmt(fe.qty) + ' MT &times; ' + fmt(fe.rate) + ')' +
-                    (Number(fe.intimated) > 0 ? '<br>Already intimated: ' + fmt(fe.intimated) + cur : '') +
-                    '<br><span class="fe-remaining">' + (over
-                        ? 'Exceeds remaining by ' + fmt(-left) + cur
-                        : 'Remaining: ' + fmt(left) + cur) + '</span>'
+                $box.toggleClass('is-over', over).removeClass('d-none').html(
+                    '<div class="fe-summary-items">' +
+                        '<div class="fe-summary-item">' +
+                            '<span class="fe-summary-label">Form-E Amount</span>' +
+                            '<span class="fe-summary-value">' + fmt(total) + cur + '</span>' +
+                            '<span class="fe-summary-sub">' + fmt(fe.qty) + ' MT &times; ' + fmt(fe.rate) + '</span>' +
+                        '</div>' +
+                        '<div class="fe-summary-item">' +
+                            '<span class="fe-summary-label">Already Intimated</span>' +
+                            '<span class="fe-summary-value">' + fmt(before) + cur + '</span>' +
+                        '</div>' +
+                        '<div class="fe-summary-item">' +
+                            '<span class="fe-summary-label">This Intimation</span>' +
+                            '<span class="fe-summary-value">' + fmt(thisAmount) + cur + '</span>' +
+                            (rowsCount > 1 ? '<span class="fe-summary-sub">' + rowsCount + ' rows</span>' : '') +
+                        '</div>' +
+                        '<div class="fe-summary-item is-remaining">' +
+                            '<span class="fe-summary-label">' + (over ? 'Exceeds By' : 'Remaining') + '</span>' +
+                            '<span class="fe-summary-value">' + fmt(over ? -left : left) + cur + '</span>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="fe-summary-bar" title="Already intimated / this intimation">' +
+                        '<span class="is-before" style="width:' + pct(before) + '%"></span>' +
+                        '<span class="is-this" style="width:' + pct(Math.min(thisAmount, Math.max(0, total - before))) + '%"></span>' +
+                    '</div>' +
+                    (over ? '<div class="fe-summary-note text-danger">Payment cannot exceed the Form-E amount. Maximum allowed: ' + fmt(fe.remaining) + cur + '</div>' : '')
                 );
-                $row.find('.deposit-amount').toggleClass('is-over', over);
             });
         }
 

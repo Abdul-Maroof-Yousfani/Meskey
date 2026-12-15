@@ -176,19 +176,15 @@ class PaymentIntimationController extends Controller
     {
         abort_unless(PaymentIntimation::canBeViewed(self::TYPE), 403);
         $payment_intimation = $this->query()->findOrFail($id);
-        $canChangeStatus = $payment_intimation->canChangeStatus();
 
         if ($payment_intimation->status === 'verified') {
             return response()->json(['error' => 'This payment intimation is verified and can no longer be edited.'], 422);
         }
 
-        // Only its creator (or super-admin) can edit it. Anyone else with the status permission can change nothing but the status.
-        if (!$payment_intimation->canBeManaged()) {
-            abort_unless($canChangeStatus, 403, 'Only the user who created this payment intimation can edit it.');
-            return $this->updateStatusOnly($request, $payment_intimation);
-        }
+        // Only its creator (or super-admin) can edit it. Status save se nahi badalta - status buttons (changeStatus) se.
+        abort_unless($payment_intimation->canBeManaged(), 403, 'Only the user who created this payment intimation can edit it.');
 
-        $this->validateForm($request, $canChangeStatus);
+        $this->validateForm($request);
 
         [$deposits, $error] = $this->parseDeposits($request);
         if ($error) {
@@ -205,21 +201,15 @@ class PaymentIntimationController extends Controller
             'bank' => json_encode($deposits['bank_names']),
             'bank_id' => $deposits['bank_ids'][0] ?? null,
         ];
-        // Without the permission the status stays as it is, even if it is sent in the request
-        if ($canChangeStatus) {
-            $payload['status'] = $request->status;
-        }
-        $newStatus = $payload['status'] ?? $payment_intimation->status;
 
         DB::beginTransaction();
         try {
             // Rejected intimation amount use nahi karti, us pe check nahi
-            if ($this->countsAgainstFormE($newStatus) && ($error = $this->amountError($deposits['rows'], $payment_intimation->id))) {
+            if ($this->countsAgainstFormE($payment_intimation->status) && ($error = $this->amountError($deposits['rows'], $payment_intimation->id))) {
                 DB::rollBack();
                 return response()->json(['error' => $error], 422);
             }
 
-            $oldStatus = $payment_intimation->status;
             $payment_intimation->update($payload);
             $payment_intimation->formEs()->sync($deposits['form_e_ids']);
 
@@ -239,10 +229,6 @@ class PaymentIntimationController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['error' => 'Failed to update payment intimation: ' . $e->getMessage()], 500);
-        }
-
-        if ($payment_intimation->status !== $oldStatus) {
-            \App\Services\SaleNotificationService::sendPaymentIntimationStatusNotification($payment_intimation);
         }
 
         return response()->json(['success' => 'Payment Intimation has been updated successfully']);
@@ -279,11 +265,26 @@ class PaymentIntimationController extends Controller
         return response()->json($this->formEOptions($request->customer_id, $excludeId));
     }
 
-    private function updateStatusOnly(Request $request, PaymentIntimation $payment_intimation)
+    /**
+     * Status buttons (edit page): confirm ke baad sirf status badalta hai, form save nahi hota.
+     * Verified final hai - us ke baad status nahi badalta.
+     */
+    public function changeStatus(Request $request, $id)
     {
+        abort_unless(PaymentIntimation::canBeViewed(self::TYPE), 403);
+        $payment_intimation = $this->query()->findOrFail($id);
+        abort_unless($payment_intimation->canChangeStatus(), 403, 'You do not have permission to change the status.');
+
         $request->validate(['status' => 'required|in:' . implode(',', array_keys(PaymentIntimation::STATUSES))]);
 
-        $oldStatus = $payment_intimation->status;
+        $oldStatus = $payment_intimation->status ?: 'pending';
+
+        if ($oldStatus === 'verified') {
+            return response()->json(['error' => 'This payment intimation is verified, its status can no longer be changed.'], 422);
+        }
+        if ($oldStatus === $request->status) {
+            return response()->json(['error' => 'Status is already ' . $payment_intimation->status_label . '.'], 422);
+        }
 
         DB::beginTransaction();
         try {
@@ -308,20 +309,21 @@ class PaymentIntimationController extends Controller
             return response()->json(['error' => 'Failed to update payment intimation: ' . $e->getMessage()], 500);
         }
 
-        if ($payment_intimation->status !== $oldStatus) {
-            \App\Services\SaleNotificationService::sendPaymentIntimationStatusNotification($payment_intimation);
-        }
+        \App\Services\SaleNotificationService::sendPaymentIntimationStatusNotification($payment_intimation);
 
-        return response()->json(['success' => 'Payment Intimation has been updated successfully']);
+        return response()->json([
+            'success' => 'Status changed to ' . $payment_intimation->status_label . '.',
+            'status' => $payment_intimation->status,
+            'status_label' => $payment_intimation->status_label,
+        ]);
     }
 
-    private function validateForm(Request $request, bool $statusRequired = false): void
+    private function validateForm(Request $request): void
     {
         $request->validate([
             'customer_id' => 'required|exists:customers,id',
             'deposits' => 'required|array|min:1',
             'deposits.*.form_e_id' => 'required|integer|exists:export_form_es,id',
-            'status' => ($statusRequired ? 'required' : 'nullable') . '|in:' . implode(',', array_keys(PaymentIntimation::STATUSES)),
             'deposits.*.attachment' => 'nullable|file|mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt',
         ], [
             'customer_id.required' => 'Please select the Buyer.',

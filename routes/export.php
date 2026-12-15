@@ -280,6 +280,7 @@ Route::middleware($tab('export-form-e'))->group(function () {
 // export payment intimation (Form-E ke against; same table as Sales, type = export)
 // Permissions are checked in the controller (view / manage / status)
 Route::resource('export-payment-intimation', App\Http\Controllers\Export\PaymentIntimationController::class);
+Route::post('/export-payment-intimation/{id}/status', [App\Http\Controllers\Export\PaymentIntimationController::class, 'changeStatus'])->name('export-payment-intimation.status');
 Route::post('/get-export-payment-intimations', [App\Http\Controllers\Export\PaymentIntimationController::class, 'getList'])->name('get.export-payment-intimation.list');
 Route::get('/get-export-payment-intimation-form-es', [App\Http\Controllers\Export\PaymentIntimationController::class, 'getFormEs'])->name('get.export-payment-intimation.form-es');
 Route::middleware($tab('export-form-e'))->group(function () {
