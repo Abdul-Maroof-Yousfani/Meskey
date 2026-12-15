@@ -6,7 +6,9 @@ use App\Helpers\ApiResponse;
 use App\Http\Controllers\API\Arrival\ArrivalApproveController;
 use App\Http\Controllers\API\Arrival\InnerSampleRequestController;
 use App\Http\Controllers\API\MasterController;
+use App\Http\Controllers\API\Sales\DispatchQcController;
 use App\Http\Controllers\API\Sales\LoadingSlipController;
+use App\Http\Controllers\API\Sales\SalesQcController;
 use App\Http\Controllers\API\Auth\LoginController;
 use App\Http\Controllers\Procurement\Store\PaymentCalculationController;
 
@@ -48,7 +50,21 @@ Route::prefix('v1')->middleware(['api', 'throttle:60,1'])->group(function () {
             Route::get('available-tickets-with-qc-status-v2', [ArrivalApproveController::class, 'getAvailableTicketsWithQcStatusV2']);
         });
 
+        Route::prefix('sales/sales-qc')->controller(SalesQcController::class)->group(function () {
+            Route::get('available-tickets', 'availableTickets');
+            Route::get('ticket-details/{id}', 'ticketDetails')->whereNumber('id');
+            Route::post('store', 'store');
+            Route::get('list', 'index');
+        });
+
         Route::prefix('sales/loading-slip')->controller(LoadingSlipController::class)->group(function () {
+            Route::get('available-tickets', 'availableTickets');
+            Route::get('ticket-details/{id}', 'ticketDetails')->whereNumber('id');
+            Route::post('store', 'store');
+            Route::get('list', 'index');
+        });
+
+        Route::prefix('sales/dispatch-qc')->controller(DispatchQcController::class)->group(function () {
             Route::get('available-tickets', 'availableTickets');
             Route::get('ticket-details/{id}', 'ticketDetails')->whereNumber('id');
             Route::post('store', 'store');

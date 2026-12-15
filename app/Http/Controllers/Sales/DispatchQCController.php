@@ -89,54 +89,16 @@ class DispatchQCController extends Controller
         $isSuperAdmin = $authUser && $authUser->user_type === 'super-admin';
         $locations = $this->getUserArrivalLocations();
 
-        // Get tickets that have loading slip and either:
-        // 1. No dispatch QC at all, OR
-        // 2. Latest QC is rejected AND loading slip was edited after that specific rejection
-        $Tickets = LoadingProgramItem::whereHas('loadingSlip')
+        $Tickets = LoadingProgramItem::availableForDispatchQc()
             ->when(!$isSuperAdmin, function ($query) use ($locations) {
                 $query->whereIn('arrival_location_id', $locations);
-            })
-            ->whereDoesntHaveClosedSaleOrder()
-            ->WhereDeliveryStatusNotClosed()
-            ->whereDoesntHave('dispatchQcs', function ($q) {
-                // Exclude tickets that have an accepted QC
-                $q->where('status', 'accept');
             })
             ->with([
                 'deliveryOrders.customer',
                 'saleOrders.customer',
                 'loadingProgram.deliveryOrder.customer',
-                'loadingProgram.deliveryOrder.delivery_order_data.item',
-                'loadingProgram.deliveryOrder',
-                'dispatchQcs',
-                'loadingSlip.logs'
             ])
-            ->get()
-            ->filter(function ($ticket) {
-                // If no dispatch QC exists, ticket is eligible
-                if ($ticket->dispatchQcs->isEmpty()) {
-                    return true;
-                }
-
-                // Get the latest rejected QC
-                $latestRejectedQc = $ticket->dispatchQcs
-                    ->where('status', 'reject')
-                    ->sortByDesc('created_at')
-                    ->first();
-
-                if (!$latestRejectedQc) {
-                    return false;
-                }
-
-                // Check if loading slip was edited after this specific rejection
-                // (there must be a log entry with this dispatch_qc_id)
-                $hasEditedAfterRejection = $ticket->loadingSlip->logs
-                    ->where('dispatch_qc_id', $latestRejectedQc->id)
-                    ->isNotEmpty();
-
-                return $hasEditedAfterRejection;
-            })
-            ->values();
+            ->get();
 
         return view('management.sales.dispatch-qc.create', compact('Tickets'));
     }
