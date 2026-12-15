@@ -1686,7 +1686,7 @@ class LoadingProgramController extends Controller
 
         $item->update([
             'qc_reject_confirmed' => true,
-            'qc_reject_confirmed_by' => auth()->id(),
+            'qc_reject_confirmed_by' => auth()->user()->id,
             'qc_reject_confirmed_at' => now(),
             'qc_reject_remarks' => $request->remarks,
             'qc_reject_attachments' => $attachments ?: null,
