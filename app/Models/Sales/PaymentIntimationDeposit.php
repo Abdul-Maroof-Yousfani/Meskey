@@ -14,6 +14,7 @@ class PaymentIntimationDeposit extends Model
 
     protected $fillable = [
         'payment_intimation_id',
+        'export_form_e_id',
         'bank_id',
         'payment_deposit',
         'attachment',
@@ -27,5 +28,11 @@ class PaymentIntimationDeposit extends Model
     public function bank()
     {
         return $this->belongsTo(Bank::class, 'bank_id');
+    }
+
+    /** Export type: ye deposit kis Form-E ke against hai */
+    public function formE()
+    {
+        return $this->belongsTo(\App\Models\Export\ExportFormE::class, 'export_form_e_id');
     }
 }

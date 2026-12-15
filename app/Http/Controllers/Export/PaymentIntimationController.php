@@ -7,16 +7,26 @@ use App\Models\Export\Bank;
 use App\Models\Export\ExportFormE;
 use App\Models\Master\Customer;
 use App\Models\Sales\PaymentIntimation;
+use App\Models\Sales\PaymentIntimationDeposit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Export Payment Intimation: Sales wali jaisi (same tables), type = export, Sale Order ki jagah
- * Form-E (multiple) ke against. Sales aur Export ki permissions alag hain - ek doosre ki nahi dekhte.
+ * Form-E ke against. Har deposit row (Form-E, Bank, Amount, Attachment) ek Form-E ki hai.
+ * Ek Form-E pe kul payment us ke amount (qty x rate) se zyada nahi ho sakti.
+ * Sales aur Export ki permissions alag hain - ek doosre ki nahi dekhte.
  */
 class PaymentIntimationController extends Controller
 {
     private const TYPE = PaymentIntimation::TYPE_EXPORT;
+
+    /**
+     * In status wali intimation Form-E ka amount use karti hai:
+     * pending = payment abhi nahi aai, not_verified = payment aa gai verify nahi hui, verified = payment receive confirm.
+     * Sirf rejected nahi ginti - us ki jagah dobara intimation ban sakti hai.
+     */
+    private const COUNTED_STATUSES = ['pending', 'not_verified', 'verified'];
 
     private function permission(string $action): string
     {
@@ -76,12 +86,12 @@ class PaymentIntimationController extends Controller
         abort_unless(canAccess($this->permission('manage')), 403, 'You do not have permission to manage payment intimations.');
         $this->validateForm($request);
 
-        if ($error = $this->formEError($request)) {
+        [$deposits, $error] = $this->parseDeposits($request);
+        if ($error) {
             return response()->json(['error' => $error], 422);
         }
 
-        [$deposits, $error] = $this->parseDeposits($request);
-        if ($error) {
+        if ($error = $this->formEError($request, $deposits['form_e_ids'])) {
             return response()->json(['error' => $error], 422);
         }
 
@@ -99,11 +109,18 @@ class PaymentIntimationController extends Controller
 
         DB::beginTransaction();
         try {
+            // Form-E lock karke check: do log ek saath save karein to bhi amount se zyada na bane
+            if ($error = $this->amountError($deposits['rows'])) {
+                DB::rollBack();
+                return response()->json(['error' => $error], 422);
+            }
+
             $payment_intimation = PaymentIntimation::create($payload);
-            $payment_intimation->formEs()->sync($this->formEIds($request));
+            $payment_intimation->formEs()->sync($deposits['form_e_ids']);
 
             foreach ($deposits['rows'] as $dep) {
                 $payment_intimation->deposits()->create([
+                    'export_form_e_id' => $dep['form_e_id'],
                     'bank_id' => $dep['bank_id'],
                     'payment_deposit' => $dep['payment_deposit'],
                     'attachment' => $this->uploadAttachment($dep['file']),
@@ -124,11 +141,15 @@ class PaymentIntimationController extends Controller
     public function edit($id)
     {
         abort_unless(PaymentIntimation::canBeViewed(self::TYPE), 403);
-        $payment_intimation = $this->query()->with(['formEs.exportOrder.currency', 'deposits.bank'])->findOrFail($id);
+        $payment_intimation = $this->query()->with(['formEs.exportOrder.currency', 'deposits.bank', 'deposits.formE'])->findOrFail($id);
         abort_unless($payment_intimation->canBeManaged() || $payment_intimation->canChangeStatus(), 403, 'Only the user who created this payment intimation can edit it.');
 
         $customers = $this->buyersWithFormE($payment_intimation->customer_id);
-        $formEs = $this->formEOptions($payment_intimation->customer_id);
+        // Saved Form-E (rows wale bhi) list me hon, chahe ab buyer ke na hon
+        $savedFormEIds = $payment_intimation->deposits->pluck('export_form_e_id')
+            ->merge($payment_intimation->formEs->pluck('id'))
+            ->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
+        $formEs = $this->formEOptions($payment_intimation->customer_id, $payment_intimation->id, $savedFormEIds);
         $banks = Bank::where('status', 'active')->get();
 
         return view('management.export.payment-intimation.edit', compact('payment_intimation', 'customers', 'formEs', 'banks'));
@@ -137,9 +158,18 @@ class PaymentIntimationController extends Controller
     public function show($id)
     {
         abort_unless(PaymentIntimation::canBeViewed(self::TYPE), 403);
-        $payment_intimation = $this->query()->with(['customer', 'formEs.exportOrder.currency', 'deposits.bank', 'bank_relation'])->findOrFail($id);
+        $payment_intimation = $this->query()->with([
+            'customer', 'formEs.exportOrder.currency', 'formEs.exportOrder.packingItems',
+            'deposits.bank', 'deposits.formE', 'bank_relation',
+        ])->findOrFail($id);
 
-        return view('management.export.payment-intimation.show', compact('payment_intimation'));
+        // Har Form-E: amount, ab tak kitni intimation (saari, ye bhi), remaining
+        $intimated = $this->intimatedAmounts($payment_intimation->formEs->pluck('id')->all());
+        $formESummary = $payment_intimation->formEs
+            ->mapWithKeys(fn ($formE) => [$formE->id => $this->formEAmounts($formE, (float) ($intimated[$formE->id] ?? 0))])
+            ->all();
+
+        return view('management.export.payment-intimation.show', compact('payment_intimation', 'formESummary'));
     }
 
     public function update(Request $request, $id)
@@ -160,12 +190,12 @@ class PaymentIntimationController extends Controller
 
         $this->validateForm($request, $canChangeStatus);
 
-        if ($error = $this->formEError($request)) {
+        [$deposits, $error] = $this->parseDeposits($request);
+        if ($error) {
             return response()->json(['error' => $error], 422);
         }
 
-        [$deposits, $error] = $this->parseDeposits($request);
-        if ($error) {
+        if ($error = $this->formEError($request, $deposits['form_e_ids'])) {
             return response()->json(['error' => $error], 422);
         }
 
@@ -179,18 +209,26 @@ class PaymentIntimationController extends Controller
         if ($canChangeStatus) {
             $payload['status'] = $request->status;
         }
+        $newStatus = $payload['status'] ?? $payment_intimation->status;
 
         DB::beginTransaction();
         try {
+            // Rejected intimation amount use nahi karti, us pe check nahi
+            if ($this->countsAgainstFormE($newStatus) && ($error = $this->amountError($deposits['rows'], $payment_intimation->id))) {
+                DB::rollBack();
+                return response()->json(['error' => $error], 422);
+            }
+
             $oldStatus = $payment_intimation->status;
             $payment_intimation->update($payload);
-            $payment_intimation->formEs()->sync($this->formEIds($request));
+            $payment_intimation->formEs()->sync($deposits['form_e_ids']);
 
             // Re-sync deposits, a row keeps its attachment unless a new one is uploaded
             $oldAttachments = $payment_intimation->deposits()->pluck('attachment', 'id');
             $payment_intimation->deposits()->delete();
             foreach ($deposits['rows'] as $dep) {
                 $payment_intimation->deposits()->create([
+                    'export_form_e_id' => $dep['form_e_id'],
                     'bank_id' => $dep['bank_id'],
                     'payment_deposit' => $dep['payment_deposit'],
                     'attachment' => $this->uploadAttachment($dep['file']) ?? ($oldAttachments[$dep['id']] ?? null),
@@ -230,12 +268,15 @@ class PaymentIntimationController extends Controller
         return response()->json(['success' => 'Payment Intimation has been deleted successfully']);
     }
 
-    /** Buyer select karne par us ke Form-E (multi-select ke liye) */
+    /** Buyer select karne par us ke Form-E (har row ke Form-E select ke liye), amount / remaining ke saath */
     public function getFormEs(Request $request)
     {
         abort_unless(canAccess($this->permission('manage')), 403);
 
-        return response()->json($this->formEOptions($request->customer_id));
+        // Edit me buyer badla: isi intimation ki apni amount remaining me wapis ginni hai
+        $excludeId = $request->filled('exclude_id') ? (int) $request->exclude_id : null;
+
+        return response()->json($this->formEOptions($request->customer_id, $excludeId));
     }
 
     private function updateStatusOnly(Request $request, PaymentIntimation $payment_intimation)
@@ -243,7 +284,29 @@ class PaymentIntimationController extends Controller
         $request->validate(['status' => 'required|in:' . implode(',', array_keys(PaymentIntimation::STATUSES))]);
 
         $oldStatus = $payment_intimation->status;
-        $payment_intimation->update(['status' => $request->status]);
+
+        DB::beginTransaction();
+        try {
+            // Rejected se wapis pending / not verified / verified: Form-E ka amount phir se check
+            // (beech me us Form-E pe nayi intimation ban chuki ho sakti hai)
+            if (!$this->countsAgainstFormE($oldStatus) && $this->countsAgainstFormE($request->status)) {
+                $rows = $payment_intimation->deposits()->get()
+                    ->map(fn ($dep) => ['form_e_id' => (int) $dep->export_form_e_id, 'payment_deposit' => (float) $dep->payment_deposit])
+                    ->filter(fn ($row) => $row['form_e_id'] > 0)
+                    ->values()->all();
+
+                if ($error = $this->amountError($rows, $payment_intimation->id)) {
+                    DB::rollBack();
+                    return response()->json(['error' => $error], 422);
+                }
+            }
+
+            $payment_intimation->update(['status' => $request->status]);
+            DB::commit();
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['error' => 'Failed to update payment intimation: ' . $e->getMessage()], 500);
+        }
 
         if ($payment_intimation->status !== $oldStatus) {
             \App\Services\SaleNotificationService::sendPaymentIntimationStatusNotification($payment_intimation);
@@ -256,26 +319,27 @@ class PaymentIntimationController extends Controller
     {
         $request->validate([
             'customer_id' => 'required|exists:customers,id',
-            'form_e_ids' => 'required|array|min:1',
-            'form_e_ids.*' => 'integer|exists:export_form_es,id',
+            'deposits' => 'required|array|min:1',
+            'deposits.*.form_e_id' => 'required|integer|exists:export_form_es,id',
             'status' => ($statusRequired ? 'required' : 'nullable') . '|in:' . implode(',', array_keys(PaymentIntimation::STATUSES)),
             'deposits.*.attachment' => 'nullable|file|mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt',
         ], [
             'customer_id.required' => 'Please select the Buyer.',
-            'form_e_ids.required' => 'Please select at least one Form-E.',
-            'form_e_ids.min' => 'Please select at least one Form-E.',
+            'deposits.required' => 'At least one Form-E, Bank and Payment Deposit row is required.',
+            'deposits.*.form_e_id.required' => 'Please select the Form-E in every row.',
+            'deposits.*.form_e_id.exists' => 'Selected Form-E was not found.',
         ]);
     }
 
-    private function formEIds(Request $request): array
+    private function countsAgainstFormE(?string $status): bool
     {
-        return collect($request->input('form_e_ids', []))->map(fn ($id) => (int) $id)->filter()->unique()->values()->all();
+        return in_array($status ?: 'pending', self::COUNTED_STATUSES, true);
     }
 
     /** Saare selected Form-E isi Buyer ke hon, aur sab ki currency (Export Order wali) ek hi ho */
-    private function formEError(Request $request): ?string
+    private function formEError(Request $request, array $formEIds): ?string
     {
-        $formEs = ExportFormE::with('exportOrder.currency')->whereIn('id', $this->formEIds($request))->get();
+        $formEs = ExportFormE::with('exportOrder.currency')->whereIn('id', $formEIds)->get();
 
         $otherBuyer = $formEs->filter(fn ($formE) => (int) $formE->buyer_id !== (int) $request->customer_id);
         if ($otherBuyer->isNotEmpty()) {
@@ -289,6 +353,100 @@ class PaymentIntimationController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * Har Form-E pe: pehle ki intimation (is ke ilawa) + is form ki rows <= Form-E amount (qty x rate).
+     * Transaction ke andar call karein: Form-E rows lock hoti hain.
+     * $rows = [['form_e_id', 'payment_deposit'], ...]
+     */
+    private function amountError(array $rows, ?int $excludeId = null): ?string
+    {
+        $entered = [];
+        foreach ($rows as $row) {
+            $entered[$row['form_e_id']] = ($entered[$row['form_e_id']] ?? 0) + (float) $row['payment_deposit'];
+        }
+        if (empty($entered)) {
+            return null;
+        }
+
+        $formEs = ExportFormE::with(['exportOrder.currency', 'exportOrder.packingItems'])
+            ->whereIn('id', array_keys($entered))
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+        $intimated = $this->intimatedAmounts(array_keys($entered), $excludeId);
+
+        $errors = [];
+        foreach ($entered as $formEId => $amount) {
+            $formE = $formEs->get($formEId);
+            if (!$formE) {
+                continue;
+            }
+
+            $info = $this->formEAmounts($formE, (float) ($intimated[$formEId] ?? 0));
+            $name = $formE->form_e_no ?: ('Form-E #' . $formE->id);
+            $currency = $this->currencyCode($formE->exportOrder?->currency) ?? '';
+
+            if ($info['total_amount'] <= 0) {
+                $errors[] = "{$name}: amount could not be calculated (no rate on the Export Order packing items).";
+                continue;
+            }
+
+            if (round($amount, 2) > round($info['remaining'], 2) + 0.009) {
+                $errors[] = "{$name}: total amount " . $this->money($info['total_amount'], $currency)
+                    . ', already intimated ' . $this->money($info['intimated'], $currency)
+                    . ', remaining ' . $this->money($info['remaining'], $currency)
+                    . '. You entered ' . $this->money($amount, $currency) . '.';
+            }
+        }
+
+        return $errors ? 'Payment cannot exceed the Form-E amount. ' . implode(' ', $errors) : null;
+    }
+
+    /**
+     * Form-E wise ab tak ki payment intimation (export type, sirf counted status).
+     * $excludeId: edit ho rahi intimation (us ki purani amount nahi ginni).
+     * @return array [form_e_id => amount]
+     */
+    private function intimatedAmounts(array $formEIds, ?int $excludeId = null): array
+    {
+        if (empty($formEIds)) {
+            return [];
+        }
+
+        return PaymentIntimationDeposit::query()
+            ->join('payment_intimations as pi', 'pi.id', '=', 'payment_intimation_deposits.payment_intimation_id')
+            ->where('pi.type', self::TYPE)
+            ->where(function ($q) {
+                $q->whereIn('pi.status', self::COUNTED_STATUSES)->orWhereNull('pi.status');
+            })
+            ->whereIn('payment_intimation_deposits.export_form_e_id', $formEIds)
+            ->when($excludeId, fn ($q) => $q->where('pi.id', '!=', $excludeId))
+            ->groupBy('payment_intimation_deposits.export_form_e_id')
+            ->selectRaw('payment_intimation_deposits.export_form_e_id as form_e_id, SUM(payment_intimation_deposits.payment_deposit) as total')
+            ->pluck('total', 'form_e_id')
+            ->map(fn ($total) => (float) $total)
+            ->all();
+    }
+
+    /** ['qty', 'rate', 'total_amount', 'intimated', 'remaining'] - exportOrder.packingItems loaded */
+    private function formEAmounts(ExportFormE $formE, float $intimated): array
+    {
+        $total = $formE->total_amount;
+
+        return [
+            'qty' => round((float) $formE->input_quantity, 2),
+            'rate' => $formE->rate,
+            'total_amount' => $total,
+            'intimated' => round($intimated, 2),
+            'remaining' => round(max(0, $total - $intimated), 2),
+        ];
+    }
+
+    private function money(float $amount, string $currency = ''): string
+    {
+        return trim(number_format($amount, 2) . ' ' . $currency);
     }
 
     private function currencyCode($currency): ?string
@@ -320,18 +478,29 @@ class PaymentIntimationController extends Controller
             : null;
     }
 
-    /** Buyer ke saare Form-E: [id, text, currency, bank_id] */
-    private function formEOptions($customerId): array
+    /**
+     * Buyer ke saare Form-E: [id, text, currency, bank_id, qty, rate, total_amount, intimated, remaining]
+     * $excludeId: edit ho rahi intimation. $keepIds: saved Form-E jo ab buyer ki list me na hon wo bhi.
+     */
+    private function formEOptions($customerId, ?int $excludeId = null, array $keepIds = []): array
     {
-        if (!$customerId) {
+        if (!$customerId && empty($keepIds)) {
             return [];
         }
 
-        return ExportFormE::with('exportOrder.currency')
-            ->where('buyer_id', $customerId)
+        $formEs = ExportFormE::with(['exportOrder.currency', 'exportOrder.packingItems'])
+            ->where(function ($q) use ($customerId, $keepIds) {
+                $q->where('buyer_id', $customerId ?: 0);
+                if ($keepIds) {
+                    $q->orWhereIn('id', $keepIds);
+                }
+            })
             ->latest('id')
-            ->get()
-            ->map(fn ($formE) => [
+            ->get();
+
+        $intimated = $this->intimatedAmounts($formEs->pluck('id')->all(), $excludeId);
+
+        return $formEs->map(fn ($formE) => [
                 'id' => $formE->id,
                 'currency' => $this->currencyCode($formE->exportOrder?->currency),
                 'bank_id' => self::formEBankId($formE),
@@ -341,38 +510,44 @@ class PaymentIntimationController extends Controller
                     $formE->exportOrder?->voucher_no,
                     $this->currencyCode($formE->exportOrder?->currency),
                 ])->filter()->implode(' | '),
-            ])
+            ] + $this->formEAmounts($formE, (float) ($intimated[$formE->id] ?? 0)))
             ->values()
             ->all();
     }
 
     /**
-     * Deposits (bank, amount, attachment) - Sales wali jaisi.
-     * Returns [['rows', 'total', 'bank_ids', 'bank_names'], error]
+     * Deposit rows (Form-E, bank, amount, attachment).
+     * Returns [['rows', 'total', 'bank_ids', 'bank_names', 'form_e_ids'], error]
      */
     private function parseDeposits(Request $request): array
     {
         $depositsInput = is_array($request->deposits) ? $request->deposits : [];
         if (empty($depositsInput)) {
-            return [null, 'At least one Bank and Payment Deposit entry is required.'];
+            return [null, 'At least one Form-E, Bank and Payment Deposit row is required.'];
         }
 
         $total = 0;
         $bankIds = [];
+        $formEIds = [];
         $rows = [];
         foreach ($depositsInput as $key => $item) {
+            if (empty($item['form_e_id'])) {
+                return [null, 'Please select the Form-E in every row.'];
+            }
             if (empty($item['bank_id'])) {
                 return [null, 'Please select a bank for all deposit rows.'];
             }
-            if (!isset($item['payment_deposit']) || !is_numeric($item['payment_deposit']) || (float) $item['payment_deposit'] < 0) {
-                return [null, 'Please enter a valid deposit amount for all rows.'];
+            if (!isset($item['payment_deposit']) || !is_numeric($item['payment_deposit']) || (float) $item['payment_deposit'] <= 0) {
+                return [null, 'Please enter a valid deposit amount (greater than 0) for all rows.'];
             }
-            $amount = (float) $item['payment_deposit'];
+            $amount = round((float) $item['payment_deposit'], 2);
             $total += $amount;
             $bankIds[] = $item['bank_id'];
+            $formEIds[] = (int) $item['form_e_id'];
             $rows[] = [
                 'id' => $item['id'] ?? null,
                 'file' => $request->file("deposits.$key.attachment"),
+                'form_e_id' => (int) $item['form_e_id'],
                 'bank_id' => $item['bank_id'],
                 'payment_deposit' => $amount,
             ];
@@ -388,7 +563,13 @@ class PaymentIntimationController extends Controller
             }
         }
 
-        return [['rows' => $rows, 'total' => $total, 'bank_ids' => $bankIds, 'bank_names' => $bankNames], null];
+        return [[
+            'rows' => $rows,
+            'total' => round($total, 2),
+            'bank_ids' => $bankIds,
+            'bank_names' => $bankNames,
+            'form_e_ids' => array_values(array_unique($formEIds)),
+        ], null];
     }
 
     private function uploadAttachment($file): ?string

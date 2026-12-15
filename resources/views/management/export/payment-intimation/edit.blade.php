@@ -7,20 +7,8 @@
     @php
         $isVerified = $payment_intimation->status === 'verified';
         $isLocked = $isVerified || !$payment_intimation->canBeManaged();
-        $selectedFormEIds = $payment_intimation->formEs->pluck('id')->map(fn ($id) => (int) $id)->all();
-        // Saved Form-E jo ab buyer ki list me na hon, wo bhi dikhen
-        $formEOptions = collect($formEs);
-        foreach ($payment_intimation->formEs as $savedFormE) {
-            if (!$formEOptions->contains('id', $savedFormE->id)) {
-                $savedCurrency = $savedFormE->exportOrder?->currency;
-                $formEOptions->push([
-                    'id' => $savedFormE->id,
-                    'text' => $savedFormE->form_e_no ?: ('Form-E #' . $savedFormE->id),
-                    'currency' => $savedCurrency ? ($savedCurrency->currency_code ?: $savedCurrency->currency_name) : null,
-                    'bank_id' => \App\Http\Controllers\Export\PaymentIntimationController::formEBankId($savedFormE),
-                ]);
-            }
-        }
+        // Purani row jis ka Form-E save nahi tha (pehle Form-E upar multi-select me hote the)
+        $hasRowWithoutFormE = $payment_intimation->deposits->contains(fn ($dep) => !$dep->export_form_e_id);
     @endphp
     @if($isVerified)
         <div class="alert alert-info">This payment intimation is verified and can no longer be edited.</div>
@@ -43,19 +31,21 @@
                         </select>
                     </div>
                 </div>
-                <div class="col-md-6">
-                    <div class="form-group">
-                        <label class="form-label" for="form_e_ids">Form-E <span class="text-danger">*</span></label>
-                        <select name="form_e_ids[]" id="form_e_ids" class="form-control select2" style="width: 100%" multiple
-                            data-placeholder="Select Form-E" required>
-                            @foreach ($formEOptions as $option)
-                                <option value="{{ $option['id'] }}" data-currency="{{ $option['currency'] ?? '' }}" data-bank-id="{{ $option['bank_id'] ?? '' }}" {{ in_array((int) $option['id'], $selectedFormEIds, true) ? 'selected' : '' }}>{{ $option['text'] }}</option>
-                            @endforeach
-                        </select>
+                @if($hasRowWithoutFormE && !$isLocked)
+                    <div class="col-md-12">
+                        <div class="alert alert-warning py-1">Please select the Form-E in every row.</div>
                     </div>
-                </div>
+                @endif
 
-                @include('management.export.payment-intimation._deposits', ['banks' => $banks, 'deposits' => $payment_intimation->deposits, 'isLocked' => $isLocked, 'currency' => $payment_intimation->export_currency])
+                {{-- Form-E har row me. Remaining me is intimation ki apni amount nahi ginni (excludeId) --}}
+                @include('management.export.payment-intimation._deposits', [
+                    'banks' => $banks,
+                    'deposits' => $payment_intimation->deposits,
+                    'formEOptions' => $formEs,
+                    'excludeId' => $payment_intimation->id,
+                    'isLocked' => $isLocked,
+                    'currency' => $payment_intimation->export_currency,
+                ])
             </div>
         </div>
     </div>
@@ -95,30 +85,7 @@
         $('.select2').select2({
             width: '100%'
         });
-
-        // Buyer badla -> us ke Form-E (pehle selected hat jate hain)
-        $('#customer_id').on('change', function() {
-            const customer_id = $(this).val();
-            const $formEs = $('#form_e_ids');
-            $formEs.empty().trigger('change');
-
-            if (customer_id) {
-                $.ajax({
-                    url: '{{ route('get.export-payment-intimation.form-es') }}',
-                    type: 'GET',
-                    data: { customer_id: customer_id },
-                    success: function(response) {
-                        response.forEach(function(formE) {
-                            $formEs.append($(new Option(formE.text, formE.id, false, false)).attr('data-currency', formE.currency || '').attr('data-bank-id', formE.bank_id || ''));
-                        });
-                        $formEs.trigger('change');
-                    },
-                    error: function(xhr) {
-                        console.log(xhr.responseText);
-                    }
-                });
-            }
-        });
+        // Buyer badla -> Form-E: _deposits partial me
     });
 </script>
 </div>

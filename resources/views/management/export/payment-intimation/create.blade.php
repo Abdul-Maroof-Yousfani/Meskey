@@ -17,16 +17,8 @@
                         </select>
                     </div>
                 </div>
-                <div class="col-md-6">
-                    <div class="form-group">
-                        <label class="form-label" for="form_e_ids">Form-E <span class="text-danger">*</span></label>
-                        <select name="form_e_ids[]" id="form_e_ids" class="form-control select2" style="width: 100%" multiple
-                            data-placeholder="Select Form-E" required>
-                        </select>
-                    </div>
-                </div>
-
-                @include('management.export.payment-intimation._deposits', ['banks' => $banks, 'deposits' => []])
+                {{-- Form-E har row me (Buyer select karne par us ke Form-E aate hain) --}}
+                @include('management.export.payment-intimation._deposits', ['banks' => $banks, 'deposits' => [], 'formEOptions' => []])
             </div>
         </div>
     </div>
@@ -44,30 +36,7 @@
         $('.select2').select2({
             width: '100%'
         });
-
-        // Buyer -> us ke saare Form-E (multi-select)
-        $('#customer_id').on('change', function() {
-            const customer_id = $(this).val();
-            const $formEs = $('#form_e_ids');
-            $formEs.empty().trigger('change');
-
-            if (customer_id) {
-                $.ajax({
-                    url: '{{ route('get.export-payment-intimation.form-es') }}',
-                    type: 'GET',
-                    data: { customer_id: customer_id },
-                    success: function(response) {
-                        response.forEach(function(formE) {
-                            $formEs.append($(new Option(formE.text, formE.id, false, false)).attr('data-currency', formE.currency || '').attr('data-bank-id', formE.bank_id || ''));
-                        });
-                        $formEs.trigger('change');
-                    },
-                    error: function(xhr) {
-                        console.log(xhr.responseText);
-                    }
-                });
-            }
-        });
+        // Buyer -> Form-E: _deposits partial me
     });
 </script>
 </div>
