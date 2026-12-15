@@ -21,19 +21,36 @@
         display: none;
     }
 
+    /* Request History: clickable heading, count badge, Show/Hide hint */
     .togglehistory {
+        display: flex;
+        align-items: center;
+        gap: 8px;
         cursor: pointer;
         user-select: none;
+        transition: background-color .15s;
     }
 
     .togglehistory:hover {
-        opacity: .85;
+        filter: brightness(.97);
+    }
+
+    .togglehistory .rh-count {
+        min-width: 22px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #3b5bdb;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.4;
+        text-align: center;
     }
 
     .togglehistory-hint {
-        float: right;
-        font-size: 12px;
-        font-weight: normal;
+        margin-left: auto;
+        font-size: 16px;
+        opacity: .7;
     }
 
     .togglehistory-hint i {
@@ -43,6 +60,27 @@
 
     .togglehistory.active .togglehistory-hint i {
         transform: rotate(180deg);
+    }
+
+    .togglehistorytable th {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: .3px;
+        background: #f6f7fb;
+        white-space: nowrap;
+    }
+
+    .togglehistorytable td {
+        vertical-align: middle;
+    }
+
+    /* space under the open table, it has m-0 */
+    .togglehistorytable {
+        margin-bottom: 1.25rem !important;
+    }
+
+    .layout-dark .togglehistorytable th {
+        background: #23232b;
     }
 </style>
 @php
@@ -232,10 +270,12 @@
         <div class="row">
             <div class="col-md-12">
                 <h6 class="header-heading-sepration togglehistory" title="Click to show or hide">
-                    <i class="ft-clock"></i> Request History ({{ count($paymentRequests) }})
-                    <span class="togglehistory-hint">Click to view <i class="ft-chevron-down"></i></span>
+                    <i class="ft-clock"></i>
+                    <span>Request History</span>
+                    <span class="rh-count">{{ count($paymentRequests) }}</span>
+                    <span class="togglehistory-hint"><i class="ft-chevron-down"></i></span>
                 </h6>
-                <table class="table m-0 togglehistorytable">
+                <table class="table table-sm table-bordered table-hover m-0 togglehistorytable">
                     <thead>
                         <tr>
                             <th>Request Date</th>
@@ -248,7 +288,7 @@
                     <tbody>
                         @foreach ($paymentRequests as $paymentRequest)
                             <tr>
-                                <td>{{ $paymentRequest->created_at }}</td>
+                                <td>{{ $paymentRequest->created_at?->format('d-M-Y h:i A') }}</td>
                                 <td>
                                     @if($paymentRequest->is_without_contract)
                                         <span class="badge badge-danger">Without Contract</span>
@@ -256,7 +296,7 @@
                                         <span class="badge badge-success">With Contract</span>
                                     @endif
                                 </td>
-                                <td>{{ number_format($paymentRequest->amount, 2) }}</td>
+                                <td>{{ number_format((float) $paymentRequest->amount, 2) }}</td>
                                 <td>{{ $paymentRequest->approval->remarks ?? 'N/A' }}</td>
                                 <td>
                                     @if($paymentRequest->status == 'pending')
