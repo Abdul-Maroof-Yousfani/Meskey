@@ -6,12 +6,13 @@ use App\Models\Master\Customer;
 use App\Models\Procurement\Store\Location;
 use App\Models\ReceiptVoucher;
 use App\Traits\HasApproval;
+use App\Traits\VisibleToSalesFamily;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class DeliveryOrder extends Model
 {
-    use HasFactory, HasApproval;
+    use HasFactory, HasApproval, VisibleToSalesFamily;
 
     protected $table = "delivery_order";
     protected $guarded = ["id", "created_at", "updated_at"];
@@ -65,6 +66,16 @@ class DeliveryOrder extends Model
         static::addGlobalScope('sale_type', function ($builder) {
             $builder->where('delivery_order.type', 'sale_order');
         });
+    }
+
+    protected function creatorColumn(): string
+    {
+        return 'created_by';
+    }
+
+    protected function factoryColumn(): string
+    {
+        return 'arrival_location_id';
     }
 
     /**

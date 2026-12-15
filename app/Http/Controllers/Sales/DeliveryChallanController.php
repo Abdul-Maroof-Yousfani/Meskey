@@ -21,7 +21,6 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Master\Vendor;
-use App\Models\ApprovalsModule\ApprovalModuleRole;
 use App\Services\AuditLogService;
 use App\Models\AuditLog;
 use App\Models\User;
@@ -43,106 +42,17 @@ class DeliveryChallanController extends Controller
 
     private function canUserAccessDeliveryChallan(DeliveryChallan $delivery_challan): bool
     {
-        $authUser = auth()->user();
-        if (!$authUser) {
-            return false;
-        }
-        if ($authUser->user_type === 'super-admin' || $authUser->hasRole('Admin') || $authUser->hasRole('admin')) {
-            return true;
-        }
-
-        $userRoleIds = (new DeliveryChallan)->getUserRoleIdsForApproval($authUser);
-        if (!empty($userRoleIds)) {
-            $dcModule = (new DeliveryChallan)->getApprovalModule();
-            $moduleId = $dcModule ? $dcModule->id : 18;
-            if (ApprovalModuleRole::where('module_id', $moduleId)->whereIn('role_id', $userRoleIds)->exists()) {
-                return true;
-            }
-        }
-
-        if ($delivery_challan->created_by_id == $authUser->id) {
-            return true;
-        }
-
-        if ($delivery_challan->delivery_order()->whereHas('salesOrder', function ($q) use ($authUser) {
-            $q->where('created_by', $authUser->id);
-        })->exists()) {
-            return true;
-        }
-
-        $userLocations = $this->getUserArrivalLocations();
-        if (empty($userLocations)) {
-            return false;
-        }
-
-        $dcArrivals = !empty($delivery_challan->arrival_id)
-            ? array_map('trim', explode(',', (string)$delivery_challan->arrival_id))
-            : [];
-
-        $ticketArrivals = $delivery_challan->delivery_challan_data
-            ->pluck('loadingProgramItem.arrival_location_id')
-            ->filter()
-            ->map(fn($id) => (string)$id)
-            ->unique()
-            ->toArray();
-
-        $allDcLocations = array_unique(array_merge($dcArrivals, $ticketArrivals));
-
-        if (empty($allDcLocations)) {
-            return true;
-        }
-
-        return !empty(array_intersect($allDcLocations, array_map('strval', $userLocations)));
+        return $delivery_challan->isVisibleToUser();
     }
 
     public function index() {
         abort_if(!canAccess('sales-delivery-challan-list') && !auth()->user()->can('sales-delivery-challan-list'), 403);
-        $authUser = auth()->user();
-        $isSuperAdmin = $authUser && ($authUser->user_type === 'super-admin' || $authUser->hasRole('Admin') || $authUser->hasRole('admin'));
-        $userRoleIds = (new DeliveryChallan)->getUserRoleIdsForApproval($authUser);
-        $isApprover = false;
-        if (!$isSuperAdmin && !empty($userRoleIds)) {
-            $dcModule = (new DeliveryChallan)->getApprovalModule();
-            $moduleId = $dcModule ? $dcModule->id : 18;
-            $isApprover = ApprovalModuleRole::where('module_id', $moduleId)
-                ->whereIn('role_id', $userRoleIds)
-                ->exists();
-        }
-        $locations = $this->getUserArrivalLocations();
-
-        $dcQuery = DeliveryChallan::query();
-        if (!$isSuperAdmin && !$isApprover) {
-            $dcQuery->where(function($q) use ($locations, $authUser) {
-                if (!empty($locations)) {
-                    foreach ($locations as $locId) {
-                        $q->orWhereRaw("FIND_IN_SET(?, arrival_id)", [$locId]);
-                    }
-                    $q->orWhereHas('delivery_challan_data.loadingProgramItem', function($sq) use ($locations) {
-                        $sq->whereIn('arrival_location_id', $locations);
-                    });
-                }
-                $q->orWhere('created_by_id', $authUser->id)
-                  ->orWhereHas('delivery_order.salesOrder', function ($soQ) use ($authUser) {
-                      $soQ->where('created_by', $authUser->id);
-                  });
-            });
-        }
-
         // Only get customers that have delivery challan records
-        $customerIds = (clone $dcQuery)->distinct()->pluck('customer_id')->filter();
+        $customerIds = DeliveryChallan::visibleToUser()->distinct()->pluck('customer_id')->filter();
         $customers = Customer::whereIn('id', $customerIds)->get();
 
         // Only get items that have delivery challan data records attached to an existing DC
-        $itemIds = \App\Models\Sales\DeliveryChallanData::whereIn('delivery_challan_id', function($query) use ($isSuperAdmin, $isApprover, $locations) {
-                $q = $query->select('id')->from('delivery_challans');
-                if (!$isSuperAdmin && !$isApprover) {
-                    $q->where(function($sq) use ($locations) {
-                        foreach ($locations as $locId) {
-                            $sq->orWhereRaw("FIND_IN_SET(?, arrival_id)", [$locId]);
-                        }
-                    });
-                }
-            })
+        $itemIds = \App\Models\Sales\DeliveryChallanData::whereIn('delivery_challan_id', DeliveryChallan::visibleToUser()->select('id'))
             ->distinct()
             ->pluck('item_id')
             ->filter();
@@ -150,16 +60,7 @@ class DeliveryChallanController extends Controller
 
         // Only get delivery orders that are linked to existing delivery challans
         $doIds = DB::table('delivery_challan_delivery_order')
-            ->whereIn('delivery_challan_id', function($query) use ($isSuperAdmin, $isApprover, $locations) {
-                $q = $query->select('id')->from('delivery_challans');
-                if (!$isSuperAdmin && !$isApprover) {
-                    $q->where(function($sq) use ($locations) {
-                        foreach ($locations as $locId) {
-                            $sq->orWhereRaw("FIND_IN_SET(?, arrival_id)", [$locId]);
-                        }
-                    });
-                }
-            })
+            ->whereIn('delivery_challan_id', DeliveryChallan::visibleToUser()->select('id'))
             ->distinct()
             ->pluck('delivery_order_id')
             ->filter();
@@ -976,38 +877,10 @@ class DeliveryChallanController extends Controller
 
     public function getList(Request $request) {
         abort_if(!canAccess('sales-delivery-challan-list') && !auth()->user()->can('sales-delivery-challan-list'), 403);
-        $authUser = auth()->user();
-        $isSuperAdmin = $authUser && ($authUser->user_type === 'super-admin' || $authUser->hasRole('Admin') || $authUser->hasRole('admin'));
-        $userRoleIds = (new DeliveryChallan)->getUserRoleIdsForApproval($authUser);
-        $isApprover = false;
-        if (!$isSuperAdmin && !empty($userRoleIds)) {
-            $dcModule = (new DeliveryChallan)->getApprovalModule();
-            $moduleId = $dcModule ? $dcModule->id : 18;
-            $isApprover = ApprovalModuleRole::where('module_id', $moduleId)
-                ->whereIn('role_id', $userRoleIds)
-                ->exists();
-        }
-        $locations = $this->getUserArrivalLocations();
-
         $perPage = $request->get('per_page', 25);
 
         // Eager load the inquiry + all its items + related product
-        $delivery_challans = DeliveryChallan::with(['delivery_order', 'delivery_challan_data.loadingProgramItem.acceptedDispatchQc', 'approvalRows'])
-            ->when(!$isSuperAdmin && !$isApprover, function ($query) use ($locations, $authUser) {
-                $query->where(function ($q) use ($locations, $authUser) {
-                    if (!empty($locations)) {
-                        foreach ($locations as $locId) {
-                            $q->orWhereRaw("FIND_IN_SET(?, arrival_id)", [$locId]);
-                        }
-                        $q->orWhereHas('delivery_challan_data.loadingProgramItem', function ($sq) use ($locations) {
-                            $sq->whereIn('arrival_location_id', $locations);
-                        });
-                    }
-                    $q->orWhereHas('delivery_order.salesOrder', function ($soQ) use ($authUser) {
-                        $soQ->where('created_by', $authUser->id);
-                    });
-                });
-            })
+        $delivery_challans = DeliveryChallan::visibleToUser()->with(['delivery_order', 'delivery_challan_data.loadingProgramItem.acceptedDispatchQc', 'approvalRows'])
             // Filter by DO No
             ->when($request->filled('do_id_for_filter') && $request->do_id_for_filter != 'all', function ($q) use ($request) {
                 $q->whereHas('delivery_order', function ($sq) use ($request) {
@@ -1052,14 +925,6 @@ class DeliveryChallanController extends Controller
                 $truckNo = '%' . strtolower(trim($request->truck_no_for_filter)) . '%';
                 $q->whereHas('delivery_challan_data', function ($sq) use ($truckNo) {
                     $sq->whereRaw('LOWER(truck_no) LIKE ?', [$truckNo]);
-                });
-            })
-            ->when(!$isSuperAdmin && !$isApprover, function ($q) use ($authUser) {
-                return $q->where(function ($subQ) use ($authUser) {
-                    $subQ->where('created_by_id', $authUser->id)
-                        ->orWhereHas('delivery_order.salesOrder', function ($soQ) use ($authUser) {
-                            $soQ->where('created_by', $authUser->id);
-                        });
                 });
             })
             ->latest()

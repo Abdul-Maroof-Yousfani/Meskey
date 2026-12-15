@@ -11,13 +11,14 @@ use App\Models\Master\Vendor;
 use App\Models\Procurement\Store\FactoryLocation;
 use App\Models\Procurement\Store\SectionLocation;
 use App\Traits\HasApproval;
+use App\Traits\VisibleToSalesFamily;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 class DeliveryChallan extends Model
 {
-    use HasFactory;
+    use HasFactory, VisibleToSalesFamily;
     use HasApproval {
         onApprovalComplete as traitOnApprovalComplete;
         onApprovalRejected as traitOnApprovalRejected;
@@ -55,6 +56,16 @@ class DeliveryChallan extends Model
     protected $casts = [
         'is_bardana' => 'boolean',
     ];
+
+    protected function creatorColumn(): string
+    {
+        return 'created_by_id';
+    }
+
+    protected function factoryColumn(): string
+    {
+        return 'arrival_id';
+    }
 
     protected static function booted()
     {

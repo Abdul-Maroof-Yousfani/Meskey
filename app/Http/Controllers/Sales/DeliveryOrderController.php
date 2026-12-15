@@ -18,7 +18,6 @@ use App\Models\Sales\SalesOrder;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Models\ApprovalsModule\ApprovalModuleRole;
 use App\Models\User;
 
 class DeliveryOrderController extends Controller
@@ -28,15 +27,15 @@ class DeliveryOrderController extends Controller
         
         abort_if(!canAccess('sales-delivery-order-list') && !auth()->user()->can('sales-delivery-order-list'), 403);
         // Only get customers that have delivery order records
-        $customerIds = DeliveryOrder::distinct()->pluck('customer_id')->filter();
+        $customerIds = DeliveryOrder::visibleToUser()->distinct()->pluck('customer_id')->filter();
         $customers = Customer::whereIn('id', $customerIds)->get();
 
         // Only get items that have delivery order data records
-        $itemIds = \App\Models\Sales\DeliveryOrderData::distinct()->pluck('item_id')->filter();
+        $itemIds = \App\Models\Sales\DeliveryOrderData::whereIn('delivery_order_id', DeliveryOrder::visibleToUser()->select('id'))->distinct()->pluck('item_id')->filter();
         $items = Product::whereIn('id', $itemIds)->get();
 
         // Only get sale orders that are linked to delivery orders
-        $soIds = DeliveryOrder::distinct()->pluck('so_id')->filter();
+        $soIds = DeliveryOrder::visibleToUser()->distinct()->pluck('so_id')->filter();
         $saleOrders = SalesOrder::whereIn('id', $soIds)->select('id', 'reference_no')->get();
 
         return view('management.sales.delivery-order.index', compact('customers', 'items', 'saleOrders'));
@@ -48,7 +47,8 @@ class DeliveryOrderController extends Controller
 
         $payment_terms = PaymentTerm::select('id', 'desc')->where('status', 'active')->get();
         $customers = Customer::where("type", "local")->get();
-        $delivery_order = DeliveryOrder::with(['delivery_order_data', 'receipt_vouchers.advances', 'withheld_receipt_voucher'])->find($id);
+        $delivery_order = DeliveryOrder::with(['delivery_order_data', 'receipt_vouchers.advances', 'withheld_receipt_voucher'])->findOrFail($id);
+        abort_if(!$delivery_order->isVisibleToUser(), 403, 'Unauthorized access to this Delivery Order.');
         $sales_orders = SalesOrder::where('customer_id', $delivery_order->customer_id)
             ->where('am_approval_status', 'approved')
             ->get()
@@ -130,6 +130,7 @@ class DeliveryOrderController extends Controller
                 $q->where('delivery_challans.am_approval_status', '!=', 'rejected');
             }
         ])->findOrFail($id);
+        abort_if(!$delivery_order->isVisibleToUser(), 403, 'Unauthorized access to this Delivery Order.');
 
         $doQty = (float) $delivery_order->delivery_order_data->sum('qty');
         $doDataIds = $delivery_order->delivery_order_data->pluck('id')->toArray();
@@ -484,23 +485,10 @@ class DeliveryOrderController extends Controller
     public function getList(Request $request)
     {
         abort_if(!canAccess('sales-delivery-order-list') && !auth()->user()->can('sales-delivery-order-list'), 403);
-        $authUser = auth()->user();
-        $isSuperAdmin = $authUser && ($authUser->user_type === 'super-admin' || $authUser->hasRole('Admin') || $authUser->hasRole('admin'));
-
-        $userRoleIds = (new DeliveryOrder)->getUserRoleIdsForApproval($authUser);
-        $isApprover = false;
-        if (!$isSuperAdmin && !empty($userRoleIds)) {
-            $doModule = (new DeliveryOrder)->getApprovalModule();
-            $moduleId = $doModule ? $doModule->id : 17;
-            $isApprover = ApprovalModuleRole::where('module_id', $moduleId)
-                ->whereIn('role_id', $userRoleIds)
-                ->exists();
-        }
-
         $perPage = $request->get('per_page', 25);
 
         // Eager load the inquiry + all its items + related product
-        $delivery_orders = DeliveryOrder::with('salesOrder', 'delivery_order_data', 'customer')->latest()
+        $delivery_orders = DeliveryOrder::visibleToUser()->with('salesOrder', 'delivery_order_data', 'customer')->latest()
             ->when($request->filled('search_for_filter'), function ($q) use ($request) {
                 $searchTerm = '%' . strtolower($request->search_for_filter) . '%';
                 return $q->where(function ($sq) use ($searchTerm) {
@@ -551,15 +539,6 @@ class DeliveryOrderController extends Controller
             // Filter by Status
             ->when($request->filled('status_for_filter') && $request->status_for_filter != 'all', function ($q) use ($request) {
                 $q->where('am_approval_status', $request->status_for_filter);
-            })
-            ->when(!$isSuperAdmin && !$isApprover, function ($q) use ($authUser) {
-                return $q->where(function ($subQ) use ($authUser) {
-                    $subQ->where('created_by', $authUser->id)
-                        ->orWhereHas('salesOrder', function ($soQ) use ($authUser) {
-                            // Same rule as the Sale Order list: own, children, and parent / siblings of the user's factories
-                            $soQ->visibleToUser($authUser);
-                        });
-                });
             })
             ->orderBy("reference_no", "desc")
             ->paginate($perPage);
@@ -985,6 +964,7 @@ class DeliveryOrderController extends Controller
     public function destroy(DeliveryOrder $delivery_order)
     {
         abort_if(!canAccess('sales-delivery-order-create') && !auth()->user()->can('sales-delivery-order-create'), 403);
+        abort_if(!$delivery_order->isVisibleToUser(), 403, 'Unauthorized access to this Delivery Order.');
         if (in_array(strtolower($delivery_order->am_approval_status ?? ''), ['approved', 'rejected'])) {
             return response()->json([
                 'error' => "Delivery Order has been {$delivery_order->am_approval_status} and cannot be deleted.",
@@ -1010,6 +990,7 @@ class DeliveryOrderController extends Controller
     public function edit(DeliveryOrder $delivery_order)
     {
         abort_if(!canAccess('sales-delivery-order-create') && !auth()->user()->can('sales-delivery-order-create'), 403);
+        abort_if(!$delivery_order->isVisibleToUser(), 403, 'Unauthorized access to this Delivery Order.');
         $delivery_order->load('receipt_vouchers', 'locations');
         $sale_orders = SalesOrder::with("locations")
             ->select('reference_no', 'id', 'pay_type_id', 'transporter_used')
@@ -1183,6 +1164,7 @@ class DeliveryOrderController extends Controller
     public function update(DeliveryOrderRequest $request, DeliveryOrder $delivery_order)
     {
         abort_if(!canAccess('sales-delivery-order-create') && !auth()->user()->can('sales-delivery-order-create'), 403);
+        abort_if(!$delivery_order->isVisibleToUser(), 403, 'Unauthorized access to this Delivery Order.');
         if ($delivery_order->salesOrder && $delivery_order->salesOrder->isClosed()) {
             return response()->json([
                 'error' => "The Sale Order for this Delivery Order is closed and operations are locked.",

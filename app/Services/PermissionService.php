@@ -119,6 +119,24 @@ class PermissionService
     }
 
     /**
+     * Whether the given user's current company role has the permission.
+     */
+    public static function userHas(User $user, string $permission): bool
+    {
+        $access = self::resolve($user);
+
+        return in_array($permission, $access['permissions'] ?? [], true);
+    }
+
+    /**
+     * In-House Sellers see every sales document, like a super admin.
+     */
+    public static function isInHouseSeller(User $user): bool
+    {
+        return self::userHas($user, 'In-House Seller');
+    }
+
+    /**
      * Invalidate all cached ACL data. Call after any role, permission or
      * user-assignment change.
      */

@@ -64,6 +64,16 @@ class AuditLogController extends Controller
                 ]);
             }
 
+            // Same rule as the Delivery Order and Delivery Challan lists
+            if (in_array($modelType, ['delivery-order', 'delivery-challan']) && !$model->isVisibleToUser()) {
+                return view('components.audit-logs', [
+                    'logs'         => [],
+                    'title'        => 'Audit Logs',
+                    'subtitle'     => null,
+                    'emptyMessage' => 'You are not authorized to view this record.',
+                ]);
+            }
+
             $options = [];
             if (in_array($modelType, ['payment-request', 'payment_request', 'ticket-payment-request'])) {
                 $options['title'] = 'Payment Request Audit Logs';

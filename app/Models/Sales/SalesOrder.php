@@ -307,7 +307,8 @@ class SalesOrder extends Model
         $isSuperAdmin = $user->user_type === 'super-admin'
             || (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['Super Admin', 'super-admin', 'Admin', 'admin']));
 
-        if ($isSuperAdmin) {
+        // In-House Sellers see everything, like a super-admin
+        if ($isSuperAdmin || \App\Services\PermissionService::isInHouseSeller($user)) {
             return $query;
         }
 
