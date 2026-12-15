@@ -102,8 +102,6 @@ class ArrivalApproveController extends Controller
                     $ticket->unloading_approval_status = 'Half Approved';
                 } elseif ($ticket->second_qc_status === 'approved') {
                     $ticket->unloading_approval_status = 'Full Approved';
-                } elseif ($ticket->second_qc_status === 'resampling') {
-                    $ticket->unloading_approval_status = 'Full Approved';
                 } elseif (is_null($ticket->second_qc_status) && $ticket->first_qc_status === 'approved') {
                     $ticket->unloading_approval_status = 'Full Approved';
                 } else {
