@@ -278,7 +278,10 @@ class InitialSamplingController extends Controller
      */
     public function edit($id)
     {
-        $samplingRequests = ArrivalSamplingRequest::where('sampling_type', 'initial')->get();
+        // Only id + ticket unique_no needed for the dropdown; eager load to avoid N+1 / memory exhaustion
+        $samplingRequests = ArrivalSamplingRequest::where('sampling_type', 'initial')
+            ->with('arrivalTicket:id,unique_no')
+            ->get(['id', 'arrival_ticket_id']);
         $products = Product::where('status','active')->get();
 
         $arrivalSamplingRequest = ArrivalSamplingRequest::findOrFail($id);
@@ -302,10 +305,9 @@ class InitialSamplingController extends Controller
 
         $compulsuryResults = ArrivalSamplingResultForCompulsury::where('arrival_sampling_request_id', $id)->get();
 
-        $arrivalCustomSampling = ArrivalCustomSampling::all();
-        $sampleTakenByUsers = User::all();
+        $sampleTakenByUsers = User::get(['id', 'name']);
 
-        return view('management.arrival.initial_sampling.edit', compact('samplingRequests', 'products', 'arrivalCustomSampling', 'compulsuryResults', 'sampleTakenByUsers', 'results', 'arrivalSamplingRequest'));
+        return view('management.arrival.initial_sampling.edit', compact('samplingRequests', 'products', 'compulsuryResults', 'sampleTakenByUsers', 'results', 'arrivalSamplingRequest'));
     }
 
     /**
