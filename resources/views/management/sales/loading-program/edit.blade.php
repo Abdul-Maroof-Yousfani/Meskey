@@ -73,7 +73,7 @@
             <div class="form-group">
                 <label>Company Location</label>
                 <select class="form-control select2 w-100" name="company_locations[]" id="company_locations" multiple
-                    disabled style="width: 100% !important;">
+                    disabled>
                     <option value="">Select Company Location</option>
                     @foreach(get_locations() as $loc)
                         <option value="{{ $loc->id }}" @selected($LoadingProgram->company_location_id == $loc->id || (is_array($LoadingProgram->company_locations) && in_array($loc->id, $LoadingProgram->company_locations)) || (is_string($LoadingProgram->company_locations) && trim($LoadingProgram->company_locations, '"') == $loc->id))>{{ $loc->name }}</option>
@@ -85,7 +85,7 @@
             <div class="form-group">
                 <label>Arrival Location</label>
                 <select class="form-control select2 w-100" name="arrival_locations[]" id="arrival_locations" multiple
-                    disabled style="width: 100% !important;">
+                    disabled>
                     @foreach($locations[1] as $factory_location)
                         <option value="{{ $factory_location["id"] }}" selected>{{ $factory_location["text"] }}</option>
                     @endforeach
@@ -96,7 +96,7 @@
             <div class="form-group">
                 <label>Sub Arrival Location</label>
                 <select class="form-control select2 w-100" name="sub_arrival_locations[]" id="sub_arrival_locations"
-                    multiple disabled style="width: 100% !important;">
+                    multiple disabled>
                     @foreach($locations[2] as $section_location)
                         <option value="{{ $section_location["id"] }}" selected>{{ $section_location["text"] }}</option>
                     @endforeach
@@ -117,7 +117,7 @@
                 vertical-align: middle !important;
                 overflow: hidden !important;
             }
-            #itemsTable .form-control, 
+            #itemsTable .form-control:not(.select2-hidden-accessible),
             #itemsTable .select2-container {
                 width: 100% !important;
             }
@@ -131,6 +131,8 @@
                 top: 5px;
             }
             .table-responsive {
+                /* keeps select2's hidden selects inside the scroll box, else the drawer scrolls sideways */
+                position: relative;
                 overflow-x: auto !important;
                 -webkit-overflow-scrolling: touch;
             }

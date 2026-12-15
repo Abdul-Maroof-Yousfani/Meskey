@@ -11,7 +11,7 @@
         <div class="col-xs-6 col-sm-6 col-md-6">
             <div class="form-group">
                 <label>Sale Order:</label>
-                <select class="form-control select2" multiple disabled style="width: 100% !important;">
+                <select class="form-control select2" multiple disabled>
                     @foreach ($SalesOrders as $so)
                         <option value="{{ $so->id }}" selected>{{ $so->reference_no }}</option>
                     @endforeach
@@ -21,7 +21,7 @@
         <div class="col-xs-6 col-sm-6 col-md-6">
             <div class="form-group">
                 <label>Delivery Order:</label>
-                <select class="form-control select2" multiple disabled style="width: 100% !important;">
+                <select class="form-control select2" multiple disabled>
                     @foreach ($DeliveryOrders as $do)
                         <option value="{{ $do->id }}" selected>{{ $do->reference_no }}{{ $do->is_auto_created_from_so ? " (Dummy DO)" : "" }}</option>
                     @endforeach
@@ -154,7 +154,7 @@
         <div class="col-xs-12 col-sm-4 col-md-4">
             <div class="form-group">
                 <label>Company Location</label>
-                <select class="form-control select2" multiple disabled style="width: 100% !important;">
+                <select class="form-control select2" multiple disabled>
                     @php
                         $selectedCompanyIds = is_array($LoadingProgram->company_locations) ? $LoadingProgram->company_locations : explode(',', $LoadingProgram->company_locations);
                         $companyLocations = \App\Models\Master\CompanyLocation::whereIn('id', array_filter($selectedCompanyIds))->get();
@@ -168,7 +168,7 @@
         <div class="col-xs-12 col-sm-4 col-md-4">
             <div class="form-group">
                 <label>Arrival Location</label>
-                <select class="form-control select2" multiple disabled style="width: 100% !important;">
+                <select class="form-control select2" multiple disabled>
                     @php
                         $selectedArrivalIds = is_array($LoadingProgram->arrival_locations) ? $LoadingProgram->arrival_locations : explode(',', $LoadingProgram->arrival_locations);
                         $arrivalLocations = \App\Models\Master\ArrivalLocation::whereIn('id', array_filter($selectedArrivalIds))->get();
@@ -182,7 +182,7 @@
         <div class="col-xs-12 col-sm-4 col-md-4">
             <div class="form-group">
                 <label>Sub Arrival Location</label>
-                <select class="form-control select2" multiple disabled style="width: 100% !important;">
+                <select class="form-control select2" multiple disabled>
                     @php
                         $selectedSubArrivalIds = is_array($LoadingProgram->sub_arrival_locations) ? $LoadingProgram->sub_arrival_locations : explode(',', $LoadingProgram->sub_arrival_locations);
                         $subArrivalLocations = \App\Models\Master\ArrivalSubLocation::whereIn('id', array_filter($selectedSubArrivalIds))->get();
@@ -201,6 +201,11 @@
                 table-layout: fixed !important;
                 min-width: 2920px !important;
                 width: 2920px !important;
+            }
+
+            /* keeps select2's hidden selects inside the scroll box, else the drawer scrolls sideways */
+            #lineItemsContainer .table-responsive {
+                position: relative;
             }
         </style>
         <div class="col-12">
