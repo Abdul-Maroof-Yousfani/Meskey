@@ -116,6 +116,26 @@
 
     .togglehistory {
         cursor: pointer;
+        user-select: none;
+    }
+
+    .togglehistory:hover {
+        opacity: .85;
+    }
+
+    .togglehistory-hint {
+        float: right;
+        font-size: 12px;
+        font-weight: normal;
+    }
+
+    .togglehistory-hint i {
+        display: inline-block;
+        transition: transform .2s;
+    }
+
+    .togglehistory.active .togglehistory-hint i {
+        transform: rotate(180deg);
     }
 
     .tooltip-container {
@@ -352,8 +372,9 @@
 
             @if(isset($paymentRequests) && count($paymentRequests) != 0)
                 <div class="col-md-12">
-                    <h6 class="header-heading-sepration togglehistory">
-                        Request History ({{ count($paymentRequests) }})
+                    <h6 class="header-heading-sepration togglehistory" title="Click to show or hide">
+                        <i class="ft-clock"></i> Request History ({{ count($paymentRequests) }})
+                        <span class="togglehistory-hint">Click to view <i class="ft-chevron-down"></i></span>
                     </h6>
                     <table class="table m-0 togglehistorytable">
                         <thead>
@@ -1591,11 +1612,6 @@
 
             $(document).on('input', '#other_adjustment_amount', function () {
                 updateAllCalculations();
-            });
-
-            $(".togglehistory").click(function () {
-                $(".togglehistorytable").slideToggle(400);
-                $(this).toggleClass("active");
             });
 
             // Initial calculations

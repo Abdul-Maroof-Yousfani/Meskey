@@ -494,7 +494,10 @@
         $('.toggleFreightBox').hide();
         // Request History Toggle
         $(document).on('click', '.togglehistory', function () {
-            $('.togglehistorytable').slideToggle(500);
+            // Its own table when it follows the heading, else every history table
+            let $table = $(this).next('.togglehistorytable');
+            ($table.length ? $table : $('.togglehistorytable')).stop(true, true).slideToggle(400);
+            $(this).toggleClass('active');
         });
         $(document).on('click', '.toggleFreight', function () {
             $('.toggleFreightBox').slideToggle(500);
