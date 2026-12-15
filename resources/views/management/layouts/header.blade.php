@@ -22,6 +22,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <script src="{{ versioned_asset('management/vendor/sweetalert2/11.26.25/sweetalert2.all.min.js') }}"></script>
+    {{-- Success popups close by themselves --}}
+    <script src="{{ versioned_asset('management/assets/js/swal-success-autoclose.js') }}"></script>
 
     <link
         href="https://fonts.googleapis.com/css?family=Rubik:300,400,500,700,900%7CMontserrat:300,400,500,600,700,800,900"

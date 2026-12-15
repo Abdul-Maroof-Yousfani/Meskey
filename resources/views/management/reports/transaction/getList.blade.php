@@ -275,7 +275,8 @@
             `,
             icon: isBalanced ? 'success' : 'warning',
             confirmButtonColor: isBalanced ? '#28a745' : '#dc3545',
-            confirmButtonText: 'OK'
+            confirmButtonText: 'OK',
+            keepOpen: true // a summary to read: no auto close
         });
     }
 
@@ -424,4 +425,5 @@
 <script src="{{ versioned_asset('management/vendor/xlsx/0.18.5/xlsx.full.min.js') }}"></script>
 <!-- SweetAlert2 -->
 <script src="{{ versioned_asset('management/vendor/sweetalert2/11.26.25/sweetalert2.all.min.js') }}"></script>
+<script src="{{ versioned_asset('management/assets/js/swal-success-autoclose.js') }}"></script>
 <link rel="stylesheet" href="{{ versioned_asset('management/vendor/sweetalert2/11.26.25/sweetalert2.min.css') }}">
