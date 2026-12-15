@@ -379,8 +379,8 @@
                    
                             <div class="card-number">    {{ initialSamplingDonePurchaserwise($purchaser->id, $fromDate, $toDate, $location_id ?? null) }}
 </div>
-                            <div class="card-title">Truckt At {{ $purchaser->name }} (Initial Sampling)</div>
-                            <div class="card-subtitle">Truckt At {{ $purchaser->name }} Pending Approval</div>
+                            <div class="card-title">Truck at {{ $purchaser->name }} (Initial Sampling)</div>
+                            <div class="card-subtitle">Truck at {{ $purchaser->name }} Pending Approval</div>
                             @if (initialSamplingDonePurchaserwise($purchaser->id, $fromDate, $toDate, $location_id ?? null) > 0)
                                 <div class="status-badge status-warning">+{{ initialSamplingDonePurchaserwise($purchaser->id, $fromDate, $toDate, $location_id ?? null) }}
                                     Awaiting
@@ -404,8 +404,8 @@
                             <div class="card-number">    
                                 {{ innerSamplingDonePurchaserwise($purchaser->id, $fromDate, $toDate, $location_id ?? null) }}
                             </div>
-                            <div class="card-title">Truckt At {{ $purchaser->name }} (Inner Sampling)</div>
-                            <div class="card-subtitle">Truckt At {{ $purchaser->name }} Pending Approval</div>
+                            <div class="card-title">Truck at {{ $purchaser->name }} (Inner Sampling)</div>
+                            <div class="card-subtitle">Truck at {{ $purchaser->name }} Pending Approval</div>
                             @if (innerSamplingDonePurchaserwise($purchaser->id, $fromDate, $toDate, $location_id ?? null) > 0)
                                 <div class="status-badge status-warning">+{{ innerSamplingDonePurchaserwise($purchaser->id, $fromDate, $toDate, $location_id ?? null) }}
                                     Awaiting
