@@ -55,7 +55,15 @@ trait VisibleToSalesFamily
             ->filter()
             ->unique();
 
-        return $query->whereIn($this->qualifyColumn($this->creatorColumn()), $familyUserIds);
+        return $query->where(function ($q) use ($familyUserIds, $user) {
+            $q->whereIn($this->qualifyColumn($this->creatorColumn()), $familyUserIds);
+            $this->orVisibleThrough($q, $user);
+        });
+    }
+
+    /** Other ways a document of the user's factories is visible, added with orWhere. */
+    protected function orVisibleThrough($query, $user): void
+    {
     }
 
     public function isVisibleToUser($user = null): bool
