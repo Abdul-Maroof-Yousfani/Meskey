@@ -15,6 +15,8 @@
         'grid' => ['Commodity' => $sos->map(fn ($so) => $so->sales_order_data->first()?->item?->name)->filter()->unique()->implode(', ')],
         'items' => $tickets->map(fn ($t) => [
             'name' => $t->transaction_number ?? 'N/A',
+            // Sales QC rejected ticket: sirf light red highlight
+            'class' => $t->isSalesQcRejected() ? 'qc-rejected-item' : '',
             'grid' => [
                 'Truck No' => $t->truck_number,
                 'Container No' => $t->container_number ?? '-',

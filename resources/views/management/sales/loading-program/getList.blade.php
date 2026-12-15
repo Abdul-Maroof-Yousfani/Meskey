@@ -1,3 +1,4 @@
+@include('management.sales.loading-program.partials.qc-reject-assets')
 <div class="tk-table-wrap">
 <table class="table table-striped m-0">
     <thead>
@@ -98,22 +99,23 @@
                             @endif
 
                             {{-- Ticket columns (repeated for each ticket) --}}
-                            <td style="background-color: #fff3e0;">
+                            @php $qcRejectCell = $ticket->isSalesQcRejected() ? 'qc-rejected-cell' : ''; @endphp
+                            <td class="{{ $qcRejectCell }} {{ $qcRejectCell ? 'qc-rejected-first' : '' }}" style="background-color: #fff3e0;">
                                 <span class="badge badge-primary">{{ $ticket->transaction_number ?? 'N/A' }}</span>
                             </td>
-                            <td>
+                            <td class="{{ $qcRejectCell }}">
                                 {{ $ticket->truck_number ?? 'N/A' }}
                             </td>
-                            <td>
+                            <td class="{{ $qcRejectCell }}">
                                 {{ $ticket->container_number ?? '-' }}
                             </td>
-                            <td>
+                            <td class="{{ $qcRejectCell }}">
                                 {{ $ticket->arrivalLocation->name ?? 'N/A' }}
                             </td>
-                            <td>
+                            <td class="{{ $qcRejectCell }}">
                                 {{ $ticket->subArrivalLocation->name ?? 'N/A' }}
                             </td>
-                            <td class="text-right">
+                            <td class="text-right {{ $qcRejectCell }}">
                                 {{ round($ticket->qty ?? 0) }}
                             </td>
 

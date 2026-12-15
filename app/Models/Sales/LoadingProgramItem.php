@@ -15,6 +15,33 @@ class LoadingProgramItem extends Model
 
     protected $guarded = ['id', 'created_at', 'updated_at'];
 
+    protected $casts = [
+        'qc_reject_confirmed' => 'boolean',
+        'qc_reject_confirmed_at' => 'datetime',
+        'qc_reject_attachments' => 'array',
+    ];
+
+    /**
+     * Ticket ki Sales QC reject hui hai (status = reject).
+     */
+    public function isSalesQcRejected(): bool
+    {
+        return $this->salesQc && $this->salesQc->status === 'reject';
+    }
+
+    /**
+     * Reject hui hai lekin abhi Loading Program pe confirm nahi hui.
+     */
+    public function canConfirmQcReject(): bool
+    {
+        return $this->isSalesQcRejected() && !$this->qc_reject_confirmed;
+    }
+
+    public function qcRejectConfirmedBy()
+    {
+        return $this->belongsTo(\App\Models\User::class, 'qc_reject_confirmed_by');
+    }
+
     public function loadingProgram()
     {
         return $this->belongsTo(LoadingProgram::class)->withoutGlobalScopes();

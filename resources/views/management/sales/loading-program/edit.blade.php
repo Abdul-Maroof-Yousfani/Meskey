@@ -1,5 +1,6 @@
 {{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
 <div class="tkf-page sl-page">
+@include('management.sales.loading-program.partials.qc-reject-assets')
 
 <form action="{{ route('sales.loading-program.update', $LoadingProgram->id) }}" method="POST" id="ajaxSubmit"
     autocomplete="off">
@@ -155,13 +156,13 @@
                             <th style="width: 220px">Contact Details</th>
                             <th style="width: 250px">Transporter</th>
                             <th style="width: 120px">Sug. Qty</th>
-                            <th style="width: 100px">Actions</th>
+                            <th style="width: 160px">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="itemsList">
                         <!-- Items will be added here dynamically -->
                         @forelse($LoadingProgram->loadingProgramItems as $index => $item)
-                            <tr class="item-row" data-index="{{ $index }}" data-item-id="{{ $item->id }}">
+                            <tr class="item-row {{ $item->isSalesQcRejected() ? 'qc-rejected-row' : '' }}" data-index="{{ $index }}" data-item-id="{{ $item->id }}">
                                 <td>
                                     <input type="hidden" name="loading_program_items[{{ $index }}][id]" value="{{ $item->id }}">
                                     <div @if($item->secondWeighbridge) data-toggle="tooltip" title="Locked: Ticket already in Second Weighbridge" @endif>
@@ -384,6 +385,10 @@
                                     >
                                         <i class="ft-trash-2"></i>
                                     </button>
+                                    @if($item->isSalesQcRejected())
+                                        <div class="qc-reject-ticket-no"><span class="badge badge-primary">{{ $item->transaction_number }}</span></div>
+                                        @include('management.sales.loading-program.partials.qc-reject-status', ['ticket' => $item])
+                                    @endif
                                 </td>
                             </tr>
 @empty

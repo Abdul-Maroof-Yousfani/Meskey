@@ -1,5 +1,6 @@
 {{-- tkf-page / sl-page: mobile form UI (mobile-ui.css section 7 + 23). Desktop same. --}}
 <div class="tkf-page sl-page tkf-view">
+@include('management.sales.loading-program.partials.qc-reject-assets')
 <style>
     .modal-footer {
         background: white;
@@ -198,8 +199,8 @@
         <style>
             .items-table {
                 table-layout: fixed !important;
-                min-width: 2700px !important;
-                width: 2700px !important;
+                min-width: 2920px !important;
+                width: 2920px !important;
             }
         </style>
         <div class="col-12">
@@ -208,6 +209,7 @@
                 <table class="table table-bordered table-striped items-table">
                     <thead class="thead-light">
                         <tr>
+                            <th style="width: 220px">Ticket No.</th>
                             <th style="width: 300px">Sale Order</th>
                             <th style="width: 300px">Delivery Order</th>
                             <th style="width: 200px">Truck Number</th>
@@ -224,7 +226,11 @@
                     </thead>
                     <tbody id="itemsList">
                         @foreach($LoadingProgram->loadingProgramItems as $item)
-                        <tr>
+                        <tr class="{{ $item->isSalesQcRejected() ? 'qc-rejected-row' : '' }}">
+                            <td>
+                                <span class="badge badge-primary">{{ $item->transaction_number ?? 'N/A' }}</span>
+                                @include('management.sales.loading-program.partials.qc-reject-status', ['ticket' => $item, 'showButton' => false])
+                            </td>
                             <td>
                                 <select class="form-control form-control-sm select2" multiple disabled>
                                     @foreach($item->saleOrders as $so)

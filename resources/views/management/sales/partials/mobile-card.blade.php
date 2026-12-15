@@ -5,7 +5,7 @@
 
     $card = [
         'no', 'status' => [label, css class], 'date', 'heading', 'tags' => [[label, css class]],
-        'grid' => [label => value], 'items' => [['name', 'desc', 'grid' => [label => value]]], 'chips' => [[icon, text]],
+        'grid' => [label => value], 'items' => [['name', 'desc', 'grid' => [label => value], 'class' (optional)]], 'chips' => [[icon, text]],
         'actions' => [[
             'icon', 'label', 'class',
             'url', 'title', 'readonly', 'width'   -> openModal
@@ -70,7 +70,7 @@
         @endif
 
         @foreach ($card['items'] ?? [] as $item)
-            <div class="tkc-item">
+            <div class="tkc-item {{ $item['class'] ?? '' }}">
                 <div class="tkc-item-name">{{ $show($item['name']) }}</div>
                 @if (filled($item['desc'] ?? null))
                     <div class="tkc-item-desc">{{ Str::limit($item['desc'], 60) }}</div>

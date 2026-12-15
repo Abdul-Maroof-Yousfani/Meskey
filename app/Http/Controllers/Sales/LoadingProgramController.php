@@ -127,7 +127,9 @@ class LoadingProgramController extends Controller
             'createdBy',
             'loadingProgramItems.arrivalLocation',
             'loadingProgramItems.subArrivalLocation',
-            'loadingProgramItems.secondWeighbridge'
+            'loadingProgramItems.secondWeighbridge',
+            'loadingProgramItems.salesQc',
+            'loadingProgramItems.qcRejectConfirmedBy'
         ])
 
             ->when(!$isSuperAdmin, function ($q) use ($familyUserIds) {
@@ -484,6 +486,8 @@ class LoadingProgramController extends Controller
             'loadingProgramItems.transporter',
             'loadingProgramItems.saleOrders',
             'loadingProgramItems.deliveryOrders',
+            'loadingProgramItems.salesQc',
+            'loadingProgramItems.qcRejectConfirmedBy',
             'saleOrder.customer',
             'saleOrder.sales_order_data.item',
             'saleOrder.locations',
@@ -525,6 +529,8 @@ class LoadingProgramController extends Controller
             'loadingProgramItems.secondWeighbridge',
             'loadingProgramItems.saleOrders',
             'loadingProgramItems.deliveryOrders.delivery_order_data',
+            'loadingProgramItems.salesQc',
+            'loadingProgramItems.qcRejectConfirmedBy',
             'saleOrder.customer',
             'saleOrder.sales_order_data.item',
             'saleOrder.sales_order_data.brand',
@@ -1629,5 +1635,69 @@ class LoadingProgramController extends Controller
             $subArrrivalLocationDropdown
         ];
 
+    }
+
+    /**
+     * Sales QC reject hone wale ticket ko Loading Program pe "Confirm Reject" karna,
+     * remarks aur attachments ke saath.
+     */
+    public function confirmQcReject(Request $request, $itemId)
+    {
+        abort_if(!canAccess('sales-loading-program') && !auth()->user()->can('sales-loading-program'), 403);
+
+        $request->validate([
+            'remarks' => 'required|string|max:2000',
+            'attachments' => 'nullable|array',
+            'attachments.*' => 'file|mimes:jpeg,jpg,png,pdf,doc,docx|max:10240',
+        ], [
+            'remarks.required' => 'Remarks are required to confirm the rejection.',
+        ]);
+
+        $familyUserIds = $this->getFamilyUserIds();
+        $isSuperAdmin = auth()->user() && auth()->user()->user_type === 'super-admin';
+
+        $item = LoadingProgramItem::with('salesQc')
+            ->whereHas('loadingProgram', function ($q) use ($isSuperAdmin, $familyUserIds) {
+                $q->when(!$isSuperAdmin, function ($sub) use ($familyUserIds) {
+                    return $this->applyLoadingProgramFamilyFilter($sub, $familyUserIds);
+                });
+            })
+            ->findOrFail($itemId);
+
+        if (!$item->isSalesQcRejected()) {
+            return response()->json(['error' => 'Sales QC of this ticket is not rejected.'], 422);
+        }
+
+        if ($item->qc_reject_confirmed) {
+            return response()->json(['error' => 'Rejection of this ticket is already confirmed.'], 422);
+        }
+
+        $attachments = [];
+        foreach ($request->file('attachments', []) as $file) {
+            $originalName = $file->getClientOriginalName();
+            $path = $file->storeAs('loading_program_qc_reject', time() . '_' . uniqid() . '_' . $originalName, 'public');
+            $attachments[] = [
+                'file_path' => 'storage/' . $path,
+                'file_name' => $originalName,
+                'file_type' => $file->getClientMimeType(),
+                'file_size' => $file->getSize(),
+            ];
+        }
+
+        $item->update([
+            'qc_reject_confirmed' => true,
+            'qc_reject_confirmed_by' => auth()->id(),
+            'qc_reject_confirmed_at' => now(),
+            'qc_reject_remarks' => $request->remarks,
+            'qc_reject_attachments' => $attachments ?: null,
+            'process_status' => 'Sales QC Rejection Confirmed',
+        ]);
+
+        $item->load('qcRejectConfirmedBy');
+
+        return response()->json([
+            'success' => 'Ticket rejection confirmed successfully.',
+            'html' => view('management.sales.loading-program.partials.qc-reject-status', ['ticket' => $item])->render(),
+        ]);
     }
 }

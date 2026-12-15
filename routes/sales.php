@@ -93,6 +93,7 @@ Route::name("sales.")->group(function () {
     Route::get('/get-delivery-orders-by-sale-order-second', [SecondWeighBridgeController::class, 'getDeliveryOrdersBySaleOrder'])->name('getDeliveryOrdersBySaleOrderSecond');
 
     Route::resource("loading-program", LoadingProgramController::class);
+    Route::post("loading-program/ticket/{item}/confirm-qc-reject", [LoadingProgramController::class, "confirmQcReject"])->name("loading-program.confirm-qc-reject");
     Route::post("get-loading-program", [LoadingProgramController::class, "getList"])->name("get.loading-program");
     Route::get('/get-sale-order-related-data', [LoadingProgramController::class, 'getSaleOrderRelatedData'])->name('getSaleOrderRelatedData');
     Route::get('/get-delivery-orders-by-sale-order-loading', [LoadingProgramController::class, 'getDeliveryOrdersBySaleOrder'])->name('getDeliveryOrdersBySaleOrderLoading');
