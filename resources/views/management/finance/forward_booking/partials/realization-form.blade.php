@@ -24,7 +24,7 @@
 
     <div class="fb-drawer-section-title">
         <span><i class="ft-check-square mr-1"></i> Realization Details</span>
-        <small>Select E-Forms of one currency, convert them against forward bookings valid on the realization date (or Self), and add any adjustment request for the letter (not deducted). Whatever is left on an E-Form stays available for the next realization.</small>
+        <small>Select Export Payment Intimations of one currency, then convert each of their E-Forms against forward bookings valid on the realization date (or Spot). Exchange rate lines and adjustments of an E-Form together cannot exceed what is left on that E-Form; the rest stays available for the next realization.</small>
     </div>
 
     {{-- Payment Detail --}}
@@ -32,9 +32,9 @@
         <div class="fb-panel-heading">Payment Detail</div>
         <div class="row">
             <div class="col-lg-7 form-group">
-                <label for="fb-eforms">E-Form (Export Payment Intimation) <span class="text-danger">*</span></label>
+                <label for="fb-eforms">Export Payment Intimation <span class="text-danger">*</span></label>
                 <select id="fb-eforms" class="form-control" multiple required></select>
-                <small class="text-muted">Only intimations with an amount left are listed. After the first one, only the same currency can be added.</small>
+                <small class="text-muted">Only verified intimations with an amount left are listed. After the first one, only the same currency can be added.</small>
             </div>
             <div class="col-lg-2 form-group">
                 <label>Currency</label>
@@ -61,7 +61,7 @@
                 <thead>
                     <tr>
                         <th class="text-center">S.No</th>
-                        <th>E-Form / Advance Payment Detail</th>
+                        <th>Payment Intimation / E-Form</th>
                         <th>Bank</th>
                         <th class="text-right">Remaining</th>
                         <th class="text-right">This Realization</th>
@@ -138,7 +138,7 @@
                 </thead>
                 <tbody>
                     <tr class="fb-no-adjustment">
-                        <td colspan="6" class="text-center text-muted py-3">No adjustment. Use <strong>Add Adjustment</strong> to add a transfer request to the letter (it is not deducted from the E-Form).</td>
+                        <td colspan="6" class="text-center text-muted py-3">No adjustment. Use <strong>Add Adjustment</strong> to add a transfer request against an E-Form (it is deducted from that E-Form).</td>
                     </tr>
                 </tbody>
             </table>
@@ -148,7 +148,7 @@
             <div><span>Selected (remaining)</span><strong id="fb-total-eform">0.00</strong></div>
             <div><span>Converted</span><strong id="fb-total-lines">0.00</strong></div>
             <div><span>Nostro</span><strong id="fb-total-charges">0.00</strong></div>
-            <div title="Shown in the letter only, not deducted"><span>Adjustment (letter only)</span><strong id="fb-total-adjustment">0.00</strong></div>
+            <div title="Deducted from the E-Form"><span>Adjustment</span><strong id="fb-total-adjustment">0.00</strong></div>
             <div><span>Left on E-Forms</span><strong id="fb-total-difference">0.00</strong></div>
         </div>
     </div>
@@ -230,30 +230,53 @@
             $('.fb-currency-text').text(currency || '-');
         }
 
+        // Form-Es of the selected intimations, each with its intimation: { key, form_e_no, total, available, eform }.
+        function selectedFormEs() {
+            var list = [];
+            selectedEforms().forEach(function (e) {
+                (e.form_es || []).forEach(function (f) {
+                    list.push($.extend({}, f, { eform: e }));
+                });
+            });
+            return list;
+        }
+
+        function formEByKey(key) {
+            return selectedFormEs().filter(function (f) { return f.key === String(key || ''); })[0] || null;
+        }
+
+        // One row per Form-E of each selected intimation; the intimation's remarks span its Form-E rows.
         function renderEforms() {
             var eforms = selectedEforms();
             var $tbody = $('#fb-eform-table tbody').empty();
+            var no = 0;
 
             if (!eforms.length) {
-                $tbody.append('<tr><td colspan="7" class="text-center text-muted py-3">Select E-Forms to see their remaining amount.</td></tr>');
+                $tbody.append('<tr><td colspan="7" class="text-center text-muted py-3">Select Export Payment Intimations to see their E-Forms and remaining amount.</td></tr>');
             }
 
             eforms.forEach(function (e, index) {
-                $tbody.append(
-                    '<tr data-pi-id="' + e.payment_intimation_id + '">' +
-                        '<td class="text-center fb-cell-middle">' + (index + 1) + '</td>' +
-                        '<td class="fb-cell-middle">' + esc(e.reference) + '<br><small class="text-muted">' + esc(e.sub_reference) + '</small></td>' +
-                        '<td class="fb-cell-middle">' + esc(e.bank_label) + '</td>' +
-                        '<td class="text-right fb-cell-middle text-nowrap">' + money(e.available) +
-                            (e.total > e.available ? '<br><small class="text-muted">of ' + money(e.total) + '</small>' : '') + '</td>' +
-                        '<td class="text-right fb-cell-middle text-nowrap fb-eform-used">0.00</td>' +
-                        '<td class="text-right fb-cell-middle text-nowrap fb-eform-left">0.00</td>' +
-                        '<td class="fb-cell-middle">' +
-                            '<input type="hidden" name="eforms[' + index + '][payment_intimation_id]" value="' + e.payment_intimation_id + '">' +
-                            '<input type="text" class="form-control fb-eform-remarks" maxlength="255" placeholder="e.g. Full rice payment received"' +
-                            ' name="eforms[' + index + '][remarks]" data-pi-id="' + e.payment_intimation_id + '" value="' + esc(remarksById[e.payment_intimation_id]) + '"></td>' +
-                    '</tr>'
-                );
+                var formEs = e.form_es || [];
+                formEs.forEach(function (f, i) {
+                    no++;
+                    $tbody.append(
+                        '<tr data-key="' + esc(f.key) + '" data-pi-id="' + e.payment_intimation_id + '">' +
+                            '<td class="text-center fb-cell-middle">' + no + '</td>' +
+                            '<td class="fb-cell-middle"><strong>' + esc(f.form_e_no) + '</strong><br><small class="text-muted">PI #' + e.payment_intimation_id + ' | ' + esc(e.sub_reference) + '</small></td>' +
+                            '<td class="fb-cell-middle">' + esc(e.bank_label) + '</td>' +
+                            '<td class="text-right fb-cell-middle text-nowrap">' + money(f.available) +
+                                (f.total > f.available ? '<br><small class="text-muted">of ' + money(f.total) + '</small>' : '') + '</td>' +
+                            '<td class="text-right fb-cell-middle text-nowrap fb-eform-used">0.00</td>' +
+                            '<td class="text-right fb-cell-middle text-nowrap fb-eform-left">0.00</td>' +
+                            (i === 0
+                                ? '<td class="fb-cell-middle" rowspan="' + formEs.length + '">' +
+                                    '<input type="hidden" name="eforms[' + index + '][payment_intimation_id]" value="' + e.payment_intimation_id + '">' +
+                                    '<input type="text" class="form-control fb-eform-remarks" maxlength="255" placeholder="e.g. Full rice payment received"' +
+                                    ' name="eforms[' + index + '][remarks]" data-pi-id="' + e.payment_intimation_id + '" value="' + esc(remarksById[e.payment_intimation_id]) + '"></td>'
+                                : '') +
+                        '</tr>'
+                    );
+                });
             });
         }
 
@@ -261,24 +284,24 @@
             remarksById[$(this).data('pi-id')] = $(this).val();
         });
 
-        // E-Form choices on lines and adjustments: only the E-Forms selected above (picked by itself when only one).
-        function fillEformSelect($select, selectedId) {
-            var eforms = selectedEforms();
-            var current = String(selectedId != null ? selectedId : ($select.val() || ''));
-            if (!eforms.some(function (e) { return String(e.payment_intimation_id) === current; })) current = '';
-            if (!current && eforms.length === 1) current = String(eforms[0].payment_intimation_id);
+        // E-Form choices on lines and adjustments: the Form-Es of the intimations selected above (picked by itself when only one).
+        function fillEformSelect($select, selectedKey) {
+            var formEs = selectedFormEs();
+            var current = String(selectedKey != null ? selectedKey : ($select.val() || ''));
+            if (!formEs.some(function (f) { return f.key === current; })) current = '';
+            if (!current && formEs.length === 1) current = formEs[0].key;
 
             $select.empty().append(option('', 'Select E-Form'));
-            eforms.forEach(function (e) {
-                option(e.payment_intimation_id, e.reference + ' | PI #' + e.payment_intimation_id + ' | ' + e.bank_label)
-                    .prop('selected', String(e.payment_intimation_id) === current)
+            formEs.forEach(function (f) {
+                option(f.key, f.form_e_no + ' | PI #' + f.eform.payment_intimation_id + ' | Left ' + money(f.available))
+                    .prop('selected', f.key === current)
                     .appendTo($select);
             });
             $select.trigger('change.select2');
         }
 
         // ---------- Exchange Rate ----------
-        // Bookings in the form's currency and whose Option to Expiry date covers the realization date; "Self" = rate without a booking.
+        // Bookings in the form's currency and whose Option to Expiry date covers the realization date; "Spot" = rate without a booking.
         function bookingFits(b) {
             var currency = currentCurrency();
             var date = $date.val();
@@ -296,14 +319,14 @@
             var count = BOOKINGS.filter(function (b) { return bookingFits(b) && b.available > 0; }).length;
             $hint.addClass(count ? 'text-success' : 'text-danger').text(count
                 ? count + ' forward booking(s) (Option to Expiry) cover this date.'
-                : 'No forward booking (Option to Expiry) covers this date' + (currentCurrency() ? ' for ' + currentCurrency() : '') + ': use Self.');
+                : 'No forward booking (Option to Expiry) covers this date' + (currentCurrency() ? ' for ' + currentCurrency() : '') + ': use Spot.');
         }
 
         function fillBookingSelect($select, selectedId) {
             var $row = $select.closest('tr');
             var current = String(selectedId != null ? selectedId : ($select.val() || ''));
             $select.empty().append(option('', 'Select booking'));
-            option(SELF, 'Self (no forward booking)').prop('selected', current === SELF).appendTo($select);
+            option(SELF, 'Spot (no forward booking)').prop('selected', current === SELF).appendTo($select);
 
             BOOKINGS.forEach(function (b) {
                 // Fully realized / closed out bookings stay only on the line that already uses them.
@@ -322,7 +345,7 @@
         function lineRowHtml() {
             return '<tr class="fb-rate-line">' +
                 '<td class="fb-line-no fb-cell-middle text-center"></td>' +
-                '<td><select class="form-control fb-line-eform" data-field="payment_intimation_id" required></select></td>' +
+                '<td><select class="form-control fb-line-eform" data-field="eform_key" required></select></td>' +
                 '<td><select class="form-control fb-line-booking" data-field="forward_booking_id" required></select><small class="text-muted fb-line-hint"></small></td>' +
                 '<td><input type="number" class="form-control fb-line-amount" data-field="amount" min="0.01" step="0.01" placeholder="0.00" required></td>' +
                 '<td><input type="number" class="form-control fb-line-rate" data-field="rate" min="0.0001" step="0.0001" placeholder="0.00" required></td>' +
@@ -335,32 +358,38 @@
         function addLine(data) {
             data = data || {};
             var $row = $(lineRowHtml()).appendTo($lineBody);
-            fillEformSelect($row.find('.fb-line-eform'), data.payment_intimation_id != null ? data.payment_intimation_id : '');
+            fillEformSelect($row.find('.fb-line-eform'), data.eform_key || '');
             fillBookingSelect($row.find('.fb-line-booking'), data.forward_booking_id != null ? data.forward_booking_id : '');
             $row.find('.fb-line-amount').val(data.amount || '');
             $row.find('.fb-line-rate').val(data.rate || '');
             $row.find('.fb-line-rate-detail').val(data.rate_detail || '');
             $row.find('.fb-line-charges').val(data.charges != null ? data.charges : '');
             fbSelect2($row.find('select'));
-            fillLine($row, false);
+            fillLine($row);
             return $row;
         }
 
         // Hint, booking rate and the Nostro cell follow the row's booking and E-Form.
-        function fillLine($row, suggestRate) {
+        function fillLine($row) {
             var bookingId = String($row.find('.fb-line-booking').val() || '');
             var booking = bookingById[bookingId];
-            var eform = eformById[String($row.find('.fb-line-eform').val() || '')];
+            var formE = formEByKey($row.find('.fb-line-eform').val());
+            var eform = formE ? formE.eform : null;
             var dropped = $row.data('dropped-booking');
             var $hint = $row.find('.fb-line-hint').removeClass('text-danger');
 
+            // A forward booking fixes the exchange rate (its booked rate, locked); Spot is typed.
+            var $rate = $row.find('.fb-line-rate');
+            $rate.prop('readonly', !!booking).toggleClass('bg-light', !!booking)
+                .attr('title', booking ? 'Booked rate of ' + booking.label : '');
+            if (booking) {
+                $rate.val(booking.rate);
+            }
+
             if (bookingId === SELF) {
-                $hint.text('Self: type the exchange rate.');
+                $hint.text('Spot: type the exchange rate.');
             } else if (booking) {
                 $hint.text('Booking rate ' + money(booking.rate) + ' | ' + booking.bank_label);
-                if (suggestRate && !$row.find('.fb-line-rate').val()) {
-                    $row.find('.fb-line-rate').val(booking.rate);
-                }
             } else if (dropped) {
                 $hint.text(dropped + ' is not valid for this currency / date. Select again.').addClass('text-danger');
             } else {
@@ -375,23 +404,29 @@
         }
 
         // Picking a booking fills the amount: what is left on the booking after the other lines,
-        // capped at what is left on the row's E-Form (after its other lines). Adjustments are not deducted.
+        // capped at what is left on the row's E-Form after its other lines and its adjustments.
         function autofillAmount($row, onlyIfEmpty) {
             var booking = bookingById[String($row.find('.fb-line-booking').val() || '')];
             if (!booking || (onlyIfEmpty && $row.find(".fb-line-amount").val())) return;
 
-            var piId = String($row.find('.fb-line-eform').val() || '');
+            var key = String($row.find('.fb-line-eform').val() || '');
+            var formE = formEByKey(key);
             var bookingLeft = booking.available;
-            var eformLeft = eformById[piId] ? eformById[piId].available : null;
+            var eformLeft = formE ? formE.available : null;
 
             $lineBody.find('.fb-rate-line').not($row).each(function () {
                 var amount = parseFloat($(this).find('.fb-line-amount').val()) || 0;
                 var charge = $(this).hasClass('fb-needs-charges') ? (parseFloat($(this).find('.fb-line-charges').val()) || 0) : 0;
                 if (String($(this).find('.fb-line-booking').val() || '') === String(booking.id)) bookingLeft -= amount;
-                if (piId && String($(this).find('.fb-line-eform').val() || '') === piId) eformLeft -= amount + charge;
+                if (formE && String($(this).find('.fb-line-eform').val() || '') === key) eformLeft -= amount + charge;
             });
-            // Nostro on this row also comes out of the E-Form.
-            if (piId && $row.hasClass('fb-needs-charges')) eformLeft -= parseFloat($row.find('.fb-line-charges').val()) || 0;
+            if (formE) {
+                // Adjustments and Nostro on this row also come out of the E-Form.
+                $adjBody.find('.fb-adjustment-row').each(function () {
+                    if (String($(this).find('.fb-adj-eform').val() || '') === key) eformLeft -= parseFloat($(this).find('.fb-adj-amount').val()) || 0;
+                });
+                if ($row.hasClass('fb-needs-charges')) eformLeft -= parseFloat($row.find('.fb-line-charges').val()) || 0;
+            }
 
             var amount = round2(Math.max(eformLeft === null ? bookingLeft : Math.min(bookingLeft, eformLeft), 0));
             $row.find('.fb-line-amount').val(amount > 0 ? amount.toFixed(2) : '');
@@ -418,7 +453,7 @@
 
             var $row = $('<tr class="fb-adjustment-row">' +
                 '<td class="fb-adj-no fb-cell-middle text-center"></td>' +
-                '<td><select class="form-control fb-adj-eform" data-field="payment_intimation_id" required></select></td>' +
+                '<td><select class="form-control fb-adj-eform" data-field="eform_key" required></select></td>' +
                 '<td class="fb-adj-bank-cell"></td>' +
                 '<td><input type="number" class="form-control fb-adj-amount" data-field="amount" min="0.01" step="0.01" placeholder="0.00" required></td>' +
                 '<td><input type="text" class="form-control fb-adj-detail" data-field="detail" maxlength="255" placeholder="e.g. Agent commission, retention account"></td>' +
@@ -429,7 +464,7 @@
             $row.find('.fb-adj-detail').val(data.detail || '');
             $adjBody.find('.fb-no-adjustment').before($row);
 
-            fillEformSelect($row.find('.fb-adj-eform'), data.payment_intimation_id != null ? data.payment_intimation_id : '');
+            fillEformSelect($row.find('.fb-adj-eform'), data.eform_key || '');
             fbSelect2($row.find('select'));
             refreshAdjustments();
         }
@@ -448,8 +483,8 @@
 
         function recalc() {
             var eforms = selectedEforms();
-            var usedByEform = {};
-            var lastInputByEform = {};
+            var usedByKey = {};
+            var lastInputByKey = {};
             var usedByBooking = {};
             var converted = 0, charges = 0, adjusted = 0;
 
@@ -459,23 +494,29 @@
                 var $row = $(this);
                 var amount = parseFloat($row.find('.fb-line-amount').val()) || 0;
                 var charge = $row.hasClass('fb-needs-charges') ? (parseFloat($row.find('.fb-line-charges').val()) || 0) : 0;
-                var piId = String($row.find('.fb-line-eform').val() || '');
+                var key = String($row.find('.fb-line-eform').val() || '');
                 var bookingId = String($row.find('.fb-line-booking').val() || '');
 
                 converted += amount;
                 charges += charge;
-                if (piId) {
-                    usedByEform[piId] = (usedByEform[piId] || 0) + amount + charge;
-                    lastInputByEform[piId] = $row.find('.fb-line-amount');
+                if (key) {
+                    usedByKey[key] = (usedByKey[key] || 0) + amount + charge;
+                    lastInputByKey[key] = $row.find('.fb-line-amount');
                 }
                 if (bookingById[bookingId]) {
                     usedByBooking[bookingId] = (usedByBooking[bookingId] || 0) + amount;
                 }
             });
 
-            // Adjustments are only shown (in the letter): their total, nothing deducted from the E-Forms.
-            $adjBody.find('.fb-adj-amount').each(function () {
-                adjusted += parseFloat($(this).val()) || 0;
+            // Adjustments come out of their E-Form too.
+            $adjBody.find('.fb-adjustment-row').each(function () {
+                var amount = parseFloat($(this).find('.fb-adj-amount').val()) || 0;
+                var key = String($(this).find('.fb-adj-eform').val() || '');
+                adjusted += amount;
+                if (key) {
+                    usedByKey[key] = (usedByKey[key] || 0) + amount;
+                    lastInputByKey[key] = $(this).find('.fb-adj-amount');
+                }
             });
 
             // Lines on one booking together stay within its available amount.
@@ -486,21 +527,31 @@
                 }
             });
 
-            // Each E-Form: its lines (amount + charges) stay within its remaining amount. Adjustments are not deducted.
+            // Each Form-E: its lines (amount + Nostro) and adjustments stay within its remaining amount.
             var totalAvailable = 0, totalUsed = 0;
             eforms.forEach(function (e) {
-                var id = String(e.payment_intimation_id);
-                var used = round2(usedByEform[id] || 0);
-                var left = round2(e.available - used);
-                var $tr = $('#fb-eform-table tr[data-pi-id="' + id + '"]');
+                var piUsed = 0, piLast = null;
 
-                totalAvailable += e.available;
-                totalUsed += used;
-                $tr.find('.fb-eform-used').text(money(used)).toggleClass('text-danger', used <= 0);
-                $tr.find('.fb-eform-left').text(money(left)).toggleClass('text-danger', left < 0);
+                (e.form_es || []).forEach(function (f) {
+                    var used = round2(usedByKey[f.key] || 0);
+                    var left = round2(f.available - used);
+                    var $tr = $('#fb-eform-table tr[data-key="' + f.key + '"]');
 
-                if (left < 0 && lastInputByEform[id] && !lastInputByEform[id].hasClass('is-invalid')) {
-                    setError(lastInputByEform[id], 'More than the E-Form\'s remaining amount (' + money(e.available) + ')');
+                    totalAvailable += f.available;
+                    totalUsed += used;
+                    piUsed += used;
+                    if (lastInputByKey[f.key]) piLast = lastInputByKey[f.key];
+                    $tr.find('.fb-eform-used').text(money(used)).toggleClass('text-danger', used <= 0);
+                    $tr.find('.fb-eform-left').text(money(left)).toggleClass('text-danger', left < 0);
+
+                    if (left < 0 && lastInputByKey[f.key] && !lastInputByKey[f.key].hasClass('is-invalid')) {
+                        setError(lastInputByKey[f.key], 'More than ' + f.form_e_no + ' remaining amount (' + money(f.available) + ')');
+                    }
+                });
+
+                // The intimation as a whole also stays within what is left of it.
+                if (round2(piUsed) > round2(e.available) && piLast && !piLast.hasClass('is-invalid')) {
+                    setError(piLast, 'More than PI #' + e.payment_intimation_id + ' remaining amount (' + money(e.available) + ')');
                 }
             });
 
@@ -522,7 +573,7 @@
             $lineBody.find('.fb-rate-line').each(function () {
                 fillEformSelect($(this).find('.fb-line-eform'));
                 fillBookingSelect($(this).find('.fb-line-booking'));
-                fillLine($(this), false);
+                fillLine($(this));
                 autofillAmount($(this), true);
             });
             $adjBody.find('.fb-adj-eform').each(function () { fillEformSelect($(this)); });
@@ -552,7 +603,11 @@
             var $row = $(this).closest('.fb-rate-line');
             var isBooking = $(this).hasClass('fb-line-booking');
             if (isBooking) $row.removeData('dropped-booking');
-            fillLine($row, isBooking);
+            // Spot picked: amount, rate and rate detail start empty, to be typed.
+            if (isBooking && $(this).val() === SELF) {
+                $row.find('.fb-line-amount, .fb-line-rate, .fb-line-rate-detail').val('');
+            }
+            fillLine($row);
             autofillAmount($row, !isBooking);
             recalc();
         });

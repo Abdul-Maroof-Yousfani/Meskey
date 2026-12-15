@@ -17,14 +17,93 @@ class ForwardBookingController extends Controller
     /** Booking Form page */
     public function index()
     {
+        // Filter dropdowns: banks used in bookings, and every status.
+        $banks = Bank::whereIn('id', ForwardBooking::forCurrentCompany()->select('bank_id'))
+            ->orderBy('bank_name')
+            ->get(['id', 'bank_name', 'branch']);
+        $statuses = self::STATUSES;
+
+        return view('management.finance.forward_booking.index', compact('banks', 'statuses'));
+    }
+
+    /** Status filter values => labels shown on the list. */
+    private const STATUSES = [
+        'open' => 'Open',
+        'partially_realized' => 'Partially realized',
+        'fully_realized' => 'Fully realized',
+        'closed_out' => 'Closed out',
+    ];
+
+    /** Booking list loaded by AJAX with the filters of the page. */
+    public function getList(Request $request)
+    {
         $bookings = ForwardBooking::forCurrentCompany()
             ->withTotals()
             ->with('bankAccount')
+            ->when(self::dateRange($request->daterange), fn ($q, $range) => $q
+                ->whereDate('booking_date', '>=', $range[0])
+                ->whereDate('booking_date', '<=', $range[1]))
+            // Option / expiry period that overlaps the chosen range.
+            ->when(self::dateRange($request->daterange2), fn ($q, $range) => $q
+                ->whereDate('option_date', '<=', $range[1])
+                ->whereDate('expiry_date', '>=', $range[0]))
+            ->when($request->filled('booking_no'), fn ($q) => $q->where('booking_no', 'like', '%' . trim($request->booking_no) . '%'))
+            ->when($request->filled('bank_id') && $request->bank_id !== 'all', fn ($q) => $q->where('bank_id', $request->bank_id))
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $term = '%' . trim($request->search) . '%';
+                $q->where(fn ($s) => $s->where('booking_no', 'like', $term)
+                    ->orWhere('contract_no', 'like', $term)
+                    ->orWhereHas('bankAccount', fn ($b) => $b->where('bank_name', 'like', $term)->orWhere('branch', 'like', $term)));
+            })
             ->orderByDesc('booking_date')
             ->orderByDesc('id')
             ->get();
 
-        return view('management.finance.forward_booking.index', compact('bookings'));
+        // Status and the amounts are worked out from the realizations, so they are filtered here.
+        $status = self::STATUSES[$request->status] ?? null;
+        $numbers = [
+            'amount' => fn ($b) => (float) $b->amount,
+            'realized' => fn ($b) => $b->realization_pending,
+            'received' => fn ($b) => $b->rv_total,
+            'balance' => fn ($b) => $b->remaining,
+            'rate' => fn ($b) => (float) $b->rate,
+        ];
+
+        $bookings = $bookings->filter(function ($booking) use ($request, $status, $numbers) {
+            if ($status && $booking->status_label !== $status) {
+                return false;
+            }
+
+            // "100000" finds 100,000.00 and "280" finds 280.00.
+            foreach ($numbers as $field => $value) {
+                $wanted = str_replace(',', '', trim((string) $request->input($field)));
+                if ($wanted !== '' && !str_contains(number_format($value($booking), 2, '.', ''), $wanted)) {
+                    return false;
+                }
+            }
+
+            return true;
+        })->values();
+
+        return view('management.finance.forward_booking.partials.booking-list', compact('bookings'));
+    }
+
+    /** "11/15/2026 - 12/15/2026" (or one date) => [start, end] as Y-m-d, or null. */
+    public static function dateRange(?string $value): ?array
+    {
+        $parts = array_filter(array_map('trim', explode(' - ', (string) $value)));
+        if (!$parts) {
+            return null;
+        }
+
+        try {
+            return [
+                Carbon::parse(reset($parts))->format('Y-m-d'),
+                Carbon::parse(end($parts))->format('Y-m-d'),
+            ];
+        } catch (\Exception $e) {
+            return null;
+        }
     }
 
     /** Date-wise booking no. like RV/PV: FB-m-d-Y-000001 */
@@ -140,7 +219,7 @@ class ForwardBookingController extends Controller
         $booking = ForwardBooking::forCurrentCompany()->withTotals()->findOrFail($id);
 
         if (!$booking->can_close_out) {
-            throw ValidationException::withMessages(['spot_rate' => 'Only a booking with realizations and a remaining balance can be closed out.']);
+            throw ValidationException::withMessages(['spot_rate' => 'Only a booking past its expiry date with a remaining balance can be closed out.']);
         }
 
         $validated = $request->validate([

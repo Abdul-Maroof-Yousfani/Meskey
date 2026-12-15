@@ -93,13 +93,13 @@
                 @foreach ($realization->lines as $line)
                     <tr>
                         <td class="text-center">{{ $loop->iteration }}</td>
-                        <td>{{ $line->payment_intimation_id ? ($eforms[$line->payment_intimation_id]->reference ?? 'PI #'.$line->payment_intimation_id) : '-' }}</td>
+                        <td>{{ $line->formE ? ($line->formE->form_e_no ?: 'Form-E #'.$line->formE->id) : ($line->payment_intimation_id ? ($eforms[$line->payment_intimation_id]->reference ?? '-') : '-') }}@if ($line->payment_intimation_id)<br><small class="text-muted">PI #{{ $line->payment_intimation_id }}</small>@endif</td>
                         <td>
                             @if ($line->booking)
                                 {{ $line->booking->booking_no }}{{ $line->booking->contract_no ? ' | '.$line->booking->contract_no : '' }}
                                 <br><small class="text-muted">{{ $line->booking->bank_label }}</small>
                             @else
-                                <span class="badge badge-info">Self</span>
+                                <span class="badge badge-info">Spot</span>
                             @endif
                         </td>
                         <td class="text-right text-nowrap">{{ $money($line->amount) }}</td>
@@ -140,7 +140,7 @@
                     @foreach ($realization->adjustments as $adjustment)
                         <tr>
                             <td class="text-center">{{ $loop->iteration }}</td>
-                            <td>{{ $eforms[$adjustment->payment_intimation_id]->reference ?? 'PI #'.$adjustment->payment_intimation_id }}</td>
+                            <td>{{ $adjustment->formE ? ($adjustment->formE->form_e_no ?: 'Form-E #'.$adjustment->formE->id) : ($eforms[$adjustment->payment_intimation_id]->reference ?? '-') }}<br><small class="text-muted">PI #{{ $adjustment->payment_intimation_id }}</small></td>
                             <td>
                                 {{ $bankText($adjustment->bankAccount) }}
                                 @if ($adjustment->bankAccount?->account_no)

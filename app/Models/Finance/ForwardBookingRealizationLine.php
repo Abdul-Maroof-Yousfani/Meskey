@@ -20,7 +20,7 @@ class ForwardBookingRealizationLine extends Model
         return $this->belongsTo(ForwardBookingRealization::class, 'forward_booking_realization_id');
     }
 
-    /** Null on a "Self" line (rate typed without a forward booking). */
+    /** Null on a "Spot" line (rate typed without a forward booking). */
     public function booking()
     {
         return $this->belongsTo(ForwardBooking::class, 'forward_booking_id');
@@ -29,6 +29,12 @@ class ForwardBookingRealizationLine extends Model
     public function paymentIntimation()
     {
         return $this->belongsTo(PaymentIntimation::class, 'payment_intimation_id');
+    }
+
+    /** The Form-E of the payment intimation this line converts. */
+    public function formE()
+    {
+        return $this->belongsTo(\App\Models\Export\ExportFormE::class, 'export_form_e_id');
     }
 
     public function getIsSelfAttribute(): bool

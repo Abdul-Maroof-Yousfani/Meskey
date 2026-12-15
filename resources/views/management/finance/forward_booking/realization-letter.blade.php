@@ -12,34 +12,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Realization Letter - {{ $eforms->pluck('reference')->implode(', ') }}</title>
-    <style>
-        @page { size: A4; margin: 16mm 18mm; }
-        body { margin: 0; font-family: Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #000; background: #fff; }
-        .print-bar { padding: 10px; text-align: center; background: #eef2f7; border-bottom: 1px solid #cbd5e1; margin-bottom: 20px; }
-        .print-btn { border: 0; background: #1d4ed8; color: #fff; padding: 8px 24px; font-weight: 700; cursor: pointer; font-size: 14px; }
-        .letter { max-width: 760px; margin: 0 auto; padding: 0 20px 40px; }
-        .letter-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 26px; }
-        .letter-head img { max-width: 160px; max-height: 100px; }
-        .letter-head .company-name { font-size: 20px; font-weight: 700; text-transform: uppercase; }
-        .meta { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 22px; }
-        .date { font-weight: 700; white-space: nowrap; }
-        p { margin: 0 0 14px; }
-        h4 { margin: 22px 0 8px; font-size: 14px; text-transform: uppercase; text-decoration: underline; }
-        table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
-        th, td { border: 1px solid #000; padding: 6px 8px; vertical-align: top; }
-        th { background: #f2f2f2; font-size: 13px; }
-        .text-right { text-align: right; }
-        .text-center { text-align: center; }
-        .nowrap { white-space: nowrap; }
-        .adjustment { margin-bottom: 8px; text-align: justify; }
-        .signature { margin-top: 60px; }
-        .footer { margin-top: 50px; padding-top: 10px; border-top: 1px solid #000; font-size: 11px; line-height: 1.4; }
-        body.embed .letter { padding: 24px 28px; }
-        @media print {
-            .print-bar { display: none; }
-            .letter, body.embed .letter { padding: 0; }
-        }
-    </style>
+    @include('management.finance.forward_booking.partials.letter-styles')
 </head>
 <body class="{{ ($embed ?? false) ? 'embed' : '' }}">
     @unless ($embed ?? false)
@@ -89,7 +62,7 @@
                     </tr>
                 @endforeach
                 @if ($receiptCurrency)
-                    <tr>
+                    <tr class="total">
                         <td colspan="2" class="text-center"><strong>Total Amount Received</strong></td>
                         <td class="text-right nowrap"><strong>{{ $receiptCurrency }} {{ $money($eforms->sum('amount')) }}</strong></td>
                         <td></td>
@@ -117,7 +90,7 @@
                         <td class="text-right nowrap">{{ $line->booking?->currency ?? $receiptCurrency }} {{ $money($line['amount']) }}</td>
                         <td class="text-right">{{ $rateFormat($line->rate) }}</td>
                         <td>{{ $line['rate_detail'] }}</td>
-                        <td>{{ $line->booking ? ($line->booking->contract_no ?: $line->booking->booking_no) : 'Self' }}</td>
+                        <td>{{ $line->booking ? ($line->booking->contract_no ?: $line->booking->booking_no) : 'Spot' }}</td>
                         @if ($hasCharges)<td class="text-right nowrap">{{ $line->charges !== null ? $money($line->charges) : '-' }}</td>@endif
                     </tr>
                 @endforeach
@@ -135,13 +108,13 @@
                 @endphp
                 <p class="adjustment">
                     {{ $adjustments->count() > 1 ? $loop->iteration.'. ' : '' }}Please transfer {{ $adjustment['currency'] }} {{ $money($adjustment['amount']) }}/-
-                    against E-Form/G. {{ $eforms[$adjustment->payment_intimation_id]->form_e_no ?? '' }}
+                    against E-Form/G. {{ $adjustment->formE?->form_e_no ?? ($eforms[$adjustment->payment_intimation_id]->form_e_no ?? '') }}
                     in our {{ $adjustment['currency'] }} {{ $accountText }}@if (!empty($adjustment['detail'])), {{ lcfirst($adjustment['detail']) }}@endif.
                 </p>
             @endforeach
         @endif
 
-        <p style="margin-top: 26px;">Thanks &amp; Regards,</p>
+        <p style="margin-top: 20px;">Thanks &amp; Regards,</p>
 
         <div class="signature">
             ______________________<br>

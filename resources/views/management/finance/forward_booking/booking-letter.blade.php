@@ -9,30 +9,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Booking Letter - {{ $booking->contract_no ?: $booking->booking_no }}</title>
-    <style>
-        @page { size: A4; margin: 18mm 20mm; }
-        body { margin: 0; font-family: Arial, sans-serif; font-size: 15px; line-height: 1.6; color: #000; background: #fff; }
-        .print-bar { padding: 10px; text-align: center; background: #eef2f7; border-bottom: 1px solid #cbd5e1; margin-bottom: 20px; }
-        .print-btn { border: 0; background: #1d4ed8; color: #fff; padding: 8px 24px; font-weight: 700; cursor: pointer; font-size: 14px; }
-        .letter { max-width: 760px; margin: 0 auto; padding: 0 20px 40px; }
-        .letter-head { min-height: 90px; margin-bottom: 6px; }
-        .letter-head img { max-width: 170px; max-height: 110px; }
-        .letter-head .company-name { font-size: 22px; font-weight: 700; text-transform: uppercase; }
-        .date { margin-bottom: 26px; }
-        .to { margin-bottom: 22px; }
-        .subject { font-weight: 700; text-transform: uppercase; margin: 0 0 22px; }
-        p { margin: 0 0 18px; text-align: justify; }
-        table { width: 100%; border-collapse: collapse; margin: 4px 0 34px; }
-        th, td { border: 1px solid #000; padding: 8px 10px; text-align: center; white-space: nowrap; }
-        th { font-weight: 600; }
-        .signature { margin-top: 70px; }
-        .footer { margin-top: 60px; padding-top: 10px; border-top: 1px solid #000; font-size: 11px; line-height: 1.4; }
-        body.embed .letter { padding: 24px 28px; }
-        @media print {
-            .print-bar { display: none; }
-            .letter, body.embed .letter { padding: 0; }
-        }
-    </style>
+    @include('management.finance.forward_booking.partials.letter-styles')
 </head>
 <body class="{{ ($embed ?? false) ? 'embed' : '' }}">
     @unless ($embed ?? false)
@@ -69,7 +46,7 @@
             The detail of export forward obtain is as below:
         </p>
 
-        <table>
+        <table class="table-center">
             <thead>
                 <tr>
                     <th>Date</th>

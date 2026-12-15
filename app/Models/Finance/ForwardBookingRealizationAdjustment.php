@@ -23,6 +23,12 @@ class ForwardBookingRealizationAdjustment extends Model
         return $this->belongsTo(Bank::class, 'bank_id');
     }
 
+    /** The Form-E of the payment intimation this adjustment comes out of. */
+    public function formE()
+    {
+        return $this->belongsTo(\App\Models\Export\ExportFormE::class, 'export_form_e_id');
+    }
+
     public function getEformOptionIdAttribute(): string
     {
         return 'pi-' . $this->payment_intimation_id;

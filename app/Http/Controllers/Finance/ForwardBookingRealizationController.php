@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Finance;
 use App\Http\Controllers\Controller;
 use App\Models\Finance\ForwardBooking;
 use App\Models\Finance\ForwardBookingRealization;
+use App\Models\Finance\ForwardBookingRealizationAdjustment;
 use App\Models\Finance\ForwardBookingRealizationEform;
 use App\Models\Finance\ForwardBookingRealizationLine;
 use App\Models\Sales\PaymentIntimation;
@@ -14,38 +15,106 @@ use Illuminate\Validation\ValidationException;
 
 class ForwardBookingRealizationController extends Controller
 {
-    /** Value of the "Self" choice: exchange rate typed without a forward booking. */
+    /** Value of the "Spot" choice: exchange rate typed without a forward booking (stored value kept as "self"). */
     public const SELF = 'self';
 
     /** Booking Realization list: one row per realization. ?booking_id= (or "self") pre-sets the booking filter. */
     public function index(Request $request)
     {
-        $realizations = ForwardBookingRealization::forCurrentCompany()
-            ->with(['eforms', 'lines.booking.bankAccount', 'adjustments', 'receiptVoucher:id,unique_no'])
-            ->orderByDesc('realization_date')
-            ->orderByDesc('id')
-            ->get();
-
-        // Booking filter: bookings that have realizations (plus the one asked for), and Self when used.
-        $usedBookingIds = $realizations->flatMap(fn ($r) => $r->lines->pluck('forward_booking_id'))->filter()->unique();
+        // Booking filter: bookings that have realizations (plus the one asked for), and Spot when used.
+        $realizationIds = ForwardBookingRealization::forCurrentCompany()->select('id');
+        $usedBookingIds = ForwardBookingRealizationLine::whereIn('forward_booking_realization_id', $realizationIds)
+            ->whereNotNull('forward_booking_id')->distinct()->pluck('forward_booking_id');
         $bookings = ForwardBooking::forCurrentCompany()
             ->where(fn ($q) => $q->whereIn('id', $usedBookingIds)->orWhere('id', (int) $request->booking_id))
             ->orderByDesc('booking_date')->orderByDesc('id')
             ->get(['id', 'booking_no', 'contract_no', 'currency']);
-        $hasSelf = $realizations->contains(fn ($r) => $r->lines->contains(fn ($line) => !$line->forward_booking_id));
+        $hasSelf = ForwardBookingRealizationLine::whereIn('forward_booking_realization_id', $realizationIds)
+            ->whereNull('forward_booking_id')->exists();
 
         $selectedBooking = $request->booking_id === self::SELF
             ? self::SELF
             : ($bookings->contains('id', (int) $request->booking_id) ? (string) (int) $request->booking_id : '');
 
-        return view('management.finance.forward_booking.realization', compact('realizations', 'bookings', 'hasSelf', 'selectedBooking'));
+        return view('management.finance.forward_booking.realization', compact('bookings', 'hasSelf', 'selectedBooking'));
+    }
+
+    /** Realization list loaded by AJAX with the filters of the page. */
+    public function getList(Request $request)
+    {
+        $range = ForwardBookingController::dateRange($request->daterange);
+
+        $realizations = ForwardBookingRealization::forCurrentCompany()
+            ->with(['eforms', 'lines.booking.bankAccount', 'lines.formE', 'adjustments', 'receiptVoucher:id,unique_no'])
+            ->when($range, fn ($q) => $q
+                ->whereDate('realization_date', '>=', $range[0])
+                ->whereDate('realization_date', '<=', $range[1]))
+            ->when($request->filled('booking_id') && $request->booking_id !== 'all', function ($q) use ($request) {
+                $q->whereHas('lines', fn ($l) => $request->booking_id === self::SELF
+                    ? $l->whereNull('forward_booking_id')
+                    : $l->where('forward_booking_id', (int) $request->booking_id));
+            })
+            ->when($request->rv === 'done', fn ($q) => $q->whereNotNull('receipt_voucher_id'))
+            ->when($request->rv === 'pending', fn ($q) => $q->whereNull('receipt_voucher_id'))
+            ->when($request->filled('form_e'), function ($q) use ($request) {
+                $term = '%' . trim($request->form_e) . '%';
+                $q->where(fn ($s) => $s->whereHas('eforms', fn ($e) => $e->where('form_e_no', 'like', $term)->orWhere('reference', 'like', $term))
+                    ->orWhereHas('lines.formE', fn ($f) => $f->where('form_e_no', 'like', $term)));
+            })
+            ->orderByDesc('realization_date')
+            ->orderByDesc('id')
+            ->get();
+
+        // Search and the amounts are worked out from the lines, so they are filtered here.
+        $term = strtolower(trim((string) $request->search));
+        $numbers = [
+            'received' => fn ($r) => $r->received_total,
+            'converted' => fn ($r) => $r->converted_total,
+            'nostro' => fn ($r) => $r->nostro_total,
+            'adjustment' => fn ($r) => $r->adjustment_total,
+            'rate' => fn ($r) => (float) $r->average_rate,
+            'pkr' => fn ($r) => $r->pkr_total,
+        ];
+
+        $realizations = $realizations->filter(function ($realization) use ($request, $term, $numbers) {
+            if ($term !== '' && !str_contains(self::searchText($realization), $term)) {
+                return false;
+            }
+
+            // "100000" finds 100,000.00 and "280" finds 280.00.
+            foreach ($numbers as $field => $value) {
+                $wanted = str_replace(',', '', trim((string) $request->input($field)));
+                if ($wanted !== '' && !str_contains(number_format($value($realization), 2, '.', ''), $wanted)) {
+                    return false;
+                }
+            }
+
+            return true;
+        })->values();
+
+        return view('management.finance.forward_booking.partials.realization-list', compact('realizations'));
+    }
+
+    /** Text the Search filter looks in. */
+    private static function searchText(ForwardBookingRealization $realization): string
+    {
+        return strtolower(implode(' ', [
+            $realization->eforms->pluck('reference')->implode(' '),
+            $realization->eforms->pluck('sub_reference')->implode(' '),
+            $realization->eforms->pluck('remarks')->implode(' '),
+            $realization->lines->pluck('rate_detail')->implode(' '),
+            $realization->lines->map(fn ($line) => $line->booking ? $line->booking->booking_no . ' ' . $line->booking->contract_no . ' ' . $line->booking->bank_label : 'spot')->implode(' '),
+            $realization->remarks,
+            $realization->rv_label,
+            $realization->currency,
+        ]));
     }
 
     /** View modal of one realization, with its letter printed from there. */
     public function show($id)
     {
         $realization = ForwardBookingRealization::forCurrentCompany()
-            ->with(['eforms.bankAccount', 'lines.booking.bankAccount', 'adjustments.bankAccount', 'receiptVoucher:id,unique_no', 'createdBy'])
+            ->with(['eforms.bankAccount', 'lines.booking.bankAccount', 'lines.formE', 'adjustments.bankAccount', 'adjustments.formE', 'receiptVoucher:id,unique_no', 'createdBy'])
             ->findOrFail($id);
 
         return view('management.finance.forward_booking.partials.realization-view', compact('realization'));
@@ -89,7 +158,7 @@ class ForwardBookingRealizationController extends Controller
             ->values();
 
         $lines = $ownLines->map(fn ($line) => [
-            'payment_intimation_id' => $line->payment_intimation_id,
+            'eform_key' => self::formEKey($line->payment_intimation_id, $line->export_form_e_id),
             'forward_booking_id' => $line->forward_booking_id ?: self::SELF,
             'amount' => (float) $line->amount,
             'rate' => (float) $line->rate,
@@ -99,7 +168,7 @@ class ForwardBookingRealizationController extends Controller
             ?: [['forward_booking_id' => $request->booking_id ?: '']];
 
         $adjustments = $realization->adjustments->map(fn ($adjustment) => [
-            'payment_intimation_id' => $adjustment->payment_intimation_id,
+            'eform_key' => self::formEKey($adjustment->payment_intimation_id, $adjustment->export_form_e_id),
             'bank_id' => $adjustment->bank_id,
             'amount' => (float) $adjustment->amount,
             'detail' => $adjustment->detail,
@@ -177,7 +246,7 @@ class ForwardBookingRealizationController extends Controller
     public function letter(Request $request, $id)
     {
         $realization = ForwardBookingRealization::forCurrentCompany()
-            ->with(['eforms.bankAccount', 'lines.booking.bankAccount', 'adjustments.bankAccount'])
+            ->with(['eforms.bankAccount', 'lines.booking.bankAccount', 'lines.formE', 'adjustments.bankAccount', 'adjustments.formE'])
             ->findOrFail($id);
 
         $booking = $realization->lines->first(fn ($line) => $line->booking)?->booking;
@@ -188,7 +257,7 @@ class ForwardBookingRealizationController extends Controller
             'eforms' => $realization->eforms->keyBy('payment_intimation_id'),
             'lines' => $realization->lines,
             'adjustments' => $realization->adjustments,
-            // To the bank of the booking the proceeds are converted against; Self only: the bank the payment came in.
+            // To the bank of the booking the proceeds are converted against; Spot only: the bank the payment came in.
             'bankLabel' => $booking?->bank_label
                 ?? ($eformBank ? trim($eformBank->bank_name . ($eformBank->branch ? ', ' . $eformBank->branch : '')) : null),
             'bankAddress' => $booking ? $booking->bank_address : $eformBank?->bank_address,
@@ -215,6 +284,7 @@ class ForwardBookingRealizationController extends Controller
             ->pluck('used', 'payment_intimation_id');
 
         $own = $realization?->exists ? $realization->eforms->keyBy('payment_intimation_id') : collect();
+        $usedByFormE = self::usedByFormE($exceptId);
 
         $options = PaymentIntimation::ofType(PaymentIntimation::TYPE_EXPORT)
             ->where('status', 'verified')
@@ -222,10 +292,10 @@ class ForwardBookingRealizationController extends Controller
                 // Older intimations were saved without company_id.
                 $query->where(fn ($q) => $q->where('company_id', $company->id)->orWhereNull('company_id'));
             })
-            ->with(['customer:id,name', 'formEs.exportOrder.currency', 'bank_relation:id,bank_name,branch'])
+            ->with(['customer:id,name', 'formEs.exportOrder.currency', 'bank_relation:id,bank_name,branch', 'deposits'])
             ->latest()
             ->get()
-            ->map(function (PaymentIntimation $intimation) use ($used, $own) {
+            ->map(function (PaymentIntimation $intimation) use ($used, $own, $usedByFormE) {
                 $total = round((float) $intimation->payment_deposit, 2);
                 $left = round($total - (float) ($used[$intimation->id] ?? 0), 2);
 
@@ -233,6 +303,7 @@ class ForwardBookingRealizationController extends Controller
                     'total' => $total,
                     'available' => max($left, 0),
                     'remarks' => (string) ($own->get($intimation->id)?->remarks ?? ''),
+                    'form_es' => self::formEOptions($intimation, $usedByFormE),
                 ];
             })
             ->filter(fn ($option) => $option['available'] > 0 || $own->has($option['payment_intimation_id']))
@@ -253,11 +324,101 @@ class ForwardBookingRealizationController extends Controller
                     'total' => (float) ($eform->total_amount ?? $eform->amount),
                     'available' => (float) $eform->amount,
                     'remarks' => (string) $eform->remarks,
+                    'form_es' => self::ownFormEOptions($realization, (int) $piId),
                 ]);
             }
         }
 
         return $options->all();
+    }
+
+    /** "piId:formEId" of a line or adjustment; Form-E 0 = deposits not tied to a Form-E. */
+    public static function formEKey($piId, $formEId): string
+    {
+        return (int) $piId . ':' . (int) $formEId;
+    }
+
+    /**
+     * Used per "piId:formEId" by other realizations: lines (amount + Nostro) and adjustments.
+     */
+    private static function usedByFormE(?int $exceptId): array
+    {
+        $notThis = fn ($q) => $q->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId));
+        $used = [];
+
+        $lines = ForwardBookingRealizationLine::query()
+            ->whereHas('realization', $notThis)
+            ->groupBy('payment_intimation_id', 'export_form_e_id')
+            ->selectRaw('payment_intimation_id, export_form_e_id, SUM(amount + COALESCE(charges, 0)) as used')
+            ->get();
+        $adjustments = ForwardBookingRealizationAdjustment::query()
+            ->whereHas('realization', $notThis)
+            ->groupBy('payment_intimation_id', 'export_form_e_id')
+            ->selectRaw('payment_intimation_id, export_form_e_id, SUM(amount) as used')
+            ->get();
+
+        foreach ($lines->concat($adjustments) as $row) {
+            $key = self::formEKey($row->payment_intimation_id, $row->export_form_e_id);
+            $used[$key] = ($used[$key] ?? 0) + (float) $row->used;
+        }
+
+        return $used;
+    }
+
+    /**
+     * Form-Es of an intimation with what was deposited against each and what is left of it.
+     * Deposits without a Form-E belong to the only Form-E when there is one, else to "Without Form-E".
+     */
+    private static function formEOptions(PaymentIntimation $intimation, array $usedByFormE): array
+    {
+        $formEs = $intimation->formEs->keyBy('id');
+        $single = $formEs->count() === 1 ? (int) $formEs->keys()->first() : 0;
+        $deposited = [];
+
+        foreach ($intimation->deposits as $deposit) {
+            $formEId = (int) ($deposit->export_form_e_id ?: $single);
+            $deposited[$formEId] = ($deposited[$formEId] ?? 0) + (float) $deposit->payment_deposit;
+        }
+        // Older intimations without deposit rows: the whole payment.
+        if (!$deposited) {
+            $deposited[$single] = (float) $intimation->payment_deposit;
+        }
+
+        $options = [];
+        foreach ($deposited as $formEId => $total) {
+            $key = self::formEKey($intimation->id, $formEId);
+            $formE = $formEs->get($formEId);
+            $total = round($total, 2);
+
+            $options[] = [
+                'key' => $key,
+                'form_e_id' => $formEId ?: null,
+                'form_e_no' => $formE ? ($formE->form_e_no ?: 'Form-E #' . $formE->id) : 'Without Form-E',
+                'total' => $total,
+                'available' => max(round($total - ($usedByFormE[$key] ?? 0), 2), 0),
+            ];
+        }
+
+        return $options;
+    }
+
+    /** Form-Es of an intimation no longer verified: only what this realization used of each. */
+    private static function ownFormEOptions(ForwardBookingRealization $realization, int $piId): array
+    {
+        $used = [];
+        foreach ($realization->lines->concat($realization->adjustments)->where('payment_intimation_id', $piId) as $row) {
+            $formEId = (int) $row->export_form_e_id;
+            $used[$formEId] = ($used[$formEId] ?? 0) + (float) $row->amount + (float) ($row->charges ?? 0);
+        }
+        $formEs = \App\Models\Export\ExportFormE::whereIn('id', array_keys($used))->get(['id', 'form_e_no'])->keyBy('id');
+
+        return collect($used)->map(fn ($amount, $formEId) => [
+            'key' => self::formEKey($piId, $formEId),
+            'form_e_id' => $formEId ?: null,
+            'form_e_no' => $formEs->has($formEId) ? ($formEs[$formEId]->form_e_no ?: 'Form-E #' . $formEId) : 'Without Form-E',
+            'total' => round($amount, 2),
+            'available' => round($amount, 2),
+        ])->values()->all();
     }
 
     private static function intimationSnapshot(PaymentIntimation $intimation): array
@@ -302,21 +463,22 @@ class ForwardBookingRealizationController extends Controller
             'eforms.*.payment_intimation_id' => ['required', 'integer', 'distinct'],
             'eforms.*.remarks' => ['nullable', 'string', 'max:255'],
             'lines' => ['required', 'array', 'min:1'],
-            'lines.*.payment_intimation_id' => ['required', 'integer'],
+            'lines.*.eform_key' => ['required', 'string', 'regex:/^\d+:\d+$/'],
             'lines.*.forward_booking_id' => ['required', 'string'],
             'lines.*.amount' => ['required', 'numeric', 'gt:0'],
             'lines.*.rate' => ['required', 'numeric', 'gt:0'],
             'lines.*.rate_detail' => ['nullable', 'string', 'max:255'],
             'lines.*.charges' => ['nullable', 'numeric', 'min:0'],
             'adjustments' => ['nullable', 'array'],
-            'adjustments.*.payment_intimation_id' => ['required', 'integer'],
+            'adjustments.*.eform_key' => ['required', 'string', 'regex:/^\d+:\d+$/'],
             'adjustments.*.bank_id' => ['required', 'integer'],
             'adjustments.*.amount' => ['required', 'numeric', 'gt:0'],
             'adjustments.*.detail' => ['nullable', 'string', 'max:255'],
         ], [
-            'eforms.required' => 'Select at least one E-Form.',
-            'lines.*.payment_intimation_id.required' => 'Select the E-Form on every exchange rate line.',
-            'lines.*.forward_booking_id.required' => 'Select a forward booking (or Self) on every exchange rate line.',
+            'eforms.required' => 'Select at least one Export Payment Intimation.',
+            'lines.*.eform_key.required' => 'Select the E-Form on every exchange rate line.',
+            'adjustments.*.eform_key.required' => 'Select the E-Form on every adjustment.',
+            'lines.*.forward_booking_id.required' => 'Select a forward booking (or Spot) on every exchange rate line.',
         ]);
 
         $date = $request->realization_date;
@@ -351,14 +513,21 @@ class ForwardBookingRealizationController extends Controller
         $bookingIds = $requestLines->pluck('forward_booking_id')->reject(fn ($id) => $id === self::SELF)->map(fn ($id) => (int) $id);
         $bookings = ForwardBooking::forCurrentCompany()->withTotals()->whereIn('id', $bookingIds)->get()->keyBy('id');
 
-        $lineRows = $requestLines->map(function ($row, $index) use ($eforms, $bookings, &$errors) {
+        // Form-Es of the selected intimations, by "piId:formEId".
+        $formEs = $eforms->flatMap(fn ($eform) => collect($eform['form_es'])->map(fn ($formE) => $formE + [
+            'payment_intimation_id' => $eform['payment_intimation_id'],
+            'reference' => $eform['reference'],
+        ]))->keyBy('key');
+
+        $lineRows = $requestLines->map(function ($row, $index) use ($eforms, $formEs, $bookings, &$errors) {
             $no = 'Line ' . ($index + 1);
-            $eform = $eforms->get((int) $row['payment_intimation_id']);
+            $formE = $formEs->get($row['eform_key']);
+            $eform = $formE ? $eforms->get($formE['payment_intimation_id']) : null;
             $isSelf = $row['forward_booking_id'] === self::SELF;
             $booking = $isSelf ? null : $bookings->get((int) $row['forward_booking_id']);
 
-            if (!$eform) {
-                $errors['lines'][] = "{$no}: select one of the E-Forms above.";
+            if (!$formE) {
+                $errors['lines'][] = "{$no}: select an E-Form of the payment intimations above.";
             }
             if (!$isSelf && !$booking) {
                 $errors['lines'][] = "{$no}: selected forward booking was not found.";
@@ -368,10 +537,13 @@ class ForwardBookingRealizationController extends Controller
             $needsCharges = $booking && $eform && (int) $booking->bank_id !== (int) $eform['bank_id'];
 
             return [
-                'payment_intimation_id' => (int) $row['payment_intimation_id'],
+                'eform_key' => $row['eform_key'],
+                'payment_intimation_id' => $formE['payment_intimation_id'] ?? null,
+                'export_form_e_id' => $formE['form_e_id'] ?? null,
                 'forward_booking_id' => $booking?->id,
                 'amount' => round((float) $row['amount'], 2),
-                'rate' => $row['rate'],
+                // A forward booking line always takes the booked rate; Spot keeps the typed one.
+                'rate' => $booking ? (float) $booking->rate : $row['rate'],
                 'rate_detail' => $row['rate_detail'] ?? null,
                 'charges' => $needsCharges && ($row['charges'] ?? '') !== '' && $row['charges'] !== null ? round((float) $row['charges'], 2) : null,
             ];
@@ -402,29 +574,55 @@ class ForwardBookingRealizationController extends Controller
             }
         }
 
-        // ---- Adjustments: against a selected E-Form, to an active bank account (currency = the E-Forms') ----
+        // ---- Adjustments: against a Form-E of the selected intimations, to an active bank account (currency = the E-Forms') ----
         $bankIds = ForwardBookingController::banks()->pluck('id')->all();
 
-        foreach ($adjustmentRows as $index => $row) {
-            if (!$eforms->has((int) $row['payment_intimation_id'])) {
-                $errors['adjustments'][] = 'Adjustment ' . ($index + 1) . ': select one of the E-Forms above.';
+        $adjustmentRows = $adjustmentRows->map(function ($row, $index) use ($formEs, $bankIds, &$errors) {
+            $formE = $formEs->get($row['eform_key']);
+
+            if (!$formE) {
+                $errors['adjustments'][] = 'Adjustment ' . ($index + 1) . ': select an E-Form of the payment intimations above.';
             }
             if (!in_array((int) $row['bank_id'], $bankIds, true)) {
                 $errors['adjustments'][] = 'Adjustment ' . ($index + 1) . ': select an active bank account.';
             }
-        }
 
-        // ---- Each E-Form: its lines (amount + charges) stay within what is left of it. Adjustments are only shown in the letter, never deducted ----
-        $usedByEform = $eforms->map(function ($eform, $piId) use ($lineRows) {
-            $lines = $lineRows->where('payment_intimation_id', $piId);
-
-            return round($lines->sum('amount') + $lines->sum('charges'), 2);
+            return [
+                'eform_key' => $row['eform_key'],
+                'payment_intimation_id' => $formE['payment_intimation_id'] ?? null,
+                'export_form_e_id' => $formE['form_e_id'] ?? null,
+                'bank_id' => (int) $row['bank_id'],
+                'amount' => round((float) $row['amount'], 2),
+                'detail' => $row['detail'] ?? null,
+            ];
         });
 
+        // ---- Each Form-E: lines (amount + Nostro) and adjustments together stay within what is left of it ----
+        $usedByFormE = $formEs->map(fn ($formE, $key) => round(
+            $lineRows->where('eform_key', $key)->sum(fn ($line) => $line['amount'] + (float) $line['charges'])
+            + $adjustmentRows->where('eform_key', $key)->sum('amount'),
+            2
+        ));
+
+        $overPiIds = [];
+        foreach ($formEs as $key => $formE) {
+            if ($usedByFormE[$key] > round($formE['available'], 2)) {
+                $overPiIds[] = $formE['payment_intimation_id'];
+                $errors['lines'][] = "{$formE['form_e_no']} (PI #{$formE['payment_intimation_id']}): exchange rate lines and adjustments "
+                    . number_format($usedByFormE[$key], 2) . ' are more than its remaining amount ' . number_format($formE['available'], 2) . " {$currency}.";
+            }
+        }
+
+        // ---- Each payment intimation: something is used, and its total stays within what is left of it ----
+        $usedByEform = $eforms->map(fn ($eform, $piId) => round(
+            $formEs->where('payment_intimation_id', $piId)->keys()->sum(fn ($key) => $usedByFormE[$key]),
+            2
+        ));
+
         foreach ($eforms as $piId => $eform) {
-            if ($usedByEform[$piId] <= 0) {
-                $errors['eforms'][] = "{$eform['reference']} (PI #{$piId}): nothing is converted against it. Remove it or add a line for it.";
-            } elseif ($usedByEform[$piId] > round($eform['available'], 2)) {
+            if ($lineRows->where('payment_intimation_id', $piId)->isEmpty()) {
+                $errors['eforms'][] = "{$eform['reference']} (PI #{$piId}): nothing is converted against it. Remove it or add an exchange rate line for it.";
+            } elseif (!in_array($piId, $overPiIds) && $usedByEform[$piId] > round($eform['available'], 2)) {
                 $errors['eforms'][] = "{$eform['reference']} (PI #{$piId}): " . number_format($usedByEform[$piId], 2)
                     . ' is more than its remaining amount ' . number_format($eform['available'], 2) . " {$currency}.";
             }
@@ -459,14 +657,10 @@ class ForwardBookingRealizationController extends Controller
                 'remarks' => $eform['remarks_input'],
             ])->values()->all());
 
-            $realization->lines()->createMany($lineRows->all());
+            $realization->lines()->createMany($lineRows->map(fn ($row) => collect($row)->except('eform_key')->all())->all());
 
-            $realization->adjustments()->createMany($adjustmentRows->map(fn ($row) => [
-                'payment_intimation_id' => (int) $row['payment_intimation_id'],
-                'bank_id' => (int) $row['bank_id'],
+            $realization->adjustments()->createMany($adjustmentRows->map(fn ($row) => collect($row)->except('eform_key')->all() + [
                 'currency' => $currency,
-                'amount' => $row['amount'],
-                'detail' => $row['detail'] ?? null,
             ])->all());
         });
 

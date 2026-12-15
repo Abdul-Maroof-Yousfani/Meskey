@@ -116,9 +116,16 @@ class ForwardBooking extends Model
         return $this->is_closed_out ? 0 : $this->remaining;
     }
 
+    /** Expiry date has passed (the booking can no longer be realized). */
+    public function getIsExpiredAttribute(): bool
+    {
+        return $this->expiry_date && $this->expiry_date->lt(today());
+    }
+
+    /** Close out: only after the expiry date, while a balance is still open. */
     public function getCanCloseOutAttribute(): bool
     {
-        return !$this->is_closed_out && (int) ($this->attributes['realization_count'] ?? $this->realizationLines()->count()) > 0 && $this->remaining > 0;
+        return !$this->is_closed_out && $this->is_expired && $this->remaining > 0;
     }
 
     public function getStatusLabelAttribute(): string

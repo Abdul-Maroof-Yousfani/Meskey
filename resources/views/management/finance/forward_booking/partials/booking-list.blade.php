@@ -1,0 +1,99 @@
+{{-- Booking list loaded by AJAX (ForwardBookingController@getList). --}}
+@php
+    $currencies = $bookings->pluck('currency')->unique();
+    $summary = [
+        'amount' => $bookings->sum(fn ($b) => (float) $b->amount),
+        'pending' => $bookings->sum(fn ($b) => $b->realization_pending),
+        'rv' => $bookings->sum(fn ($b) => $b->rv_total),
+        'difference' => $bookings->reject->is_closed_out->sum(fn ($b) => $b->remaining),
+    ];
+@endphp
+<table class="table table-hover m-0" id="fb-booking-table">
+    <thead>
+        <tr>
+            <th>Booking No.</th>
+            <th>Bank</th>
+            <th>Date</th>
+            <th class="text-right">Amount</th>
+            <th class="text-right" title="Realized, receipt voucher not yet made">Realized</th>
+            <th class="text-right" title="Realized and receipt voucher made">Received</th>
+            <th class="text-right" title="Booking amount - (Realized + Received)">Balance</th>
+            <th>Option / Expiry</th>
+            <th class="text-right">PKR Conversion Rate</th>
+            <th>Status</th>
+            <th class="text-center">Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @forelse ($bookings as $booking)
+            <tr>
+                <td class="text-nowrap">
+                    <strong>{{ $booking->booking_no }}</strong>
+                    @if ($booking->contract_no)
+                        <br><small class="text-muted">{{ $booking->contract_no }}</small>
+                    @endif
+                </td>
+                <td>{{ $booking->bank_label }}</td>
+                <td class="text-nowrap">{{ \Carbon\Carbon::parse($booking->booking_date)->format('d-M-Y') }}</td>
+                <td class="text-right text-nowrap">{{ number_format($booking->amount, 2) }} <small class="text-muted">{{ $booking->currency }}</small></td>
+                <td class="text-right">{{ number_format($booking->realization_pending, 2) }}</td>
+                <td class="text-right">{{ number_format($booking->rv_total, 2) }}</td>
+                <td class="text-right font-weight-bold {{ $booking->is_closed_out ? 'text-muted' : ($booking->remaining > 0 ? 'text-danger' : 'text-success') }}">
+                    {{ number_format($booking->remaining, 2) }}
+                    @if ($booking->is_closed_out)
+                        <br><small class="font-weight-normal" title="Closed out on {{ $booking->close_out_date->format('d-M-Y') }}">
+                            @ {{ number_format($booking->close_out_spot_rate, 2) }}
+                            <span class="{{ $booking->close_out_profit_loss >= 0 ? 'text-success' : 'text-danger' }}">
+                                {{ $booking->close_out_profit_loss >= 0 ? 'Gain' : 'Loss' }} PKR {{ number_format(abs($booking->close_out_profit_loss), 2) }}
+                            </span>
+                        </small>
+                    @endif
+                </td>
+                <td class="text-nowrap">
+                    {{ \Carbon\Carbon::parse($booking->option_date)->format('d-M-Y') }}
+                    <br><small class="text-muted">to {{ \Carbon\Carbon::parse($booking->expiry_date)->format('d-M-Y') }}</small>
+                </td>
+                <td class="text-right">{{ number_format($booking->rate, 2) }}</td>
+                <td><span class="badge {{ $booking->status_class }}">{{ $booking->status_label }}</span></td>
+                <td class="text-center text-nowrap">
+                    @unless ($booking->is_closed_out)
+                        <button type="button" class="btn btn-sm btn-warning" title="Edit booking"
+                            onclick="openModal(this, '{{ route('forward-booking.booking-modal', ['mode' => 'edit', 'id' => $booking->id]) }}', 'Edit Booking Form', false, '75%')"><i class="ft-edit"></i></button>
+                    @endunless
+                    <button type="button" class="btn btn-sm btn-primary" title="View booking &amp; print letter"
+                        onclick="openModal(this, '{{ route('forward-booking.show', $booking->id) }}', 'View Booking {{ $booking->booking_no }}', true, '75%')"><i class="ft-eye"></i></button>
+                    <a class="btn btn-sm btn-info" title="View realizations"
+                        href="{{ route('forward-booking.realization.index', ['booking_id' => $booking->id]) }}"
+                        onclick="loadPageContent('{{ route('forward-booking.realization.index', ['booking_id' => $booking->id]) }}'); return false;"><i class="ft-check-square"></i></a>
+                    @if ($booking->can_close_out)
+                        <button type="button" class="btn btn-sm btn-danger" title="Close out remaining {{ number_format($booking->remaining, 2) }} {{ $booking->currency }}"
+                            onclick="openModal(this, '{{ route('forward-booking.close-out-modal', ['id' => $booking->id]) }}', 'Close Out {{ $booking->booking_no }}', false, '70%')"><i class="ft-x-octagon mr-1"></i>Close Out</button>
+                    @endif
+                    @if ($booking->is_closed_out)
+                        <a class="btn btn-sm btn-secondary" target="_blank" title="Print close out letter"
+                            href="{{ route('forward-booking.close-out-letter', ['id' => $booking->id]) }}"><i class="ft-printer"></i></a>
+                    @endif
+                    @if ($booking->realization_count == 0)
+                        <button type="button" class="btn btn-sm btn-outline-danger" title="Delete booking"
+                            onclick="fbDelete('{{ route('forward-booking.destroy', $booking->id) }}')"><i class="ft-trash-2"></i></button>
+                    @endif
+                </td>
+            </tr>
+        @empty
+            <tr>
+                <td colspan="11" class="text-center text-muted py-4">No booking matches the filters.</td>
+            </tr>
+        @endforelse
+    </tbody>
+</table>
+
+<script>
+    // Summary cards show the bookings of this list; currency only when they all share one.
+    (function () {
+        var summary = @json($summary);
+        Object.keys(summary).forEach(function (key) {
+            $('.fb-stat-value[data-stat="' + key + '"]').text(Number(summary[key]).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        });
+        $('.fb-stat-currency').text(@json($currencies->count() === 1 ? $currencies->first() : ''));
+    })();
+</script>

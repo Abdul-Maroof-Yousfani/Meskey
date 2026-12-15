@@ -11,26 +11,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Close Out Letter - {{ $contractRef }}</title>
-    <style>
-        @page { size: A4; margin: 18mm 20mm; }
-        body { margin: 0; font-family: Arial, sans-serif; font-size: 15px; line-height: 1.6; color: #000; background: #fff; }
-        .print-bar { padding: 10px; text-align: center; background: #eef2f7; border-bottom: 1px solid #cbd5e1; margin-bottom: 20px; }
-        .print-btn { border: 0; background: #1d4ed8; color: #fff; padding: 8px 24px; font-weight: 700; cursor: pointer; font-size: 14px; }
-        .letter { max-width: 760px; margin: 0 auto; padding: 0 20px 40px; }
-        .letter-head { min-height: 90px; margin-bottom: 30px; }
-        .letter-head img { max-width: 170px; max-height: 110px; }
-        .letter-head .company-name { font-size: 22px; font-weight: 700; text-transform: uppercase; }
-        .meta { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 26px; }
-        .date { font-weight: 700; white-space: nowrap; }
-        .subject { font-weight: 700; margin: 0 0 22px; }
-        p { margin: 0 0 18px; text-align: justify; }
-        .signature { margin-top: 70px; }
-        .footer { margin-top: 60px; padding-top: 10px; border-top: 1px solid #000; font-size: 11px; line-height: 1.4; }
-        @media print {
-            .print-bar { display: none; }
-            .letter { padding: 0; }
-        }
-    </style>
+    @include('management.finance.forward_booking.partials.letter-styles')
 </head>
 <body>
     <div class="print-bar">

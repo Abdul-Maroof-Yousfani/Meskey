@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('forward-booking')->name('forward-booking.')->group(function () {
     // Booking Form
     Route::get('/', [ForwardBookingController::class, 'index'])->name('index');
+    Route::post('list', [ForwardBookingController::class, 'getList'])->name('list');
     Route::post('generate-booking-no', [ForwardBookingController::class, 'generateBookingNo'])->name('generate-booking-no');
     Route::get('booking-modal/{mode}/{id?}', [ForwardBookingController::class, 'modal'])->whereIn('mode', ['create', 'edit'])->name('booking-modal');
     Route::post('booking', [ForwardBookingController::class, 'store'])->name('store');
@@ -24,6 +25,7 @@ Route::prefix('forward-booking')->name('forward-booking.')->group(function () {
 
     // Booking Realization
     Route::get('realization', [ForwardBookingRealizationController::class, 'index'])->name('realization.index');
+    Route::post('realization/list', [ForwardBookingRealizationController::class, 'getList'])->name('realization.list');
     Route::get('realization-modal/{mode}/{id?}', [ForwardBookingRealizationController::class, 'modal'])->whereIn('mode', ['create', 'edit'])->name('realization-modal');
     Route::post('realization', [ForwardBookingRealizationController::class, 'store'])->name('realization.store');
     Route::put('realization/{id}', [ForwardBookingRealizationController::class, 'update'])->name('realization.update');
