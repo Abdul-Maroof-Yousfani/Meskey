@@ -10,31 +10,55 @@
         ? $deliveryOrders->sum(fn($do) => $do->delivery_order_data->sum('qty'))
         : ($loadingSlip->do_qty ?? 0);
 
-    // Left and right field of each row
-    $rows = [
-        ['Ticket #', $ticket->transaction_number ?? '', 'Date', $loadingSlip->created_at->format('d-M-Y h:i A')],
-        ['Party Name', $loadingSlip->customer ?? '', 'Truck No', $ticket->truck_number ?? ''],
-        ['Commodity', $loadingSlip->commodity ?? '', 'Driver Name', $ticket->driver_name ?? ''],
-        ['Brand', $loadingSlip->brand ?? $ticket->brand->name ?? '', 'Driver Contact', $ticket->contact_details ?? ''],
-        ['Location', $ticket->arrivalLocation->name ?? '', 'Gaala', $ticket->subArrivalLocation->name ?? ''],
-        ['First Weight', number_format($weighbridge->first_weight ?? 0), 'Second Weight', number_format($weighbridge->second_weight ?? 0)],
-        ['Tare Weight', '0', 'Net Weight', number_format($weighbridge->net_weight ?? 0)],
-        [$hasMultipleDos ? 'Total DO Qty' : 'DO Qty', number_format($doQty), 'Suggested Qty', number_format($ticket->qty ?? 0)],
-        ['Bag Type', 'P.P', 'Empty Bags', '0'],
-        ['Seal No', $loadingSlip->seal_no ?? '', 'Station', ''],
-        ['Broker Name', '', '', ''],
+    $leftFields = [
+        'Ticket #' => $ticket->transaction_number ?? '',
+        'Commodity' => $loadingSlip->commodity ?? '',
+        'Brand' => $loadingSlip->brand ?? $ticket->brand->name ?? '',
+        'Second Weight' => number_format($weighbridge->second_weight ?? 0),
+        'Location' => $ticket->arrivalLocation->name ?? '',
+        'Truck No' => $ticket->truck_number ?? '',
+        'Seal No' => $loadingSlip->seal_no ?? '',
+        'Empty Bags' => '0',
+        'Broker Name' => '',
+        'Bag Type' => 'P.P',
+    ];
+    $rightFields = [
+        'Date' => $loadingSlip->created_at->format('d-M-Y h:i A'),
+        'Driver Name' => $ticket->driver_name ?? '',
+        'Driver Contact' => $ticket->contact_details ?? '',
+        'First Weight' => number_format($weighbridge->first_weight ?? 0),
+        'Gaala' => $ticket->subArrivalLocation->name ?? '',
+        'Tare Weight' => '0',
+        'Net Weight' => number_format($weighbridge->net_weight ?? 0),
+        'Party Name' => $loadingSlip->customer ?? '',
+        ($hasMultipleDos ? 'Total DO Qty' : 'DO Qty') => number_format($doQty),
+        'Suggested Qty' => number_format($ticket->qty ?? 0),
+        'Station' => '',
     ];
 @endphp
 
-<div class="page">
-    @include('management.sales.print.header', ['logoText' => 'Original / Duplicate'])
+<div class="page slip">
+    @include('management.sales.print.header')
 
-    <div class="title">Loading Account (Local)</div>
+    <div class="slip-title-container">
+        <div class="slip-title">Loading Account (Local)</div>
+    </div>
 
-    @include('management.sales.print.details', ['rows' => $rows])
+    <div class="main-grid">
+        @foreach ([$leftFields, $rightFields] as $fields)
+            <div>
+                @foreach ($fields as $label => $value)
+                    <div class="field-group">
+                        <div class="field-label">{{ $label }}</div>
+                        <div class="field-value">{{ $value }}</div>
+                    </div>
+                @endforeach
+            </div>
+        @endforeach
+    </div>
 
     @if ($hasMultipleDos)
-        <table>
+        <table class="do-table">
             <tr>
                 <th>Delivery Order</th>
                 <th class="number">DO Qty</th>
@@ -52,10 +76,22 @@
         </table>
     @endif
 
-    @include('management.sales.print.details', [
-        'rows' => [
-            ['Stacks', $loadingSlip->no_of_bags ?? '', '', ''],
-            ['Total Stacks', '1', 'Total Bags', $loadingSlip->no_of_bags ?? ''],
-        ],
-    ])
+    <div class="stacks-section">
+        <div class="section-title">Stacks</div>
+        <div class="field-value">{{ $loadingSlip->no_of_bags ?? '' }}</div>
+    </div>
+
+    <div class="totals-grid">
+        <div>
+            <div class="field-group">
+                <div class="field-label">Total Stacks</div>
+                <div class="field-value">1</div>
+            </div>
+            <div class="field-group">
+                <div class="field-label">Total Bags</div>
+                <div class="field-value">{{ $loadingSlip->no_of_bags ?? '' }}</div>
+            </div>
+        </div>
+        <div></div>
+    </div>
 </div>

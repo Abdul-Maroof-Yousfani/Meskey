@@ -12,13 +12,10 @@
             margin: 10mm;
         }
 
-        * {
-            box-sizing: border-box;
-        }
-
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             margin: 0;
+            padding: 0;
             color: #000;
             font-size: 12px;
             line-height: 1.4;
@@ -27,9 +24,12 @@
         }
 
         .page {
+            width: 100%;
             max-width: 800px;
             margin: 0 auto;
-            padding: 15px;
+            padding: 10px;
+            box-sizing: border-box;
+            background: white;
             break-after: page;
         }
 
@@ -37,16 +37,15 @@
             break-after: auto;
         }
 
+        /* Company header */
         .header {
             display: flex;
-            align-items: center;
-            gap: 18px;
-            padding-bottom: 10px;
-            border-bottom: 2px solid #222;
+            align-items: flex-start;
+            margin-bottom: 5px;
         }
 
         .logo-container {
-            flex: 0 0 85px;
+            width: 80px;
             text-align: center;
         }
 
@@ -57,102 +56,162 @@
 
         .logo-text {
             font-size: 8px;
+            margin-top: 2px;
             font-weight: bold;
-            white-space: nowrap;
         }
 
         .company-info {
-            font-size: 10px;
+            flex-grow: 1;
+            padding-left: 15px;
         }
 
-        .title {
-            margin: 12px 0;
-            text-align: center;
-            font-size: 16px;
-            font-weight: bold;
-            letter-spacing: 0.5px;
-        }
-
-        .title-bar {
+        .info-row {
             display: flex;
-            align-items: center;
-            justify-content: space-between;
+            margin-bottom: 2px;
         }
 
-        .title-bar > * {
-            flex: 1;
-        }
-
-        .copy-name span {
-            display: inline-block;
-            border: 2px solid #222;
-            padding: 3px 14px;
-            font-size: 13px;
+        .info-label {
             font-weight: bold;
+            text-decoration: underline;
+            min-width: 80px;
+            font-size: 9px;
         }
 
+        .info-content {
+            font-size: 9px;
+            padding-left: 5px;
+        }
+
+        .contact-details {
+            font-size: 8.5px;
+            margin-top: 5px;
+            border-top: 1px solid #000;
+            padding-top: 2px;
+        }
+
+        /* Gate pass */
         .iso-code {
             text-align: right;
+            font-weight: bold;
             font-size: 11px;
+            margin-top: -10px;
+        }
+
+        .pass-title-section {
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .pass-title {
+            font-size: 18px;
+            font-weight: bold;
+            text-decoration: underline;
+            text-transform: uppercase;
+        }
+
+        .pass-subtitle {
+            font-size: 14px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 40px;
+            margin-top: 30px;
+        }
+
+        .field-row {
+            display: flex;
+            margin-bottom: 12px;
+            align-items: baseline;
+        }
+
+        .field-row .field-label {
+            font-weight: bold;
+            min-width: 120px;
+        }
+
+        .field-row .field-value {
+            flex-grow: 1;
+        }
+
+        /* Loading slip */
+        .slip {
+            font-size: 11px;
+            line-height: normal;
+        }
+
+        .slip-title-container {
+            text-align: right;
+            margin-top: -15px;
+        }
+
+        .slip-title {
+            display: inline-block;
+            border: 1px solid #000;
+            padding: 3px 15px;
+            font-weight: bold;
+            font-size: 11px;
+            background-color: #fff;
+        }
+
+        .main-grid,
+        .totals-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 10px;
+        }
+
+        .field-group {
+            display: flex;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .field-group .field-label {
+            min-width: 90px;
             font-weight: bold;
         }
 
-        table {
+        .slip .field-value {
+            flex-grow: 1;
+            border: 1px solid #ccc;
+            padding: 3px 8px;
+            min-height: 14px;
+            background-color: #fff;
+        }
+
+        .stacks-section {
+            margin-top: 20px;
+        }
+
+        .section-title {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .do-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 14px;
+            margin-top: 15px;
         }
 
-        th,
-        td {
-            border: 1px solid #999;
-            padding: 6px 9px;
+        .do-table th,
+        .do-table td {
+            border: 1px solid #ccc;
+            padding: 3px 8px;
             text-align: left;
-            overflow-wrap: anywhere;
         }
 
-        th {
-            background: #f0f0f0;
-            font-weight: 600;
-        }
-
-        tr {
-            break-inside: avoid;
-        }
-
-        .details {
-            table-layout: fixed;
-        }
-
-        .details th {
-            width: 16%;
-        }
-
-        .details td {
-            width: 34%;
-        }
-
-        .number {
+        .do-table .number {
             text-align: right;
         }
 
-        .total td {
+        .do-table .total td {
             font-weight: bold;
-            background: #f0f0f0;
-        }
-
-        .signatures {
-            table-layout: fixed;
-            margin-top: 24px;
-            break-inside: avoid;
-        }
-
-        .signatures th {
-            text-align: center;
-        }
-
-        .signatures td {
-            height: 60px;
         }
 
         .print-btn {
@@ -165,6 +224,20 @@
             border: none;
             border-radius: 4px;
             cursor: pointer;
+            z-index: 1000;
+        }
+
+        @media screen and (max-width: 767.98px) {
+            .main-content {
+                grid-template-columns: 1fr;
+                gap: 0;
+                margin-top: 15px;
+            }
+
+            .field-row .field-value {
+                min-width: 0;
+                word-break: break-word;
+            }
         }
 
         @media print {
