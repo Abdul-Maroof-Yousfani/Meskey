@@ -346,7 +346,10 @@ class InnersamplingController extends Controller
      */
     public function edit($id)
     {
-        $samplingRequests = ArrivalSamplingRequest::where('sampling_type', 'inner')->get();
+        // Only id + ticket unique_no needed for the dropdown; eager load to avoid N+1 / memory exhaustion
+        $samplingRequests = ArrivalSamplingRequest::where('sampling_type', 'inner')
+            ->with('arrivalTicket:id,unique_no')
+            ->get(['id', 'arrival_ticket_id']);
         $products = Product::all();
 
         $arrivalSamplingRequest = ArrivalSamplingRequest::findOrFail($id);
