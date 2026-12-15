@@ -67,6 +67,15 @@ class DeliveryChallan extends Model
         return 'arrival_id';
     }
 
+    /** A DC of a Sale Order the user sees (through its DOs) is visible too, whoever created the DC. */
+    protected function orVisibleThrough($query, $user): void
+    {
+        $query->orWhereHas('delivery_order', fn($q) => $q->whereIn(
+            'delivery_order.so_id',
+            SalesOrder::visibleToUser($user)->select('sales_orders.id')
+        ));
+    }
+
     protected static function booted()
     {
         static::creating(function ($model) {

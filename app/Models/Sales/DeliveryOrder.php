@@ -78,6 +78,12 @@ class DeliveryOrder extends Model
         return 'arrival_location_id';
     }
 
+    /** A DO of a Sale Order the user sees is visible too, whoever created the DO. */
+    protected function orVisibleThrough($query, $user): void
+    {
+        $query->orWhereIn($this->qualifyColumn('so_id'), SalesOrder::visibleToUser($user)->select('sales_orders.id'));
+    }
+
     /**
      * Model display name for audit logging.
      */
