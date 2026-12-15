@@ -353,7 +353,9 @@ class ArrivalTicket extends Model
             return ['Second Weighbridge', 'current'];
         }
         if ($this->first_weighbridge_status === 'completed') {
-            return in_array($this->second_qc_status, ['pending', 'resampling']) || $this->has_open_inner_sampling
+            // The list loads has_open_inner_sampling; an auto-approved inner QC leaves second_qc_status stale
+            $innerOpen = $this->has_open_inner_sampling ?? in_array($this->second_qc_status, ['pending', 'resampling']);
+            return $innerOpen
                 ? ['Inner QC', 'current']
                 : ['Arrival Approval', 'current'];
         }

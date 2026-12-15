@@ -120,7 +120,12 @@ class TicketController extends Controller
             ->whereIn('location_id', getUserCurrentCompanyLocations())
             // Stage column: an open inner sampling means the truck is at Inner QC
             ->withExists(['arrivalSamplingRequests as has_open_inner_sampling' => function ($q) {
-                $q->where('sampling_type', 'inner')->whereIn('approved_status', ['pending', 'resampling']);
+                // A resampling request stays "resampling" after its new sample is made: only count it until then
+                $q->where('sampling_type', 'inner')->where(function ($s) {
+                    $s->where('approved_status', 'pending')
+                        ->orWhere(fn($r) => $r->where('approved_status', 'resampling')
+                            ->where(fn($m) => $m->whereNull('is_resampling_made')->orWhere('is_resampling_made', '!=', 'yes')));
+                });
             }])
             ->latest()
             ->paginate($request->get('per_page', 25));
@@ -963,6 +968,8 @@ class TicketController extends Controller
         $freight = $ticket->freight;
         $slip = $ticket->arrivalSlip;
         $approval = $ticket->document_approval_status;
+        // Latest inner request decides: an auto-approved inner QC does not update the ticket's second_qc_status
+        $innerStatus = $lastInner?->approved_status ?? $ticket->second_qc_status;
 
         $stages = [
             [
@@ -999,11 +1006,11 @@ class TicketController extends Controller
             ],
             [
                 'title' => 'Inner QC', 'icon' => 'ft-layers',
-                'done' => $ticket->second_qc_status === 'approved',
-                'rejected' => $ticket->second_qc_status === 'rejected',
+                'done' => $innerStatus === 'approved',
+                'rejected' => $innerStatus === 'rejected',
                 'optional' => true,
-                'untouched' => !$ticket->second_qc_status && $inner->isEmpty(),
-                'status' => $ticket->second_qc_status,
+                'untouched' => !$innerStatus && $inner->isEmpty(),
+                'status' => $innerStatus,
                 'time' => $sampleTime($lastInner), 'by' => $userName($lastInner?->approvedByUser),
                 'details' => ['Samples' => $inner->count() ?: null],
             ],
@@ -1061,8 +1068,9 @@ class TicketController extends Controller
                 $s['state'] = 'done';
             } elseif (!empty($s['rejected'])) {
                 $s['state'] = 'rejected';
-                // Rejected but the ticket moved on (e.g. inner QC then half approved): not the current stage
-                if ($i >= $lastDone) {
+                // Rejected but the ticket moved on (e.g. inner QC then half approved): not the current stage.
+                // A rejected inner QC never stops the truck: it goes on to a half approval.
+                if ($i >= $lastDone && empty($s['optional'])) {
                     $currentIndex = $currentIndex ?? $i;
                     $blockedAt = $blockedAt ?? $i;
                 }
