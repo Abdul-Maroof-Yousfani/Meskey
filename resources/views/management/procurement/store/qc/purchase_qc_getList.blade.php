@@ -9,8 +9,8 @@
             <th style="width: 90px; min-width: 90px;">Qty</th>
             <th style="width: 90px; min-width: 90px;">Rate</th>
             <th style="width: 100px; min-width: 100px;">Total Amount</th>
-            <th style="width: 110px; min-width: 110px;">QC</th>
             <th style="width: 110px; min-width: 110px;">QC Status</th>
+            <th style="width: 110px; min-width: 110px;">Action</th>
         </tr>
     </thead>
     <tbody>
@@ -122,7 +122,26 @@
                                 </p>
                             </td>
 
-                            {{-- QC Actions --}}
+                            {{-- QC Status --}}
+                            <td>
+                                <p class="m-0 text-right">
+                                    @if($itemGroup["qc_status"] == 'pending')
+                                        <span class="badge badge-warning">Pending</span>
+                                    @elseif($itemGroup["qc_status"] == 'reverted')
+                                        <span class="badge badge-info">Reverted</span>
+                                    @elseif($itemGroup["qc_status"] == 'approved')
+                                        <span class="badge badge-success">Approved</span>
+                                    @elseif($itemGroup["qc_status"] == 'rejected')
+                                        <span class="badge badge-danger">Rejected</span>
+                                    @elseif(is_null($itemGroup["qc_status"]))
+                                        <span class="badge badge-secondary">Not Created</span>
+                                    @else
+                                        <span class="badge badge-secondary">{{ ucwords($itemGroup["qc_status"]) }}</span>
+                                    @endif
+                                </p>
+                            </td>
+
+                            {{-- Action: GRN banane wala ya QC approver hi QC create / edit kar sakta hai --}}
                             <td>
                                 @if($requestGroup['created_by_id'] == auth()->user()->id || $requestGroup["canApprove"])
                                     @if($itemGroup["qc_status"] != 'approved' && $itemGroup["qc_status"] != 'rejected')
@@ -132,26 +151,15 @@
                                             <button onclick="editQc('{{ $itemGroup['item_data']->id }}', '{{ $itemGroup['item_data']->id }}')" style="width: 100px;" type="button" class="btn btn-warning btn-sm createQc">Edit QC</button>
                                         @endif
                                     @else
-                                        <button style="width: 100px;" type="button" class="btn btn-warning btn-sm createQc" disabled>Edit QC</button>
+                                        <button style="width: 100px;" type="button" class="btn btn-secondary btn-sm" disabled
+                                            title="QC is {{ $itemGroup['qc_status'] }}, it can no longer be edited">
+                                            <i class="ft-lock"></i> Locked
+                                        </button>
                                     @endif
                                 @else
-                                    <button style="width: 100px;" type="button" class="btn btn-secondary" disabled>Edit QC</button>
+                                    {{-- Na GRN banaya na approver: koi button nahi --}}
+                                    <span class="text-muted">-</span>
                                 @endif
-                            </td>
-
-                            {{-- QC Status --}}
-                            <td>
-                                <p class="m-0 text-right">
-                                    @if($itemGroup["qc_status"] == 'pending')
-                                        <span class="badge badge-warning">Pending</span>
-                                    @elseif($itemGroup["qc_status"] == 'approved')
-                                        <span class="badge badge-success">Approved</span>
-                                    @elseif($itemGroup["qc_status"] == 'rejected')
-                                        <span class="badge badge-danger">Rejected</span>
-                                    @else
-                                        <span class="badge badge-info">Not Created</span>
-                                    @endif
-                                </p>
                             </td>
                         </tr>
                         @php $isFirstRequestRow = false; @endphp
