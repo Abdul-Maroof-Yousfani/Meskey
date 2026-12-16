@@ -81,10 +81,6 @@
                     @endif
                     <a class="btn btn-sm btn-info" title="Print realization letter" target="_blank"
                         href="{{ route('forward-booking.realization-letter', ['id' => $realization->id]) }}"><i class="ft-printer"></i></a>
-                    @if ($realization->is_editable)
-                        <button type="button" class="btn btn-sm btn-outline-danger" title="Delete realization"
-                            onclick="fbDelete('{{ route('forward-booking.realization.destroy', $realization->id) }}')"><i class="ft-trash-2"></i></button>
-                    @endif
                 </td>
             </tr>
         @empty
