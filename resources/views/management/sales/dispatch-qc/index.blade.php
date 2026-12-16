@@ -23,17 +23,23 @@
                 <div class="col-12">
                     <div class="card">
                         <div class="card-header">
-                            <form id="filterForm" class="form" data-filter-sheet>
+                            {{-- data-filter-apply: filter applies only on Search button (desktop) / Show results (mobile) --}}
+                            <form id="filterForm" class="form" data-filter-sheet data-filter-apply>
                                 <div class="row ">
                                     <div class="col-md-12 my-1 ">
-                                        <div class="row justify-content-end text-right">
-                                            <div class="col-md-2">
-                                                <label for="customers" class="form-label">Search</label>
+                                        <div class="row justify-content-end align-items-end text-right">
+                                            <div class="col-md-2 text-left">
+                                                <label for="search" class="form-label">Search</label>
                                                 <input type="hidden" name="page" value="{{ request('page', 1) }}">
                                                 <input type="hidden" name="per_page" value="{{ request('per_page', 25) }}">
                                                 <input type="text" class="form-control" id="search"
                                                     placeholder="Search here" name="search"
                                                     value="{{ request('search', '') }}">
+                                            </div>
+                                            <div class="col-auto pl-0 hide-mobile">
+                                                <button type="submit" class="btn btn-primary mb-0" title="Apply filters">
+                                                    <i class="ft-search mr-1"></i> Search
+                                                </button>
                                             </div>
                                         </div>
                                     </div>
@@ -68,7 +74,15 @@
 @section('script')
     <script>
         $(document).ready(function () {
-            filterationCommon(`{{ route('sales.get.dispatch-qc') }}`)
+            // Filter only on Search button / Show results / Enter (not while typing)
+            const runDqcFilter = filterationCommon_withbtn(`{{ route('sales.get.dispatch-qc') }}`);
+            window.filterRunners = window.filterRunners || {};
+            window.filterRunners.filterForm = runDqcFilter; // list refresh after create / edit
+            $('#filterForm').on('submit', function (e) {
+                e.preventDefault();
+                runDqcFilter();
+            });
+            runDqcFilter(true); // first load: page from URL
         });
     </script>
 @endsection
