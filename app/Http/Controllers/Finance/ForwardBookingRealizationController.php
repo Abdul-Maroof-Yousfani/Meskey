@@ -81,10 +81,9 @@ class ForwardBookingRealizationController extends Controller
                 return false;
             }
 
-            // "100000" finds 100,000.00 and "280" finds 280.00.
+            // Each number with its condition: = (exact), <, <=, >, >= or between (AmountFilter).
             foreach ($numbers as $field => $value) {
-                $wanted = str_replace(',', '', trim((string) $request->input($field)));
-                if ($wanted !== '' && !str_contains(number_format($value($realization), 2, '.', ''), $wanted)) {
+                if (!\App\Support\AmountFilter::matches($request, $field, $value($realization), $field === 'rate' ? 4 : 2)) {
                     return false;
                 }
             }

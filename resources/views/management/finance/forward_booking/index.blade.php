@@ -102,8 +102,7 @@
                                         'rate' => 'PKR Conversion Rate',
                                     ] as $field => $label)
                                         <div class="col-6 col-md-3 col-lg-2 mb-1">
-                                            <label for="fb-{{ $field }}" class="form-label">{{ $label }}</label>
-                                            <input type="text" inputmode="decimal" class="form-control" id="fb-{{ $field }}" name="{{ $field }}" placeholder="e.g. 100000">
+                                            @include('management.layouts.partials.amount-filter', ['name' => $field, 'label' => $label, 'id' => 'fb-' . $field, 'placeholder' => $field === 'rate' ? 'e.g. 280' : 'e.g. 100000'])
                                         </div>
                                     @endforeach
                                     <div class="col-6 col-md-3 col-lg-2 mb-1">
