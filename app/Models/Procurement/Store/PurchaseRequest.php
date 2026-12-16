@@ -168,7 +168,7 @@ class PurchaseRequest extends Model
         if (isset($this->am_change_made) && $this->am_change_made == 0 && !$hasPendingItems) return false;
 
         $userRoleIds = $user->roles->pluck('id')->toArray();
-        $requiredRoles = $module->roles->pluck('role_id')->toArray();
+        $requiredRoles = $this->getApproverRoleIds($module);
 
         if (empty(array_intersect($userRoleIds, $requiredRoles))) return false;
 

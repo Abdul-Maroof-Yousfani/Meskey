@@ -154,6 +154,31 @@ trait HasApproval
         return array_values(array_unique(array_filter($userRoleIds)));
     }
 
+    /**
+     * Roles allowed to act on this record: the module's current roles plus the roles
+     * saved on the record's current approval rows, so approvers removed from the module
+     * can still act on records created while they were assigned.
+     */
+    public function getApproverRoleIds($module = null): array
+    {
+        $module = $module ?: $this->getApprovalModule();
+        if (!$module) {
+            return [];
+        }
+
+        $moduleRoleIds = $module->roles->pluck('role_id')->toArray();
+
+        $rowRoleIds = $this->exists
+            ? $this->approvalRows()
+                ->where('module_id', $module->id)
+                ->where('approval_cycle', $this->getCurrentApprovalCycle())
+                ->pluck('role_id')
+                ->toArray()
+            : [];
+
+        return array_values(array_unique(array_filter(array_merge($moduleRoleIds, $rowRoleIds))));
+    }
+
     public function getMatchingApprovalRow($user = null, $module = null, $currentCycle = null)
     {
         $user = $user ?: Auth::user();
@@ -225,7 +250,7 @@ trait HasApproval
             return false;
         }
         $userRoleIds = $this->getUserRoleIdsForApproval($user);
-        $requiredRoles = $module->roles->pluck('role_id')->toArray();
+        $requiredRoles = $this->getApproverRoleIds($module);
 
 
         if (empty(array_intersect($userRoleIds, $requiredRoles
@@ -251,7 +276,7 @@ trait HasApproval
             return false;
         }
         $userRoleIds = $this->getUserRoleIdsForApproval($user);
-        $requiredRoles = $module->roles->pluck('role_id')->toArray();
+        $requiredRoles = $this->getApproverRoleIds($module);
 
 
         if (empty(array_intersect($userRoleIds, $requiredRoles

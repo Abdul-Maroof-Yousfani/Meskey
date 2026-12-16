@@ -55,8 +55,21 @@ trait VisibleToSalesFamily
             ->filter()
             ->unique();
 
-        return $query->where(function ($q) use ($familyUserIds, $user) {
+        $module = $this->getApprovalModule();
+        $roleIds = $this->getUserRoleIdsForApproval($user);
+
+        return $query->where(function ($q) use ($familyUserIds, $user, $module, $roleIds) {
             $q->whereIn($this->qualifyColumn($this->creatorColumn()), $familyUserIds);
+
+            // Records still waiting on the user's role (e.g. assigned before the role was removed from the module)
+            if ($module && !empty($roleIds)) {
+                $q->orWhereHas('approvalRows', function ($r) use ($module, $roleIds) {
+                    $r->where('module_id', $module->id)
+                        ->whereIn('role_id', $roleIds)
+                        ->where('status', 'pending');
+                });
+            }
+
             $this->orVisibleThrough($q, $user);
         });
     }

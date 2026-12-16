@@ -173,7 +173,7 @@ class PurchaseOrder extends Model
 
         $requiredRoles = [];
         if ($module->roles) {
-            $requiredRoles = $module->roles->pluck('role_id')->toArray();
+            $requiredRoles = $this->getApproverRoleIds($module);
         }
 
         // Check if user has the required role
