@@ -113,20 +113,29 @@ class SaleOrderController extends Controller
     public function index()
     {
         abort_if(!canAccess('sale-order-list') && !auth()->user()->can('sale-order-list') && !auth()->user()->can('headoffice-saleorder-approval'), 403);
-        $customerIds = SalesOrder::visibleToUser()->distinct()->pluck('customer_id')->filter();
+        // Build the visibility scope once (it runs user queries); clone it per use
+        $visibleSo = SalesOrder::visibleToUser();
+
+        // Visible SO ids as a subquery: never loads all SO ids into PHP memory
+        $visibleSoIds = (clone $visibleSo)->select('sales_orders.id');
+
+        // Cached master models (Customer / Product / CompanyLocation) get a plain id list,
+        // so their query cache key changes when the list changes (a subquery would serve stale data)
+        $customerIds = (clone $visibleSo)->whereNotNull('customer_id')->distinct()->pluck('customer_id');
         $customers = Customer::whereIn('id', $customerIds)->get();
 
-        $soIds = SalesOrder::visibleToUser()->pluck('id');
-        $itemIds = \App\Models\Sales\SalesOrderData::whereIn('sale_order_id', $soIds)->distinct()->pluck('item_id')->filter();
+        $itemIds = \App\Models\Sales\SalesOrderData::whereIn('sale_order_id', $visibleSoIds)
+            ->whereNotNull('item_id')->distinct()->pluck('item_id');
         $items = Product::whereIn('id', $itemIds)->get();
 
         $locationIds = \App\Models\Procurement\Store\Location::where('locationable_type', SalesOrder::class)
-            ->whereIn('locationable_id', $soIds)
-            ->distinct()->pluck('location_id')->filter();
+            ->whereIn('locationable_id', $visibleSoIds)
+            ->whereNotNull('location_id')->distinct()->pluck('location_id');
         $companyLocations = CompanyLocation::whereIn('id', $locationIds)->get();
 
-        $inquiryIds = SalesOrder::visibleToUser()->distinct()->pluck('inquiry_id')->filter();
-        $saleInquiries = SalesInquiry::whereIn('id', $inquiryIds)->select('id', 'inquiry_no')->get();
+        // SalesInquiry is not cached, so a subquery is safe (one query instead of two)
+        $saleInquiries = SalesInquiry::whereIn('id', (clone $visibleSo)->whereNotNull('inquiry_id')->select('inquiry_id'))
+            ->select('id', 'inquiry_no')->get();
 
         return view('management.sales.orders.index', compact('customers', 'items', 'companyLocations', 'saleInquiries'));
     }
@@ -181,7 +190,8 @@ class SaleOrderController extends Controller
 
         $payment_terms = PaymentTerm::all();
         $customers = Customer::where("type", "local")->get();
-        $inquiries = SalesInquiry::all();
+        // Dropdown only needs id + inquiry_no (SalesInquiry is not cached and keeps growing)
+        $inquiries = SalesInquiry::select('id', 'inquiry_no')->get();
         $items = Product::all();
         $pay_types = PayType::select('id', 'name')->where('status', 'active')->get();
         $bag_types = BagType::select('id', 'name')->where('status', 1)->get();
@@ -216,26 +226,18 @@ class SaleOrderController extends Controller
         if (!$sale_order) {
             abort(403, 'Unauthorized access to this Sale Order.');
         }
-        $payment_terms = PaymentTerm::all();
-        $customers = Customer::where("type", "local")->get();
-        $inquiries = SalesInquiry::all();
+        // Inquiry dropdown is disabled on view: only this SO's inquiry is needed
+        $inquiries = $sale_order->inquiry_id
+            ? SalesInquiry::select('id', 'inquiry_no')->where('id', $sale_order->inquiry_id)->get()
+            : collect();
         $items = Product::all();
         $arrivalLocations = ArrivalLocation::with("companyLocation")->select('id', 'name', 'company_location_id')->where('status', 'active')->get();
         $arrivalSubLocations = ArrivalSubLocation::with("arrivalLocation")->select('id', 'name', 'arrival_location_id')->where('status', 'active')->get();
 
-        $packings = BagPacking::all()->filter(function ($packing) {
-            return preg_match('/\d+/', $packing->name);
-        })->map(function ($packing) {
-            preg_match('/\d+/', $packing->name, $matches);
-            return $matches[0];
-        })->unique()->sort()->values();
-
-        $brokers = Broker::where('status', 'active')
-            ->where('is_for_sales', 1)
-            ->get();
+        // payment_terms / customers / packings / brokers removed: view.blade.php does not use them
         $latestLog = $sale_order->approvalLogs()->with(['user', 'role'])->latest()->first();
 
-        return view('management.sales.orders.view', compact('payment_terms', 'customers', 'inquiries', 'items', 'sale_order', 'arrivalLocations', 'arrivalSubLocations', 'packings', 'brokers', 'latestLog'));
+        return view('management.sales.orders.view', compact('inquiries', 'items', 'sale_order', 'arrivalLocations', 'arrivalSubLocations', 'latestLog'));
     }
 
     public function getDoStats(Request $request, int $id)
@@ -1022,7 +1024,9 @@ class SaleOrderController extends Controller
     public function getList(Request $request)
     {
         abort_if(!canAccess('sale-order-list') && !auth()->user()->can('sale-order-list') && !auth()->user()->can('headoffice-saleorder-approval'), 403);
-        $perPage = $request->get('per_page', 25);
+        // Cap rows per page at 500; invalid / zero / negative falls back to 25
+        $perPage = (int) $request->get('per_page', 25);
+        $perPage = $perPage > 0 ? min($perPage, 500) : 25;
 
         // Eager load the inquiry + all its items + related product
         $SalesOrders = SalesOrder::visibleToUser()
@@ -1122,6 +1126,9 @@ class SaleOrderController extends Controller
                 }
             }
 
+            // One cache read per row: Cache::has() is just get() !== null, so no separate has() call
+            $pendingAmendment = $SaleOrder->getPendingDeliveryDateAmendment();
+
             $groupedData[] = [
                 'sale_order' => $SaleOrder,
                 'so_no' => $so_no,
@@ -1139,8 +1146,8 @@ class SaleOrderController extends Controller
                 'is_closed' => $SaleOrder->isClosed(),
                 'is_bardana' => (bool) $SaleOrder->is_bardana,
                 'so_approval_stage' => $SaleOrder->so_approval_stage ?? 'stage_1_pending',
-                'has_pending_amendment' => $SaleOrder->hasPendingDeliveryDateAmendment(),
-                'pending_amendment' => $SaleOrder->getPendingDeliveryDateAmendment(),
+                'has_pending_amendment' => $pendingAmendment !== null,
+                'pending_amendment' => $pendingAmendment,
             ];
         }
 
