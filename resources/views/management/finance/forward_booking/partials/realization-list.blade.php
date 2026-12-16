@@ -13,6 +13,7 @@
     <thead>
         <tr>
             <th>Date</th>
+            <th>Currency</th>
             <th>E-Form / Advance Payment Detail</th>
             <th>Forward Booking</th>
             <th class="text-right">Received</th>
@@ -22,7 +23,7 @@
             <th class="text-right" title="Average of the exchange rate lines">Rate</th>
             <th class="text-right">PKR Value</th>
             <th>Receipt Voucher</th>
-            <th class="text-center">Actions</th>
+            <th class="text-center no-export">Actions</th>
         </tr>
     </thead>
     <tbody>
@@ -31,10 +32,8 @@
                 $currency = $realization->currency ?: $realization->eforms->first()?->currency;
             @endphp
             <tr>
-                <td class="text-nowrap">
-                    <strong>{{ $realization->realization_date->format('d-M-Y') }}</strong>
-                    <br><small class="text-muted">{{ $currency }}</small>
-                </td>
+                <td class="text-nowrap"><strong>{{ $realization->realization_date->format('d-M-Y') }}</strong></td>
+                <td>{{ $currency }}</td>
                 <td>
                     @foreach ($realization->eforms as $eform)
                         <div class="{{ $loop->last ? '' : 'mb-1' }}">
@@ -72,7 +71,7 @@
                         <span class="badge badge-light border">RV pending</span>
                     @endif
                 </td>
-                <td class="text-center text-nowrap">
+                <td class="text-center text-nowrap no-export">
                     <button type="button" class="btn btn-sm btn-primary" title="View realization &amp; print letter"
                         onclick="openModal(this, '{{ route('forward-booking.realization.show', $realization->id) }}', 'View Realization {{ $realization->realization_date->format('d-M-Y') }}', true, '80%')"><i class="ft-eye"></i></button>
                     @if ($realization->is_editable)
@@ -80,12 +79,13 @@
                             onclick="openModal(this, '{{ route('forward-booking.realization-modal', ['mode' => 'edit', 'id' => $realization->id]) }}', 'Edit Booking Realization', false, '90%')"><i class="ft-edit"></i></button>
                     @endif
                     <a class="btn btn-sm btn-info" title="Print realization letter" target="_blank"
-                        href="{{ route('forward-booking.realization-letter', ['id' => $realization->id]) }}"><i class="ft-printer"></i></a>
+                        href="{{ route('forward-booking.realization-letter', ['id' => $realization->id]) }}"
+                        onclick="fbPrintLetter(this.href, 'Realization Letter'); return false;"><i class="ft-printer"></i></a>
                 </td>
             </tr>
         @empty
             <tr>
-                <td colspan="11" class="text-center text-muted py-4">No realization matches the filters.</td>
+                <td colspan="12" class="text-center text-muted py-4">No realization matches the filters.</td>
             </tr>
         @endforelse
     </tbody>

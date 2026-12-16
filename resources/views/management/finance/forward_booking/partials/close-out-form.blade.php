@@ -136,7 +136,7 @@
                 remarks: $('#fb-close-out-remarks').val()
             });
 
-            window.open($form.data('letter-url') + '?' + query, '_blank');
+            fbPrintLetter($form.data('letter-url') + '?' + query, 'Close Out Letter');
         });
     })();
 </script>

@@ -18,6 +18,10 @@
                         class="btn btn-outline-primary mr-1">
                         <i class="ft-file-text mr-1"></i> Booking Form
                     </a>
+                    <button type="button" class="btn btn-outline-success mr-1" title="Export the filtered list to Excel"
+                        onclick="exportToExcel('fb-real-table', 'Booking_Realization_' + moment().format('YYYY-MM-DD'))">
+                        <i class="ft-download mr-1"></i> Export Excel
+                    </button>
                     <button type="button" class="btn btn-success"
                         onclick="openModal(this, '{{ route('forward-booking.realization-modal', ['mode' => 'create']) }}?booking_id=' + (($('#fb-real-booking').val() || 'all') === 'all' ? '' : $('#fb-real-booking').val()), 'Add Booking Realization', false, '90%')">
                         <i class="ft-plus mr-1"></i> Add Realization

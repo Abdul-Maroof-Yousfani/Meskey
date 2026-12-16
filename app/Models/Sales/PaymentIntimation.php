@@ -119,7 +119,11 @@ class PaymentIntimation extends Model
      */
     public function exportCurrencies()
     {
-        return $this->formEs->map(fn ($formE) => $formE->exportOrder?->currency)->filter()->unique('id')->values();
+        $fromFormEs = $this->formEs->toBase()->map(fn ($formE) => $formE->exportOrder?->currency);
+        // "Other" deposits (no Form-E) carry their own currency
+        $fromOther = $this->deposits->toBase()->whereNull('export_form_e_id')->map(fn ($deposit) => $deposit->currency);
+
+        return $fromFormEs->merge($fromOther)->filter()->unique('id')->values();
     }
 
     /** "USD" (ya kai hon to "USD, EUR"), na ho to null */

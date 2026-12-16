@@ -14,6 +14,7 @@
             <th>Booking No.</th>
             <th>Bank</th>
             <th>Date</th>
+            <th>Currency</th>
             <th class="text-right">Amount</th>
             <th class="text-right" title="Realized, receipt voucher not yet made">Realized</th>
             <th class="text-right" title="Realized and receipt voucher made">Received</th>
@@ -21,7 +22,7 @@
             <th>Option / Expiry</th>
             <th class="text-right">PKR Conversion Rate</th>
             <th>Status</th>
-            <th class="text-center">Actions</th>
+            <th class="text-center no-export">Actions</th>
         </tr>
     </thead>
     <tbody>
@@ -35,7 +36,8 @@
                 </td>
                 <td>{{ $booking->bank_label }}</td>
                 <td class="text-nowrap">{{ \Carbon\Carbon::parse($booking->booking_date)->format('d-M-Y') }}</td>
-                <td class="text-right text-nowrap">{{ number_format($booking->amount, 2) }} <small class="text-muted">{{ $booking->currency }}</small></td>
+                <td>{{ $booking->currency }}</td>
+                <td class="text-right text-nowrap">{{ number_format($booking->amount, 2) }}</td>
                 <td class="text-right">{{ number_format($booking->realization_pending, 2) }}</td>
                 <td class="text-right">{{ number_format($booking->rv_total, 2) }}</td>
                 <td class="text-right font-weight-bold {{ $booking->is_closed_out ? 'text-muted' : ($booking->remaining > 0 ? 'text-danger' : 'text-success') }}">
@@ -55,7 +57,7 @@
                 </td>
                 <td class="text-right">{{ number_format($booking->rate, 2) }}</td>
                 <td><span class="badge {{ $booking->status_class }}">{{ $booking->status_label }}</span></td>
-                <td class="text-center text-nowrap">
+                <td class="text-center text-nowrap no-export">
                     @unless ($booking->is_closed_out)
                         <button type="button" class="btn btn-sm btn-warning" title="Edit booking"
                             onclick="openModal(this, '{{ route('forward-booking.booking-modal', ['mode' => 'edit', 'id' => $booking->id]) }}', 'Edit Booking Form', false, '75%')"><i class="ft-edit"></i></button>
@@ -71,17 +73,14 @@
                     @endif
                     @if ($booking->is_closed_out)
                         <a class="btn btn-sm btn-secondary" target="_blank" title="Print close out letter"
-                            href="{{ route('forward-booking.close-out-letter', ['id' => $booking->id]) }}"><i class="ft-printer"></i></a>
-                    @endif
-                    @if ($booking->realization_count == 0)
-                        <button type="button" class="btn btn-sm btn-outline-danger" title="Delete booking"
-                            onclick="fbDelete('{{ route('forward-booking.destroy', $booking->id) }}')"><i class="ft-trash-2"></i></button>
+                            href="{{ route('forward-booking.close-out-letter', ['id' => $booking->id]) }}"
+                            onclick="fbPrintLetter(this.href, 'Close Out Letter'); return false;"><i class="ft-printer"></i></a>
                     @endif
                 </td>
             </tr>
         @empty
             <tr>
-                <td colspan="11" class="text-center text-muted py-4">No booking matches the filters.</td>
+                <td colspan="12" class="text-center text-muted py-4">No booking matches the filters.</td>
             </tr>
         @endforelse
     </tbody>

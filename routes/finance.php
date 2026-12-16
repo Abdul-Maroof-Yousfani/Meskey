@@ -7,6 +7,10 @@ use App\Http\Controllers\Finance\JournalVoucherController;
 use App\Http\Controllers\Finance\ReceiptVoucherController;
 use Illuminate\Support\Facades\Route;
 
+// Edited text of printed letters (print-letter layout, any module listed in config letterhead.editable_types)
+Route::post('letter-text', [\App\Http\Controllers\LetterTextController::class, 'save'])->name('letter-text.save');
+Route::delete('letter-text', [\App\Http\Controllers\LetterTextController::class, 'reset'])->name('letter-text.reset');
+
 // Forward Booking
 Route::prefix('forward-booking')->name('forward-booking.')->group(function () {
     // Booking Form

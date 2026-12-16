@@ -5,27 +5,35 @@
     $rate = (float) $booking->rate;
 @endphp
 
+{{-- Text parts can be edited and saved on the letter (Edit Text); the table stays as booked. --}}
+@letterContext('forward_booking', $booking->id)
+
 @section('title', 'Booking Letter - ' . ($booking->contract_no ?: $booking->booking_no))
 
 @section('content')
     <div class="lh-meta">
-        <div class="lh-to">
+        @letterText('to', 'div', 'lh-to')
             To,<br>
             The Branch Manager,<br>
             {{ $booking->bank_label }},<br>
             {!! nl2br(e($booking->bank_address ?? '')) !!}
-        </div>
-        <div class="lh-date">{{ $booking->booking_date->format('F d, Y') }}</div>
+        @endLetterText
+        @letterText('date', 'div', 'lh-date')
+            {{ $booking->booking_date->format('F d, Y') }}
+        @endLetterText
     </div>
 
-    <div class="lh-subject">Subject: Forward Booking Against Export</div>
+    @letterText('subject', 'div', 'lh-subject')
+        Subject: Forward Booking Against Export
+    @endLetterText
 
-    <p>Dear Sir/Madam,</p>
-
-    <p>
-        This is to inform you that we have obtained export exchange forward cover from your treasury.
-        The detail of the export forward obtained is as below:
-    </p>
+    @letterText('body')
+        <p>Dear Sir/Madam,</p>
+        <p>
+            This is to inform you that we have obtained export exchange forward cover from your treasury.
+            The detail of the export forward obtained is as below:
+        </p>
+    @endLetterText
 
     <table class="table-center">
         <thead>

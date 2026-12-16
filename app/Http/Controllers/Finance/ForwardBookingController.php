@@ -198,7 +198,7 @@ class ForwardBookingController extends Controller
 
         $lines = $booking->realizationLines()
             ->whereHas('realization')
-            ->with(['realization.eforms', 'realization.receiptVoucher:id,unique_no'])
+            ->with(['realization.eforms', 'realization.receiptVoucher:id,unique_no', 'formE:id,form_e_no', 'paymentIntimation:id,customer_id', 'paymentIntimation.customer:id,name'])
             ->get()
             ->sortBy(fn ($line) => [$line->realization->realization_date, $line->id]);
 
@@ -219,7 +219,7 @@ class ForwardBookingController extends Controller
         $booking = ForwardBooking::forCurrentCompany()->withTotals()->findOrFail($id);
 
         if (!$booking->can_close_out) {
-            throw ValidationException::withMessages(['spot_rate' => 'Only a booking past its expiry date with a remaining balance can be closed out.']);
+            throw ValidationException::withMessages(['spot_rate' => 'Only a booking whose expiry date is today or has passed, with a remaining balance, can be closed out.']);
         }
 
         $validated = $request->validate([

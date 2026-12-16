@@ -62,6 +62,19 @@ class AppServiceProvider extends ServiceProvider
             })->whereIn('role_id', auth()->user()->roles->pluck('id'))->exists();
         });
 
+        // Editable, saved text on print-letter letters (App\Support\LetterText).
+        Blade::directive('letterContext', function ($expression) {
+            return "<?php \\App\\Support\\LetterText::context($expression); ?>";
+        });
+
+        Blade::directive('letterText', function ($expression) {
+            return "<?php \\App\\Support\\LetterText::open($expression); ob_start(); ?>";
+        });
+
+        Blade::directive('endLetterText', function () {
+            return "<?php echo \\App\\Support\\LetterText::close(ob_get_clean()); ?>";
+        });
+
         Blade::directive('routerLink', function ($routeUrl) {
             return "<?php echo 'href=\"' . $routeUrl . '\" onclick=\"loadPageContent(\\\".'. $routeUrl .'.\\\")\"'; ?>";
         });
