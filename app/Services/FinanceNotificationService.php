@@ -31,9 +31,11 @@ class FinanceNotificationService
 
             // 2. Fallback ONLY if no approval module is configured:
             // Broadcast strictly to users with 'payment-voucher' permission
-            $users = User::permission('payment-voucher')->get();
-            $superAdmins = User::where('user_type', 'super-admin')->get();
-            $recipients = $users->merge($superAdmins)->unique('id');
+            // Only users with the permission (super-admin is not added separately); nobody is told about his own action
+            $actorId = (int) auth()->user()?->id;
+            $recipients = User::permission('payment-voucher')->get()
+                ->reject(fn($u) => (int) $u->id === $actorId)
+                ->values();
 
             if ($recipients->isEmpty()) {
                 return;
@@ -88,7 +90,8 @@ class FinanceNotificationService
     {
         try {
             $creator = self::resolveVoucherCreator($paymentVoucher);
-            if (!$creator) {
+            // Nobody is told about his own action
+            if (!$creator || (int) $creator->id === (int) auth()->user()?->id) {
                 return;
             }
 
@@ -115,7 +118,8 @@ class FinanceNotificationService
     {
         try {
             $creator = self::resolveVoucherCreator($paymentVoucher);
-            if (!$creator) {
+            // Nobody is told about his own action
+            if (!$creator || (int) $creator->id === (int) auth()->user()?->id) {
                 return;
             }
 
@@ -183,6 +187,13 @@ class FinanceNotificationService
                 return false;
             }
 
+            // Nobody is told about his own action; the role was found, so this still counts as handled
+            $actorId = (int) auth()->user()?->id;
+            $recipients = $recipients->reject(fn($u) => (int) $u->id === $actorId)->values();
+            if ($recipients->isEmpty()) {
+                return true;
+            }
+
             $actorName = auth()->user()?->name ?? 'System';
             $voucherNo = $paymentVoucher->unique_no ?? ('PV#' . $paymentVoucher->id);
             $amount = (float) ($paymentVoucher->total_amount ?? 0);
@@ -227,7 +238,8 @@ class FinanceNotificationService
             Log::error('resolveVoucherCreator Error: ' . $e->getMessage());
         }
 
-        return auth()->user();
+        // Creator unknown: return nobody (falling back to the logged-in user would notify the approver himself)
+        return null;
     }
 
     /**

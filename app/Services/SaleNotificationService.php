@@ -244,9 +244,11 @@ class SaleNotificationService
     public static function sendPaymentIntimationNotification(PaymentIntimation $paymentIntimation): void
     {
         try {
-            $users = User::permission(PaymentIntimation::permissionFor('notify', $paymentIntimation->type))->get();
-            $superAdmins = User::where('user_type', 'super-admin')->get();
-            $recipients = $users->merge($superAdmins)->unique('id');
+            // Only users with the notify permission (super-admin is not added separately); nobody is told about his own action
+            $actorId = (int) auth()->user()?->id;
+            $recipients = User::permission(PaymentIntimation::permissionFor('notify', $paymentIntimation->type))->get()
+                ->reject(fn($u) => (int) $u->id === $actorId)
+                ->values();
 
             if ($recipients->isEmpty()) {
                 return;

@@ -179,7 +179,9 @@ class OutputQcAlertService
     private function notifyPlantUsers(ProductionOutputAlert $alert): void
     {
         try {
-            $users = $this->plantUsers($alert);
+            // Nobody is told about his own action
+            $actorId = (int) auth()->user()?->id;
+            $users = $this->plantUsers($alert)->reject(fn($u) => (int) $u->id === $actorId)->values();
             if ($users->isEmpty()) {
                 return;
             }
