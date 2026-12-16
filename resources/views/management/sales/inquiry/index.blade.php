@@ -3,6 +3,10 @@
     Sales Inquiry
 @endsection
 @section('content')
+    {{-- Select2 sets a fixed px width on init; force full column width so filters line up --}}
+    <style>
+        #filterForm .select2-container { width: 100% !important; max-width: 100%; }
+    </style>
     <div class="content-wrapper">
         <section id="extended">
             <div class="row w-100 mx-auto">
@@ -23,10 +27,11 @@
                 <div class="col-12">
                     <div class="card">
                         <div class="card-header">
-                            <form id="filterForm" class="form" data-filter-sheet>
+                            {{-- data-filter-apply: filters apply only on Generate (desktop) / Show results (mobile) --}}
+                            <form id="filterForm" class="form" data-filter-sheet data-filter-apply>
                                 <input type="hidden" name="page" value="{{ request('page', 1) }}">
                                 <input type="hidden" name="per_page" value="{{ request('per_page', 25) }}">
-                                <div class="row mx-0">
+                                <div class="row mx-0 align-items-end flex-nowrap">
                                     <div class="px-1 text-left" style="width: 13%;">
                                         <label for="inquiry_no" class="form-label">Inquiry No</label>
                                         <input type="text" class="form-control" id="inquiry_no"
@@ -73,11 +78,16 @@
                                             <option value="reverted" {{ request('status') == 'reverted' ? 'selected' : '' }}>Reverted</option>
                                         </select>
                                     </div>
-                                    <div class="px-1 text-left" style="width: 20%;">
+                                    <div class="px-1 text-left" style="width: 14%;">
                                         <label for="search" class="form-label">Search</label>
                                         <input type="text" class="form-control" id="search"
                                             placeholder="Search" name="search"
                                             value="{{ request('search', '') }}">
+                                    </div>
+                                    <div class="px-1 text-left hide-mobile" style="flex: 0 0 auto;">
+                                        <button type="submit" class="btn btn-primary mb-0" title="Apply filters">
+                                            <i class="ft-search mr-1"></i> Generate
+                                        </button>
                                     </div>
                                 </div>
                             </form>
@@ -112,8 +122,16 @@
 @section('script')
     <script>
         $(document).ready(function () {
-            filterationCommon(`{{ route('sales.get.sales-inquiry.list') }}`)
-            
+            // Filter only on Generate / Show results / Enter (not on field change)
+            const runInquiryFilter = filterationCommon_withbtn(`{{ route('sales.get.sales-inquiry.list') }}`);
+            window.filterRunners = window.filterRunners || {};
+            window.filterRunners.filterForm = runInquiryFilter; // list refresh after create / edit
+            $('#filterForm').on('submit', function (e) {
+                e.preventDefault();
+                runInquiryFilter();
+            });
+            runInquiryFilter(true); // first load: page from URL
+
             // Re-initialize select2 after any AJAX update to preserve selected value in visual UI
             $(document).on('ajaxSuccess', function() {
                 $('#customer_id, #item_id, #status').select2();
