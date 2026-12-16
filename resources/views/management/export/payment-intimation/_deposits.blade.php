@@ -55,6 +55,8 @@
                             @foreach ($formEOptions as $option)
                                 <option value="{{ $option['id'] }}" {{ $deposit && (int) $deposit->export_form_e_id === (int) $option['id'] ? 'selected' : '' }}>{{ $option['text'] }}</option>
                             @endforeach
+                            {{-- Other: payment kisi Form-E ke against nahi (saved row ka export_form_e_id null) --}}
+                            <option value="{{ \App\Http\Controllers\Export\PaymentIntimationController::OTHER_FORM_E }}" {{ $deposit && !$deposit->export_form_e_id ? 'selected' : '' }}>Other</option>
                         </select>
                     </div>
                 </div>
@@ -130,9 +132,13 @@
             return (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
 
+        // Other: payment kisi Form-E ke against nahi (Form-E amount limit nahi lagti)
+        const OTHER = @json(\App\Http\Controllers\Export\PaymentIntimationController::OTHER_FORM_E);
+
         function formEOptionsHtml() {
             const $wrap = $('<select>').append($('<option>').val('').text('Select Form-E'));
             formEOptions.forEach(f => $wrap.append($('<option>').val(f.id).text(f.text)));
+            $wrap.append($('<option>').val(OTHER).text('Other'));
             return $wrap.html();
         }
 
@@ -238,7 +244,25 @@
             $('#depositContainer .deposit-row').each(function() {
                 const $row = $(this);
                 const $box = $row.find('.fe-summary');
-                const fe = formEById($row.find('.deposit-form-e').val());
+                const selected = $row.find('.deposit-form-e').val();
+                const fe = formEById(selected);
+
+                if (selected === OTHER) {
+                    $row.find('.deposit-amount').removeClass('is-over');
+                    $box.removeClass('d-none is-over').html(
+                        '<div class="fe-summary-items">' +
+                            '<div class="fe-summary-item">' +
+                                '<span class="fe-summary-label">Other</span>' +
+                                '<span class="fe-summary-sub">Payment not against any Form-E, no Form-E limit applies.</span>' +
+                            '</div>' +
+                            '<div class="fe-summary-item is-remaining">' +
+                                '<span class="fe-summary-label">This Row</span>' +
+                                '<span class="fe-summary-value text-dark">' + fmt(parseFloat($row.find('.deposit-amount').val()) || 0) + '</span>' +
+                            '</div>' +
+                        '</div>'
+                    );
+                    return;
+                }
 
                 if (!fe) {
                     $row.find('.deposit-amount').removeClass('is-over');

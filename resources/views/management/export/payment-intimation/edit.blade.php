@@ -7,8 +7,6 @@
     @php
         $isVerified = $payment_intimation->status === 'verified';
         $isLocked = $isVerified || !$payment_intimation->canBeManaged();
-        // Purani row jis ka Form-E save nahi tha (pehle Form-E upar multi-select me hote the)
-        $hasRowWithoutFormE = $payment_intimation->deposits->contains(fn ($dep) => !$dep->export_form_e_id);
     @endphp
     @if($isVerified)
         <div class="alert alert-info">This payment intimation is verified and can no longer be edited.</div>
@@ -31,12 +29,6 @@
                         </select>
                     </div>
                 </div>
-                @if($hasRowWithoutFormE && !$isLocked)
-                    <div class="col-md-12">
-                        <div class="alert alert-warning py-1">Please select the Form-E in every row.</div>
-                    </div>
-                @endif
-
                 {{-- Form-E har row me. Remaining me is intimation ki apni amount nahi ginni (excludeId) --}}
                 @include('management.export.payment-intimation._deposits', [
                     'banks' => $banks,

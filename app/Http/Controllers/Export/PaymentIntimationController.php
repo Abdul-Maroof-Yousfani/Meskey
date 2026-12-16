@@ -28,6 +28,9 @@ class PaymentIntimationController extends Controller
      */
     private const COUNTED_STATUSES = ['pending', 'not_verified', 'verified'];
 
+    /** Form-E dropdown ka "Other" option: payment kisi Form-E ke against nahi (deposit ka export_form_e_id null) */
+    public const OTHER_FORM_E = 'other';
+
     private function permission(string $action): string
     {
         return PaymentIntimation::permissionFor($action, self::TYPE);
@@ -323,13 +326,20 @@ class PaymentIntimationController extends Controller
         $request->validate([
             'customer_id' => 'required|exists:customers,id',
             'deposits' => 'required|array|min:1',
-            'deposits.*.form_e_id' => 'required|integer|exists:export_form_es,id',
+            // Form-E id, ya "other" (payment kisi Form-E ke against nahi)
+            'deposits.*.form_e_id' => ['required', function ($attribute, $value, $fail) {
+                if ($value === self::OTHER_FORM_E) {
+                    return;
+                }
+                if (!ctype_digit((string) $value) || !ExportFormE::whereKey((int) $value)->exists()) {
+                    $fail('Selected Form-E was not found.');
+                }
+            }],
             'deposits.*.attachment' => 'nullable|file|mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt',
         ], [
             'customer_id.required' => 'Please select the Buyer.',
             'deposits.required' => 'At least one Form-E, Bank and Payment Deposit row is required.',
-            'deposits.*.form_e_id.required' => 'Please select the Form-E in every row.',
-            'deposits.*.form_e_id.exists' => 'Selected Form-E was not found.',
+            'deposits.*.form_e_id.required' => 'Please select the Form-E (or Other) in every row.',
         ]);
     }
 
@@ -366,6 +376,9 @@ class PaymentIntimationController extends Controller
     {
         $entered = [];
         foreach ($rows as $row) {
+            if (empty($row['form_e_id'])) {
+                continue; // Other: Form-E limit nahi
+            }
             $entered[$row['form_e_id']] = ($entered[$row['form_e_id']] ?? 0) + (float) $row['payment_deposit'];
         }
         if (empty($entered)) {
@@ -534,8 +547,10 @@ class PaymentIntimationController extends Controller
         $rows = [];
         foreach ($depositsInput as $key => $item) {
             if (empty($item['form_e_id'])) {
-                return [null, 'Please select the Form-E in every row.'];
+                return [null, 'Please select the Form-E (or Other) in every row.'];
             }
+            // Other: Form-E nahi (export_form_e_id null), us pe Form-E amount limit nahi
+            $formEId = $item['form_e_id'] === self::OTHER_FORM_E ? null : (int) $item['form_e_id'];
             if (empty($item['bank_id'])) {
                 return [null, 'Please select a bank for all deposit rows.'];
             }
@@ -545,11 +560,13 @@ class PaymentIntimationController extends Controller
             $amount = round((float) $item['payment_deposit'], 2);
             $total += $amount;
             $bankIds[] = $item['bank_id'];
-            $formEIds[] = (int) $item['form_e_id'];
+            if ($formEId) {
+                $formEIds[] = $formEId;
+            }
             $rows[] = [
                 'id' => $item['id'] ?? null,
                 'file' => $request->file("deposits.$key.attachment"),
-                'form_e_id' => (int) $item['form_e_id'],
+                'form_e_id' => $formEId,
                 'bank_id' => $item['bank_id'],
                 'payment_deposit' => $amount,
             ];

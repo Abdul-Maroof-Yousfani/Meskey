@@ -9,7 +9,10 @@
             default => $row->bank_relation->bank_name ?? 'N/A',
         } ?: 'N/A';
     };
-    $formENos = fn ($row) => $row->formEs->map(fn ($f) => $f->form_e_no ?: ('Form-E #' . $f->id))->implode(', ') ?: 'N/A';
+    // Form-E nos, aur koi row "Other" (bina Form-E) ho to Other bhi
+    $formENos = fn ($row) => $row->formEs->map(fn ($f) => $f->form_e_no ?: ('Form-E #' . $f->id))
+        ->when($row->deposits->contains(fn ($d) => !$d->export_form_e_id), fn ($list) => $list->push('Other'))
+        ->implode(', ') ?: 'N/A';
 @endphp
 <div class="tk-table-wrap">
 <table class="table table-hover m-0">

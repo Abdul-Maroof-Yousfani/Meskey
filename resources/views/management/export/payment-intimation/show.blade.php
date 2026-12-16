@@ -80,7 +80,7 @@
                             @forelse($payment_intimation->deposits as $idx => $dep)
                                 <tr>
                                     <td>{{ $idx + 1 }}</td>
-                                    <td>{{ $dep->formE ? ($dep->formE->form_e_no ?: ('Form-E #' . $dep->formE->id)) : '-' }}</td>
+                                    <td>{{ $dep->formE ? ($dep->formE->form_e_no ?: ('Form-E #' . $dep->formE->id)) : 'Other' }}</td>
                                     <td>{{ $dep->bank->bank_name ?? 'N/A' }} {{ $dep->bank && $dep->bank->account_no ? '(' . $dep->bank->account_no . ')' : '' }}</td>
                                     <td class="text-right">{{ number_format($dep->payment_deposit, 2) }} {{ $payment_intimation->export_currency }}</td>
                                     <td class="text-center">
