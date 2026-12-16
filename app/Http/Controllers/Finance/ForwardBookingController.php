@@ -204,6 +204,15 @@ class ForwardBookingController extends Controller
         return view('management.finance.forward_booking.partials.booking-view', compact('booking', 'lines'));
     }
 
+    /** Close out voucher of a closed out booking (entries are shown, posting to the ledger comes later). */
+    public function closeOutVoucherModal($id)
+    {
+        $booking = ForwardBooking::forCurrentCompany()->withTotals()->with('bankAccount')->findOrFail($id);
+        abort_unless($booking->is_closed_out, 404);
+
+        return view('management.finance.forward_booking.partials.close-out-voucher', compact('booking'));
+    }
+
     public function closeOutModal($id)
     {
         $booking = ForwardBooking::forCurrentCompany()->withTotals()->with('bankAccount')->findOrFail($id);

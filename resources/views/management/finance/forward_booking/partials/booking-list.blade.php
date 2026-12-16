@@ -72,6 +72,8 @@
                             onclick="openModal(this, '{{ route('forward-booking.close-out-modal', ['id' => $booking->id]) }}', 'Close Out {{ $booking->booking_no }}', false, '70%')"><i class="ft-x-octagon mr-1"></i>Close Out</button>
                     @endif
                     @if ($booking->is_closed_out)
+                        <button type="button" class="btn btn-sm btn-success" title="Close out voucher"
+                            onclick="openModal(this, '{{ route('forward-booking.close-out-voucher', $booking->id) }}', 'Close Out Voucher {{ $booking->booking_no }}', false, '80%')"><i class="ft-file-text mr-1"></i>Voucher</button>
                         <a class="btn btn-sm btn-secondary" target="_blank" title="Print close out letter"
                             href="{{ route('forward-booking.close-out-letter', ['id' => $booking->id]) }}"
                             onclick="fbPrintLetter(this.href, 'Close Out Letter'); return false;"><i class="ft-printer"></i></a>

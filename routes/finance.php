@@ -26,6 +26,7 @@ Route::prefix('forward-booking')->name('forward-booking.')->group(function () {
     Route::get('close-out-modal/{id}', [ForwardBookingController::class, 'closeOutModal'])->name('close-out-modal');
     Route::post('close-out/{id}', [ForwardBookingController::class, 'closeOut'])->name('close-out');
     Route::get('close-out-letter/{id}', [ForwardBookingController::class, 'closeOutLetter'])->name('close-out-letter');
+    Route::get('close-out-voucher/{id}', [ForwardBookingController::class, 'closeOutVoucherModal'])->name('close-out-voucher');
 
     // Booking Realization
     Route::get('realization', [ForwardBookingRealizationController::class, 'index'])->name('realization.index');
