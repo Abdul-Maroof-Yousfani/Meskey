@@ -12,9 +12,32 @@ use Illuminate\Database\Eloquent\Model;
 
 class ExportDeliveryOrder extends DeliveryOrder
 {
-    use HasFactory, HasApproval;
+    use HasFactory, HasApproval {
+        onApprovalComplete as traitOnApprovalComplete;
+        onApprovalRejected as traitOnApprovalRejected;
+        onApprovalReverted as traitOnApprovalReverted;
+    }
     protected $table = "delivery_order";
     protected $guarded = ["id", "created_at", "updated_at"];
+
+    /** Approved: the DO's expected expenses are accrued (Export ledger). */
+    protected function onApprovalComplete()
+    {
+        $this->traitOnApprovalComplete();
+        app(\App\Services\Export\ExportLedgerService::class)->handleDeliveryOrderApproval($this);
+    }
+
+    protected function onApprovalRejected()
+    {
+        $this->traitOnApprovalRejected();
+        app(\App\Services\Export\ExportLedgerService::class)->reverseDeliveryOrder($this);
+    }
+
+    protected function onApprovalReverted()
+    {
+        $this->traitOnApprovalReverted();
+        app(\App\Services\Export\ExportLedgerService::class)->reverseDeliveryOrder($this);
+    }
 
     protected $casts = [
         'cancel' => 'boolean',

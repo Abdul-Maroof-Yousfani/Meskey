@@ -1939,7 +1939,8 @@ if (!function_exists('createStockTransaction')) {
         ?float $avgCostPrice = null
     ) {
         try {
-            $validVoucherTypes = ['grn', 'gdn', 'sale_return', 'purchase_return', 'delivery_challan'];
+            // export_in_transit / bill_of_lading: Export stock moving into and out of Stock in Transit
+            $validVoucherTypes = ['grn', 'gdn', 'sale_return', 'purchase_return', 'delivery_challan', 'export_in_transit', 'bill_of_lading'];
             if (!in_array(strtolower($voucherType), $validVoucherTypes)) {
                 throw new \InvalidArgumentException(
                     "Voucher type must be one of: " . implode(', ', $validVoucherTypes)

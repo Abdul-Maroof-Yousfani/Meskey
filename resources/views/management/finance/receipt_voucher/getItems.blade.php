@@ -20,7 +20,7 @@
         <td>
             <input type="number" step="0.01" class="form-control amount-input" name="items[{{ $idx }}][amount_display]"
                 value="{{ $balance }}" data-balance="{{ $balance }}" readonly>
-            Balance: {{ $balance }}
+            Balance: {{ number_format((float) $balance, 2) }}
         </td>
         <td>
             <select class="form-control tax-select" name="items[{{ $idx }}][tax_id]">

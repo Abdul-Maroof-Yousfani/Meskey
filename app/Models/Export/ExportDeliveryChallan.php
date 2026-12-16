@@ -12,15 +12,17 @@ use Illuminate\Database\Eloquent\Model;
 class ExportDeliveryChallan extends Model
 {
     use HasFactory, HasApproval {
+        onApprovalComplete as traitOnApprovalComplete;
         onApprovalRejected as traitOnApprovalRejected;
+        onApprovalReverted as traitOnApprovalReverted;
     }
 
     protected $table = 'delivery_challans';
 
     /**
-     * Remove what the DC lines posted when they were created (ExportDeliveryChallanData::booted):
-     * their stock-out rows and the customer / product "Delivery challan" entries. Called before the
-     * lines are re-created on update, and when the DC is deleted or rejected, so nothing is left twice.
+     * Remove what the DC lines posted when they were created, before the Export ledger posted on approval
+     * (stock-out rows and the customer / product "Delivery challan" entries). Called before the lines are
+     * re-created on update, when the DC is deleted, and by ExportLedgerService before it posts the DC.
      */
     public function clearPostings(): void
     {
@@ -37,10 +39,23 @@ class ExportDeliveryChallan extends Model
             ->delete();
     }
 
+    /** Approved: stock goes into Stock in Transit and the actual expenses are booked (Export ledger). */
+    protected function onApprovalComplete()
+    {
+        $this->traitOnApprovalComplete();
+        app(\App\Services\Export\ExportLedgerService::class)->handleDeliveryChallanApproval($this);
+    }
+
     protected function onApprovalRejected()
     {
         $this->traitOnApprovalRejected();
-        $this->clearPostings();
+        app(\App\Services\Export\ExportLedgerService::class)->reverseDeliveryChallan($this);
+    }
+
+    protected function onApprovalReverted()
+    {
+        $this->traitOnApprovalReverted();
+        app(\App\Services\Export\ExportLedgerService::class)->reverseDeliveryChallan($this);
     }
 
     protected $fillable = [
@@ -69,6 +84,7 @@ class ExportDeliveryChallan extends Model
         'am_change_made',
         'gp_no',
         'loader_name',
+        'currency_rate',
     ];
 
     protected static function booted()

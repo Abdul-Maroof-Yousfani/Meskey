@@ -12,7 +12,7 @@
                         <a href="{{ route('receipt-voucher.index') }}" class="btn btn-sm btn-primary">Back</a>
                     </div>
                     <div class="card-body">
-                        <form>
+                        <form id="rvForm">
                             @csrf
                             {{-- <input type="hidden" id="redirectUrl" value="{{ route('receipt-voucher.index') }}"> --}}
                             <div class="row">
@@ -353,7 +353,7 @@
                         <strong>${item.number}</strong> <span class="text-muted">(${item.type})</span>
                         <div class="small text-muted">${item.date} • ${item.customer}</div>
                     </div>
-                    <span class="badge badge-primary badge-pill">${item.amount.toFixed(2)}</span>
+                    <span class="badge badge-primary badge-pill">${rvFormatAmount(item.amount)}</span>
                 </li>
             `);
         });
@@ -364,8 +364,8 @@
                 <div class="text-dark">
                     <strong>Total Amount</strong>
                 </div>
-                <span class="badge badge-dark badge-pill" id="total_amount" style="font-size: 1.1em;">
-                    ${total.toFixed(2)}
+                <span class="badge badge-dark badge-pill" id="total_amount" data-value="${total.toFixed(2)}" style="font-size: 1.1em;">
+                    ${rvFormatAmount(total)}
                 </span>
             </li>
         `);
@@ -858,7 +858,7 @@
                     Swal.fire({
                         icon: 'warning',
                         title: 'Amount Exceeds Advance Balance',
-                        text: `The amount cannot exceed the selected advance's remaining balance of ${maxAdvanceAmount.toFixed(2)}.`,
+                        text: `The amount cannot exceed the selected advance's remaining balance of ${rvFormatAmount(maxAdvanceAmount)}.`,
                         confirmButtonText: 'OK'
                     });
                     
@@ -877,7 +877,7 @@
                 Swal.fire({
                     icon: 'warning',
                     title: 'Amount Exceeds Balance',
-                    text: `The total bank amount for this document cannot exceed its outstanding balance of ${balanceVal.toFixed(2)}.`,
+                    text: `The total bank amount for this document cannot exceed its outstanding balance of ${rvFormatAmount(balanceVal)}.`,
                     confirmButtonText: 'OK'
                 });
                 
@@ -956,7 +956,7 @@
             }
 
             // --- Added Validation ---
-            const referencesTotal = parseFloat($('#total_amount').text()) || 0;
+            const referencesTotal = parseFloat($('#total_amount').attr('data-value')) || 0;
             const bankDetailsTotal = getBankDetailsTotal();
             const allowExcess = $('#allow_excess').is(':checked');
 
@@ -964,7 +964,7 @@
                 Swal.fire({
                     icon: 'error',
                     title: 'Validation Error',
-                    text: `Total Bank/Account Detail amount (${bankDetailsTotal.toFixed(2)}) exceeds the total Selected References amount (${referencesTotal.toFixed(2)}). Enable "Allow Excess Amount" to permit advances.`
+                    text: `Total Bank/Account Detail amount (${rvFormatAmount(bankDetailsTotal)}) exceeds the total Selected References amount (${rvFormatAmount(referencesTotal)}). Enable "Allow Excess Amount" to permit advances.`
                 });
                 return false;
             }
@@ -973,7 +973,7 @@
                 Swal.fire({
                     icon: 'error',
                     title: 'Validation Error',
-                    text: `Total Bank/Account Detail amount (${bankDetailsTotal.toFixed(2)}) is less than the total Selected References amount (${referencesTotal.toFixed(2)}). You must pay the full balance of the selected documents.`
+                    text: `Total Bank/Account Detail amount (${rvFormatAmount(bankDetailsTotal)}) is less than the total Selected References amount (${rvFormatAmount(referencesTotal)}). You must pay the full balance of the selected documents.`
                 });
                 return false;
             }
@@ -1062,5 +1062,6 @@
         });
     });
 </script>
+@include('management.finance.receipt_voucher.partials.amount-format')
 @endsection
 

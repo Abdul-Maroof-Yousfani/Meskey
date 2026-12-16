@@ -775,11 +775,24 @@ class ExportFormEController extends Controller
             ], 422);
         }
 
-        $exportOrder->update([
-            'close_order_reason' => $request->reason,
-            'closed_by' => auth()->user()->id,
-            'closed_at' => now()->toDateString(),
-        ]);
+        try {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($exportOrder, $request) {
+                $exportOrder->update([
+                    'close_order_reason' => $request->reason,
+                    'closed_by' => auth()->user()->id,
+                    'closed_at' => now()->toDateString(),
+                ]);
+
+                // Export ledger: whatever is still accrued on the order's DOs is released
+                app(\App\Services\Export\ExportLedgerService::class)->closeExportOrder($exportOrder);
+            });
+        } catch (\Throwable $e) {
+            report($e);
+            return response()->json([
+                'success' => false,
+                'message' => 'Export Order could not be closed: ' . $e->getMessage(),
+            ], 422);
+        }
 
         // Cache marker for currently closing order session
         cache()->put("closing_export_order_{$exportOrder->id}", auth()->user()->id ?? 1, now()->addMinutes(15));
