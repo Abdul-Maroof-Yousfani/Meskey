@@ -8,6 +8,10 @@
     $isLocked = $isLocked ?? false;
     $formEOptions = collect($formEOptions ?? []);
     $excludeId = $excludeId ?? null;
+    // Other row ki currency (Form-E row ki currency Export Order se aati hai)
+    $currencyOptions = \App\Http\Controllers\Export\PaymentIntimationController::currencyOptions(
+        $deposits->pluck('currency_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all()
+    );
 @endphp
 <style>
     .deposit-row .deposit-amount.is-over { border-color: #d32f2f; background-color: #fdecea; }
@@ -57,6 +61,17 @@
                             @endforeach
                             {{-- Other: payment kisi Form-E ke against nahi (saved row ka export_form_e_id null) --}}
                             <option value="{{ \App\Http\Controllers\Export\PaymentIntimationController::OTHER_FORM_E }}" {{ $deposit && !$deposit->export_form_e_id ? 'selected' : '' }}>Other</option>
+                        </select>
+                    </div>
+                    {{-- Other row: currency (fixed to the Form-E currency when another row has a Form-E) --}}
+                    @php $isOther = $deposit && !$deposit->export_form_e_id; @endphp
+                    <div class="form-group mb-0 mt-1 deposit-currency-wrap {{ $isOther ? '' : 'd-none' }}">
+                        <label class="form-label">Currency <span class="text-danger">*</span></label>
+                        <select name="deposits[{{ $index }}][currency_id]" class="form-control select2 deposit-currency" style="width: 100%" {{ $isOther ? '' : 'disabled' }}>
+                            <option value="">Select Currency</option>
+                            @foreach ($currencyOptions as $currencyOption)
+                                <option value="{{ $currencyOption->id }}" {{ $isOther && (int) $deposit->currency_id === (int) $currencyOption->id ? 'selected' : '' }}>{{ $currencyOption->currency_code ?: $currencyOption->currency_name }}</option>
+                            @endforeach
                         </select>
                     </div>
                 </div>
@@ -135,6 +150,64 @@
         // Other: payment kisi Form-E ke against nahi (Form-E amount limit nahi lagti)
         const OTHER = @json(\App\Http\Controllers\Export\PaymentIntimationController::OTHER_FORM_E);
 
+        // Currencies for the Other row: [{id, code}]
+        const currencyList = @json($currencyOptions->map(fn ($c) => ['id' => $c->id, 'code' => $c->currency_code ?: $c->currency_name])->values());
+
+        function currencyOptionsHtml() {
+            const $wrap = $('<select>').append($('<option>').val('').text('Select Currency'));
+            currencyList.forEach(c => $wrap.append($('<option>').val(c.id).text(c.code)));
+            return $wrap.html();
+        }
+
+        function currencyCode(id) {
+            const c = currencyList.find(c => String(c.id) === String(id));
+            return c ? c.code : '';
+        }
+
+        // Currency of the first selected Form-E (Export Order), '' when no row has a Form-E with a currency
+        function formECurrencyId() {
+            let id = '';
+            $('#depositContainer .deposit-form-e').each(function() {
+                const fe = formEById($(this).val());
+                if (!id && fe && fe.currency_id) id = String(fe.currency_id);
+            });
+            return id;
+        }
+
+        // Other row: currency select. With a Form-E in another row it is fixed to that Form-E's currency
+        // (server sets the same); otherwise the user selects it.
+        function syncOtherCurrency() {
+            const fixedId = formECurrencyId();
+            $('#depositContainer .deposit-row').each(function() {
+                const $row = $(this);
+                const isOther = $row.find('.deposit-form-e').val() === OTHER;
+                const $wrap = $row.find('.deposit-currency-wrap');
+                const $currency = $row.find('.deposit-currency');
+
+                $wrap.toggleClass('d-none', !isOther);
+                if (!$wrap.find('.deposit-currency-note').length) {
+                    $wrap.append('<small class="text-muted d-block deposit-currency-note">Fixed to the currency of the selected Form-E</small>');
+                }
+
+                if (!isOther) {
+                    $currency.prop('disabled', true);
+                    return;
+                }
+
+                if (fixedId) {
+                    if ($currency.val() !== fixedId) $currency.val(fixedId).trigger('change.select2');
+                    $currency.prop('disabled', true);
+                } else {
+                    // No Form-E currency to follow: start with the first currency
+                    if (!$currency.val() && currencyList.length) {
+                        $currency.val(String(currencyList[0].id)).trigger('change.select2');
+                    }
+                    $currency.prop('disabled', isLocked);
+                }
+                $wrap.find('.deposit-currency-note').toggleClass('d-none', !fixedId);
+            });
+        }
+
         function formEOptionsHtml() {
             const $wrap = $('<select>').append($('<option>').val('').text('Select Form-E'));
             formEOptions.forEach(f => $wrap.append($('<option>').val(f.id).text(f.text)));
@@ -150,6 +223,10 @@
                         <div class="form-group mb-0">
                             <label class="form-label">Form-E <span class="text-danger">*</span></label>
                             <select name="deposits[${depositIndex}][form_e_id]" class="form-control select2 deposit-form-e" style="width: 100%" required>${formEOptionsHtml()}</select>
+                        </div>
+                        <div class="form-group mb-0 mt-1 deposit-currency-wrap d-none">
+                            <label class="form-label">Currency <span class="text-danger">*</span></label>
+                            <select name="deposits[${depositIndex}][currency_id]" class="form-control select2 deposit-currency" style="width: 100%" disabled>${currencyOptionsHtml()}</select>
                         </div>
                     </div>
                     <div class="col-md-3">
@@ -192,6 +269,7 @@
         });
 
         $('#depositContainer').on('input', '.deposit-amount', refreshAll);
+        $('#depositContainer').on('change', '.deposit-currency', refreshAll);
 
         $('#depositContainer').on('change', '.deposit-form-e', function() {
             autoSelectBank($(this).closest('.deposit-row'));
@@ -216,6 +294,8 @@
         }
 
         function refreshAll() {
+            syncOtherCurrency();
+
             // total
             let total = 0;
             $('#depositContainer .deposit-amount').each(function() {
@@ -226,9 +306,15 @@
             // currency (sab rows ke Form-E ki ek honi chahiye)
             const codes = [];
             $('#depositContainer .deposit-form-e').each(function() {
-                const fe = formEById($(this).val());
-                if (!fe) return;
-                const code = fe.currency || '';
+                let code;
+                if ($(this).val() === OTHER) {
+                    code = currencyCode($(this).closest('.deposit-row').find('.deposit-currency').val());
+                    if (!code) return; // currency not selected yet
+                } else {
+                    const fe = formEById($(this).val());
+                    if (!fe) return;
+                    code = fe.currency || '';
+                }
                 if (!codes.includes(code)) codes.push(code);
             });
             if (codes.length) {
@@ -323,6 +409,23 @@
 
         $('#depositContainer').closest('form').on('submit', function(e) {
             if (isLocked) return; // sirf status badal raha hai, server check karta hai
+
+            // Other row (no Form-E in any row) needs its currency
+            const missingCurrency = !formECurrencyId() && $('#depositContainer .deposit-row').filter(function() {
+                return $(this).find('.deposit-form-e').val() === OTHER && !$(this).find('.deposit-currency').val();
+            }).length > 0;
+            if (missingCurrency) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                e.stopPropagation();
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({ icon: 'error', title: 'Currency required', text: 'Please select the currency for the Other row.' });
+                } else {
+                    alert('Please select the currency for the Other row.');
+                }
+                return;
+            }
+
             const over = exceededFormEs();
             if (!over.length) return;
 

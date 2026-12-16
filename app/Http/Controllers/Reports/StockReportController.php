@@ -53,6 +53,9 @@ class StockReportController extends Controller
             'purchase_return'  => 'Purchase Return',
             'sale_return'      => 'Sale Return',
             'gdn'              => 'GDN (Goods Despatch Note)',
+            'in_transit'       => 'Stock in Transit (Export: DC in / Bill of Lading out)',
+            'export_in_transit' => 'Export DC to Stock in Transit',
+            'bill_of_lading'   => 'Bill of Lading (out of Stock in Transit)',
         ];
 
         $movementTypes = [
@@ -128,7 +131,15 @@ class StockReportController extends Controller
 
         // Voucher Type Filter
         if ($request->filled('voucher_type')) {
-            $query->where('voucher_type', $request->voucher_type);
+            if ($request->voucher_type === 'in_transit') {
+                // Export goods between DC (stock-in to transit) and Bill of Lading (stock-out of transit)
+                $query->whereIn('voucher_type', [
+                    \App\Services\Export\ExportLedgerService::STOCK_IN_TRANSIT,
+                    \App\Services\Export\ExportLedgerService::STOCK_BILL_OF_LADING,
+                ]);
+            } else {
+                $query->where('voucher_type', $request->voucher_type);
+            }
         }
 
         // Movement Type Filter (stock-in / stock-out)

@@ -27,6 +27,9 @@ class Transaction extends Model
         'grn_no',
         'action',
         'amount',
+        'currency_id',      // foreign-currency rows (Export): currency, amount in that currency and the rate used
+        'fc_amount',
+        'exchange_rate',
         'purpose',
         'remarks',
         'jv_narration',

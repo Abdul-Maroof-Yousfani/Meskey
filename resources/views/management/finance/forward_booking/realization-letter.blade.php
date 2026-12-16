@@ -8,23 +8,32 @@
     $rateFormat = fn ($rate) => number_format((float) $rate, round((float) $rate, 2) == (float) $rate ? 2 : 4);
 @endphp
 
+{{-- Text parts can be edited and saved on the letter (Edit Text); the tables stay as saved in the realization. --}}
+@letterContext('forward_booking_realization', $realization->id)
+
 @section('title', 'Realization Letter - ' . $eforms->pluck('reference')->implode(', '))
 
 @section('content')
     <div class="lh-meta">
-        <div class="lh-to">
+        @letterText('to', 'div', 'lh-to')
             To,<br>
             The Manager,<br>
             {{ $bankLabel }},<br>
             {!! nl2br(e($bankAddress ?? '')) !!}
-        </div>
-        <div class="lh-date">{{ $letterDate->format('F d, Y') }}</div>
+        @endLetterText
+        @letterText('date', 'div', 'lh-date')
+            {{ $letterDate->format('F d, Y') }}
+        @endLetterText
     </div>
 
-    <div class="lh-subject">Subject: Adjustment of Export Proceeds</div>
+    @letterText('subject', 'div', 'lh-subject')
+        Subject: Adjustment of Export Proceeds
+    @endLetterText
 
-    <p>Dear Sir/Madam,</p>
-    <p>Please note below information for adjustment of our Export Proceed:</p>
+    @letterText('body')
+        <p>Dear Sir/Madam,</p>
+        <p>Please note below information for adjustment of our Export Proceed:</p>
+    @endLetterText
 
     <h4>Payment Detail:</h4>
     <table>
@@ -54,6 +63,7 @@
             @endif
         </tbody>
     </table>
+    @letterText('after_payment', 'div', '', 'Extra text after Payment Detail')@endLetterText
 
     <h4>Exchange Rate:</h4>
     <table>
@@ -80,9 +90,11 @@
             @endforeach
         </tbody>
     </table>
+    @letterText('after_exchange', 'div', '', 'Extra text after Exchange Rate')@endLetterText
 
     @if ($adjustments->isNotEmpty())
         <h4>Adjustment Detail:</h4>
+        @letterText('adjustment')
         @foreach ($adjustments as $adjustment)
             @php
                 $bankAccount = $adjustment->bankAccount;
@@ -96,6 +108,7 @@
                 in our {{ $adjustment['currency'] }} {{ $accountText }}@if (!empty($adjustment['detail'])), {{ lcfirst($adjustment['detail']) }}@endif.
             </p>
         @endforeach
+        @endLetterText
     @endif
 
     @include('management.layouts.partials.letter-signature')

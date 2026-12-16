@@ -18,6 +18,10 @@
                         class="btn btn-outline-primary mr-1">
                         <i class="ft-check-square mr-1"></i> Booking Realization
                     </a>
+                    <button type="button" class="btn btn-outline-success mr-1" title="Export the filtered list to Excel"
+                        onclick="exportToExcel('fb-booking-table', 'Forward_Booking_' + moment().format('YYYY-MM-DD'))">
+                        <i class="ft-download mr-1"></i> Export Excel
+                    </button>
                     <button type="button" class="btn btn-primary"
                         onclick="openModal(this, '{{ route('forward-booking.booking-modal', ['mode' => 'create']) }}', 'Create Booking Form', false, '75%')">
                         <i class="ft-plus mr-1"></i> Create Booking
@@ -98,8 +102,7 @@
                                         'rate' => 'PKR Conversion Rate',
                                     ] as $field => $label)
                                         <div class="col-6 col-md-3 col-lg-2 mb-1">
-                                            <label for="fb-{{ $field }}" class="form-label">{{ $label }}</label>
-                                            <input type="text" inputmode="decimal" class="form-control" id="fb-{{ $field }}" name="{{ $field }}" placeholder="e.g. 100000">
+                                            @include('management.layouts.partials.amount-filter', ['name' => $field, 'label' => $label, 'id' => 'fb-' . $field, 'placeholder' => $field === 'rate' ? 'e.g. 280' : 'e.g. 100000'])
                                         </div>
                                     @endforeach
                                     <div class="col-6 col-md-3 col-lg-2 mb-1">

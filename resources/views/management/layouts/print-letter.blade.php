@@ -9,6 +9,10 @@
             @include('management.layouts.partials.letter-signature')
         @endsection
 
+    Editable text (saved per record, Edit Text / Save / Reset on the print bar):
+        @letterContext('type', $id) at the top of the letter, then @letterText('key') default @endLetterText
+        around each text part. See App\Support\LetterText; types go in config letterhead.editable_types.
+
     Optional: $company (defaults to the current company), $embed (true = no print bar, e.g. inside an iframe),
     @push('letter-styles') for page-specific CSS.
     Header/footer text: config/letterhead.php
@@ -16,12 +20,15 @@
 @php
     $letterhead = \App\Support\Letterhead::for($company ?? null);
     $embed = $embed ?? false;
+    $editable = !$embed && \App\Support\LetterText::active();
+    $savedText = $editable ? \App\Support\LetterText::record() : null;
 @endphp
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Letter')</title>
     <style>
         @page { size: A4; margin: 0; }
@@ -34,6 +41,27 @@
         /* Print button (screen only) */
         .lh-print-bar { padding: 10px; text-align: center; background: #f8fafc; border-bottom: 1px solid #cbd5e1; margin-bottom: 18px; }
         .lh-print-btn { border: 0; background: #1d4ed8; color: #fff; padding: 8px 26px; font-weight: 700; font-size: 13px; cursor: pointer; border-radius: 4px; }
+        .lh-print-bar .lh-btn { border: 1px solid #94a3b8; background: #fff; color: #1e293b; padding: 7px 16px; font-weight: 600; font-size: 13px; cursor: pointer; border-radius: 4px; margin-right: 6px; }
+        .lh-print-bar .lh-btn:hover { background: #f1f5f9; }
+        .lh-print-bar .lh-btn-back { float: left; }
+        .lh-print-bar::after { content: ""; display: block; clear: both; }
+        .lh-print-bar .lh-btn-save { background: #15803d; border-color: #15803d; color: #fff; }
+        .lh-print-bar .lh-btn-save:hover { background: #166534; }
+        .lh-print-bar .lh-btn-danger { color: #b91c1c; border-color: #fca5a5; }
+        .lh-print-bar .lh-fmt { min-width: 34px; padding: 7px 10px; margin-right: 2px; }
+        .lh-print-bar .lh-sep { display: inline-block; width: 1px; height: 24px; background: #cbd5e1; margin: 0 10px 0 4px; vertical-align: middle; }
+        .lh-print-bar [hidden] { display: none !important; }
+        .lh-status { display: block; font-size: 12px; color: #64748b; margin-top: 6px; }
+        .lh-status.is-saved { color: #15803d; }
+        .lh-status.is-error { color: #b91c1c; }
+
+        /* Editable text blocks */
+        .lh-editable { outline: none; }
+        .lh-editable.lh-empty { display: none; }
+        body.lh-editing .lh-editable { outline: 1px dashed #60a5fa; outline-offset: 3px; background: #f5f9ff; cursor: text; min-height: 1.5em; }
+        body.lh-editing .lh-editable:focus { outline: 2px solid #2563eb; background: #fff; }
+        body.lh-editing .lh-editable.lh-empty { display: block; margin-bottom: 12px; }
+        body.lh-editing .lh-editable.lh-empty::before { content: attr(data-placeholder); color: #94a3b8; font-style: italic; }
 
         /* A4 sheet on screen */
         .lh-sheet { width: 210mm; min-height: 297mm; margin: 0 auto 24px; background: #fff; box-shadow: 0 2px 14px rgba(0, 0, 0, .18);
@@ -95,6 +123,8 @@
         @media print {
             body, body.embed { background: #fff; }
             .lh-print-bar { display: none; }
+            .lh-editable { outline: none !important; background: none !important; }
+            .lh-editable.lh-empty { display: none !important; }
             .lh-sheet { width: auto; min-height: 0; margin: 0; box-shadow: none; display: block; }
             .lh-header { position: fixed; top: 0; left: 0; right: 0; }
             .lh-footer { position: fixed; bottom: 0; left: 0; right: 0; }
@@ -108,7 +138,29 @@
 <body class="{{ $embed ? 'embed' : '' }}">
     @unless ($embed)
         <div class="lh-print-bar">
-            <button type="button" class="lh-print-btn" onclick="window.print()">Print Letter</button>
+            <button type="button" class="lh-btn lh-btn-back" id="lhBack" title="Close this letter and go back">&larr; Back</button>
+            @if ($editable)
+                <button type="button" class="lh-btn" id="lhEdit" title="Change the text of this letter">Edit Text</button>
+                <span id="lhEditTools" hidden>
+                    <button type="button" class="lh-btn lh-fmt" data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+                    <button type="button" class="lh-btn lh-fmt" data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+                    <button type="button" class="lh-btn lh-fmt" data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
+                    <span class="lh-sep"></span>
+                    <button type="button" class="lh-btn lh-btn-save" id="lhSave">Save Text</button>
+                    <button type="button" class="lh-btn" id="lhCancel">Cancel</button>
+                </span>
+                <button type="button" class="lh-btn lh-btn-danger" id="lhReset" title="Remove the saved text and use the default text again" @unless ($savedText) hidden @endunless>Reset to Default</button>
+            @endif
+            <button type="button" class="lh-print-btn" id="lhPrint">Print Letter</button>
+            @if ($editable)
+                <span class="lh-status {{ $savedText ? 'is-saved' : '' }}" id="lhStatus">
+                    @if ($savedText)
+                        Saved text in use &middot; {{ $savedText->editor?->name ? 'by ' . $savedText->editor->name . ' · ' : '' }}{{ $savedText->updated_at->format('d-M-Y h:i A') }}
+                    @else
+                        Default text &middot; click Edit Text to change it, then Save Text to keep it for later prints
+                    @endif
+                </span>
+            @endif
         </div>
     @endunless
 
@@ -166,5 +218,160 @@
             <div class="lh-bottombar"></div>
         </footer>
     </div>
+
+    @unless ($embed)
+        <script>
+            (function () {
+                var printBtn = document.getElementById('lhPrint');
+
+                // Letters open in a new tab: Back closes it; opened in the same tab, it goes back.
+                document.getElementById('lhBack').addEventListener('click', function () {
+                    if (window.opener || window.history.length <= 1) {
+                        window.close();
+                        setTimeout(function () { if (document.referrer) window.location.href = document.referrer; }, 300);
+                    } else {
+                        window.history.back();
+                    }
+                });
+                @unless ($editable)
+                    printBtn.addEventListener('click', function () { window.print(); });
+                    return;
+                @endunless
+
+                var cfg = {
+                    type: @json(\App\Support\LetterText::type()),
+                    record_id: @json(\App\Support\LetterText::recordId()),
+                    saveUrl: @json(route('letter-text.save')),
+                    resetUrl: @json(route('letter-text.reset')),
+                    token: document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                };
+                var blocks = Array.prototype.slice.call(document.querySelectorAll('.lh-editable'));
+                var original = new Map();
+                var editing = false;
+                var $ = function (id) { return document.getElementById(id); };
+                var status = $('lhStatus');
+
+                blocks.forEach(function (block) { original.set(block, block.innerHTML); });
+
+                function isEmpty(block) { return block.textContent.replace(/ /g, ' ').trim() === ''; }
+                function isDirty() { return blocks.some(function (b) { return b.innerHTML !== original.get(b); }); }
+                function setStatus(text, cls) { status.textContent = text; status.className = 'lh-status ' + (cls || ''); }
+
+                function setEditing(on) {
+                    editing = on;
+                    document.body.classList.toggle('lh-editing', on);
+                    blocks.forEach(function (b) { b.contentEditable = on ? 'true' : 'false'; });
+                    $('lhEdit').hidden = on;
+                    $('lhEditTools').hidden = !on;
+                }
+
+                function request(method, body) {
+                    return fetch(method === 'DELETE' ? cfg.resetUrl : cfg.saveUrl, {
+                        method: method,
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': cfg.token, 'X-Requested-With': 'XMLHttpRequest' },
+                        credentials: 'same-origin',
+                        body: JSON.stringify(body)
+                    }).then(function (resp) {
+                        return resp.json().catch(function () { return {}; }).then(function (data) {
+                            if (!resp.ok) {
+                                var errors = data.errors ? Object.values(data.errors).flat().join(' ') : '';
+                                throw new Error(errors || data.message || 'Could not save the letter text.');
+                            }
+                            return data;
+                        });
+                    });
+                }
+
+                // Only blocks the user changed, plus blocks already saved, are stored;
+                // the rest keep their default text (which follows the record).
+                function save() {
+                    var content = {};
+                    blocks.forEach(function (b) {
+                        if (b.innerHTML !== original.get(b) || b.dataset.saved === '1') {
+                            content[b.dataset.key] = isEmpty(b) ? '' : b.innerHTML;
+                        }
+                    });
+                    if (!Object.keys(content).length) { setEditing(false); return Promise.resolve(); }
+
+                    setStatus('Saving...');
+                    return request('POST', { type: cfg.type, record_id: cfg.record_id, content: content }).then(function (data) {
+                        blocks.forEach(function (b) {
+                            if (Object.prototype.hasOwnProperty.call(data.content || {}, b.dataset.key)) {
+                                b.innerHTML = data.content[b.dataset.key];
+                                b.dataset.saved = '1';
+                                b.classList.toggle('lh-empty', isEmpty(b));
+                            }
+                            original.set(b, b.innerHTML);
+                        });
+                        setEditing(false);
+                        $('lhReset').hidden = false;
+                        setStatus('Saved text in use · ' + (data.saved_by ? 'by ' + data.saved_by + ' · ' : '') + data.saved_at, 'is-saved');
+                    }).catch(function (err) {
+                        setStatus(err.message, 'is-error');
+                        throw err;
+                    });
+                }
+
+                $('lhEdit').addEventListener('click', function () {
+                    setEditing(true);
+                    if (blocks[0]) blocks[0].focus();
+                });
+
+                $('lhCancel').addEventListener('click', function () {
+                    if (isDirty() && !confirm('Discard the changes you made?')) return;
+                    blocks.forEach(function (b) {
+                        b.innerHTML = original.get(b);
+                        b.classList.toggle('lh-empty', isEmpty(b));
+                    });
+                    setEditing(false);
+                });
+
+                $('lhSave').addEventListener('click', function () { save().catch(function () {}); });
+
+                $('lhReset').addEventListener('click', function () {
+                    if (!confirm('Remove the saved text of this letter and use the default text again?')) return;
+                    setStatus('Restoring default text...');
+                    request('DELETE', { type: cfg.type, record_id: cfg.record_id }).then(function () {
+                        blocks = []; // nothing left to warn about on reload
+                        window.location.reload();
+                    }).catch(function (err) { setStatus(err.message, 'is-error'); });
+                });
+
+                document.querySelectorAll('#lhEditTools [data-cmd]').forEach(function (btn) {
+                    btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+                    btn.addEventListener('click', function () { document.execCommand(btn.dataset.cmd); });
+                });
+
+                blocks.forEach(function (b) {
+                    b.addEventListener('input', function () { b.classList.toggle('lh-empty', isEmpty(b)); });
+                    // Paste as plain text, so formatting from other documents does not come along.
+                    b.addEventListener('paste', function (e) {
+                        e.preventDefault();
+                        document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain'));
+                    });
+                });
+
+                // Print what is on the page; unsaved changes are saved first.
+                printBtn.addEventListener('click', function () {
+                    if (editing && isDirty()) {
+                        save().then(function () { window.print(); }).catch(function () {});
+                        return;
+                    }
+                    if (editing) setEditing(false);
+                    window.print();
+                });
+
+                window.addEventListener('beforeunload', function (e) {
+                    if (isDirty()) { e.preventDefault(); e.returnValue = ''; }
+                });
+
+                // Opened with ?edit=1 ("Edit & Print"): start in edit mode.
+                if (@json(request()->boolean('edit'))) {
+                    setEditing(true);
+                    if (blocks[0]) blocks[0].focus();
+                }
+            })();
+        </script>
+    @endunless
 </body>
 </html>

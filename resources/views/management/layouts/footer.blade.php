@@ -378,7 +378,7 @@
         var cloneTable = table.cloneNode(true);
 
         // Remove hidden rows, scripts, icons, or badges that shouldn't pollute export
-        cloneTable.querySelectorAll('.d-none, script, style, .ant-table-placeholder').forEach(el => el.remove());
+        cloneTable.querySelectorAll('.d-none, .no-export, script, style, .ant-table-placeholder').forEach(el => el.remove());
 
         // Create worksheet with raw: false so data-t and data-v attributes are respected
         var ws = XLSX.utils.table_to_sheet(cloneTable, { raw: false });

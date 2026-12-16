@@ -28,6 +28,7 @@
                     </td>
                     <td>
                         <p class="m-0">{{ number_format((float) $row->rate, 2) }}</p>
+                        <small>{{ \App\Models\Master\ClearingAgent::RATE_TYPES[$row->rate_type ?? 'per_container'] ?? '' }}</small>
                     </td>
                     <td>
                         <p class="m-0"><small>{{ $row->address ?? '--' }}</small></p>

@@ -74,10 +74,9 @@ class ForwardBookingController extends Controller
                 return false;
             }
 
-            // "100000" finds 100,000.00 and "280" finds 280.00.
+            // Each number with its condition: = (exact), <, <=, >, >= or between (AmountFilter).
             foreach ($numbers as $field => $value) {
-                $wanted = str_replace(',', '', trim((string) $request->input($field)));
-                if ($wanted !== '' && !str_contains(number_format($value($booking), 2, '.', ''), $wanted)) {
+                if (!\App\Support\AmountFilter::matches($request, $field, $value($booking), $field === 'rate' ? 4 : 2)) {
                     return false;
                 }
             }
@@ -198,11 +197,20 @@ class ForwardBookingController extends Controller
 
         $lines = $booking->realizationLines()
             ->whereHas('realization')
-            ->with(['realization.eforms', 'realization.receiptVoucher:id,unique_no'])
+            ->with(['realization.eforms', 'realization.receiptVoucher:id,unique_no', 'formE:id,form_e_no', 'paymentIntimation:id,customer_id', 'paymentIntimation.customer:id,name'])
             ->get()
             ->sortBy(fn ($line) => [$line->realization->realization_date, $line->id]);
 
         return view('management.finance.forward_booking.partials.booking-view', compact('booking', 'lines'));
+    }
+
+    /** Close out voucher of a closed out booking (entries are shown, posting to the ledger comes later). */
+    public function closeOutVoucherModal($id)
+    {
+        $booking = ForwardBooking::forCurrentCompany()->withTotals()->with('bankAccount')->findOrFail($id);
+        abort_unless($booking->is_closed_out, 404);
+
+        return view('management.finance.forward_booking.partials.close-out-voucher', compact('booking'));
     }
 
     public function closeOutModal($id)
@@ -219,7 +227,7 @@ class ForwardBookingController extends Controller
         $booking = ForwardBooking::forCurrentCompany()->withTotals()->findOrFail($id);
 
         if (!$booking->can_close_out) {
-            throw ValidationException::withMessages(['spot_rate' => 'Only a booking past its expiry date with a remaining balance can be closed out.']);
+            throw ValidationException::withMessages(['spot_rate' => 'Only a booking whose expiry date is today or has passed, with a remaining balance, can be closed out.']);
         }
 
         $validated = $request->validate([

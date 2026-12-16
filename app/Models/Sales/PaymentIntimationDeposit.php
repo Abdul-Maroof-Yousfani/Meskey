@@ -15,6 +15,7 @@ class PaymentIntimationDeposit extends Model
     protected $fillable = [
         'payment_intimation_id',
         'export_form_e_id',
+        'currency_id',
         'bank_id',
         'payment_deposit',
         'attachment',
@@ -28,6 +29,12 @@ class PaymentIntimationDeposit extends Model
     public function bank()
     {
         return $this->belongsTo(Bank::class, 'bank_id');
+    }
+
+    /** Currency of an "Other" deposit (no Form-E); a Form-E row uses its Export Order currency */
+    public function currency()
+    {
+        return $this->belongsTo(\App\Models\Export\Currency::class, 'currency_id');
     }
 
     /** Export type: ye deposit kis Form-E ke against hai */

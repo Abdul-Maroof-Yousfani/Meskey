@@ -102,7 +102,17 @@
                         @php $rvNo = $line->realization->receiptVoucher?->unique_no; @endphp
                         <tr>
                             <td class="text-center">{{ $loop->iteration }}</td>
-                            <td>{{ $line->realization->eforms->pluck('reference')->implode(', ') ?: '-' }}</td>
+                            @php
+                                // The line's own E-Form (or "Other": deposit not against a Form-E), with the buyer
+                                $eformName = $line->formE
+                                    ? ($line->formE->form_e_no ?: 'Form-E #' . $line->formE->id)
+                                    : ($line->payment_intimation_id ? 'Other' : ($line->realization->eforms->pluck('reference')->implode(', ') ?: '-'));
+                                $buyer = $line->paymentIntimation?->customer?->name;
+                            @endphp
+                            <td>
+                                {{ $eformName }}@if ($buyer) <span class="text-muted">|</span> <strong>{{ $buyer }}</strong>@endif
+                                @if ($line->payment_intimation_id)<br><small class="text-muted">PI #{{ $line->payment_intimation_id }}</small>@endif
+                            </td>
                             <td class="text-nowrap">{{ $line->realization->realization_date->format('d-M-Y') }}</td>
                             <td class="text-right text-nowrap">{{ number_format((float) $line->amount, 2) }}</td>
                             <td class="text-right">{{ $rateFormat($line->rate) }}</td>
@@ -157,9 +167,9 @@
         <div class="col-12 text-right">
             <button type="button" class="btn btn-danger modal-sidebar-close">Close</button>
             @if ($booking->is_closed_out)
-                <a class="btn btn-secondary" target="_blank" href="{{ route('forward-booking.close-out-letter', $booking->id) }}"><i class="ft-printer mr-1"></i>Close Out Letter</a>
+                <button type="button" class="btn btn-secondary" onclick="fbPrintLetter('{{ route('forward-booking.close-out-letter', $booking->id) }}', 'Close Out Letter')"><i class="ft-printer mr-1"></i>Close Out Letter</button>
             @endif
-            <button type="button" class="btn btn-primary" id="fb-print-booking-letter"><i class="ft-printer mr-1"></i>Print Booking Letter</button>
+            <button type="button" class="btn btn-primary" onclick="fbPrintLetter('{{ $letterUrl }}', 'Booking Letter')"><i class="ft-printer mr-1"></i>Print Booking Letter</button>
         </div>
     </div>
 </div>
@@ -169,27 +179,3 @@
     .fb-booking-view .fb-view-item > span { display: block; margin-bottom: 2px; color: #5b6573; font-size: 11px; font-weight: 600; text-transform: uppercase; }
     .fb-booking-view .fb-view-item > strong { word-break: break-word; }
 </style>
-
-<script>
-    (function () {
-        // Letter is not shown here: it loads in a hidden frame and the print dialog opens straight away.
-        $('#fb-print-booking-letter').on('click', function () {
-            var $button = $(this).prop('disabled', true);
-            $('#fb-print-frame').remove();
-
-            var $frame = $('<iframe>', { id: 'fb-print-frame', title: 'Booking letter' })
-                .css({ position: 'fixed', right: 0, bottom: 0, width: 0, height: 0, border: 0 })
-                .on('load', function () {
-                    $button.prop('disabled', false);
-                    try {
-                        this.contentWindow.focus();
-                        this.contentWindow.print();
-                    } catch (e) {
-                        window.open(@json($letterUrl), '_blank');
-                    }
-                })
-                .attr('src', @json($letterUrl . '?embed=1'))
-                .appendTo('body');
-        });
-    })();
-</script>

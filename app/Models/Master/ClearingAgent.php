@@ -14,11 +14,18 @@ class ClearingAgent extends Model
 {
     use HasFactory, Cacheable; // master data: queries cache (app/Traits/Cacheable.php)
 
+    /** How the rate is applied on an Export DO / DC (rate_type column). */
+    public const RATE_TYPES = [
+        'per_container' => 'Per Container',
+        'per_mt' => 'Per MT',
+    ];
+
     protected $fillable = [
         'company_id',
         'unique_no',
         'name',
         'rate',
+        'rate_type', // per_container / per_mt: how the rate is applied (Export DO accrual / DC actual)
         'account_id',
         'owner_name',
         'owner_mobile_no',

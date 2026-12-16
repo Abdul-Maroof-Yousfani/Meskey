@@ -54,7 +54,7 @@ class PaymentIntimationController extends Controller
         $perPage = $request->get('per_page', 25);
         $search = $request->search;
 
-        $query = $this->query()->with(['customer', 'formEs.exportOrder.currency', 'deposits.bank', 'bank_relation'])->latest();
+        $query = $this->query()->with(['customer', 'formEs.exportOrder.currency', 'deposits.bank', 'deposits.currency', 'bank_relation'])->latest();
 
         if ($search) {
             $query->where(function ($q) use ($search) {
@@ -98,6 +98,10 @@ class PaymentIntimationController extends Controller
             return response()->json(['error' => $error], 422);
         }
 
+        if ($error = $this->otherCurrencyError($deposits)) {
+            return response()->json(['error' => $error], 422);
+        }
+
         $payload = [
             'type' => self::TYPE,
             'customer_id' => $request->customer_id,
@@ -124,6 +128,7 @@ class PaymentIntimationController extends Controller
             foreach ($deposits['rows'] as $dep) {
                 $payment_intimation->deposits()->create([
                     'export_form_e_id' => $dep['form_e_id'],
+                    'currency_id' => $dep['currency_id'],
                     'bank_id' => $dep['bank_id'],
                     'payment_deposit' => $dep['payment_deposit'],
                     'attachment' => $this->uploadAttachment($dep['file']),
@@ -144,7 +149,7 @@ class PaymentIntimationController extends Controller
     public function edit($id)
     {
         abort_unless(PaymentIntimation::canBeViewed(self::TYPE), 403);
-        $payment_intimation = $this->query()->with(['formEs.exportOrder.currency', 'deposits.bank', 'deposits.formE'])->findOrFail($id);
+        $payment_intimation = $this->query()->with(['formEs.exportOrder.currency', 'deposits.bank', 'deposits.currency', 'deposits.formE'])->findOrFail($id);
         abort_unless($payment_intimation->canBeManaged() || $payment_intimation->canChangeStatus(), 403, 'Only the user who created this payment intimation can edit it.');
 
         $customers = $this->buyersWithFormE($payment_intimation->customer_id);
@@ -163,7 +168,7 @@ class PaymentIntimationController extends Controller
         abort_unless(PaymentIntimation::canBeViewed(self::TYPE), 403);
         $payment_intimation = $this->query()->with([
             'customer', 'formEs.exportOrder.currency', 'formEs.exportOrder.packingItems',
-            'deposits.bank', 'deposits.formE', 'bank_relation',
+            'deposits.bank', 'deposits.currency', 'deposits.formE', 'bank_relation',
         ])->findOrFail($id);
 
         // Har Form-E: amount, ab tak kitni intimation (saari, ye bhi), remaining
@@ -198,6 +203,10 @@ class PaymentIntimationController extends Controller
             return response()->json(['error' => $error], 422);
         }
 
+        if ($error = $this->otherCurrencyError($deposits)) {
+            return response()->json(['error' => $error], 422);
+        }
+
         $payload = [
             'customer_id' => $request->customer_id,
             'payment_deposit' => $deposits['total'],
@@ -222,6 +231,7 @@ class PaymentIntimationController extends Controller
             foreach ($deposits['rows'] as $dep) {
                 $payment_intimation->deposits()->create([
                     'export_form_e_id' => $dep['form_e_id'],
+                    'currency_id' => $dep['currency_id'],
                     'bank_id' => $dep['bank_id'],
                     'payment_deposit' => $dep['payment_deposit'],
                     'attachment' => $this->uploadAttachment($dep['file']) ?? ($oldAttachments[$dep['id']] ?? null),
@@ -336,6 +346,8 @@ class PaymentIntimationController extends Controller
                 }
             }],
             'deposits.*.attachment' => 'nullable|file|mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt',
+            // Other row ki currency (Form-E row ki currency Export Order se aati hai)
+            'deposits.*.currency_id' => 'nullable|integer|exists:currencies,id',
         ], [
             'customer_id.required' => 'Please select the Buyer.',
             'deposits.required' => 'At least one Form-E, Bank and Payment Deposit row is required.',
@@ -365,6 +377,56 @@ class PaymentIntimationController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * Other rows (no Form-E) need a currency. When the intimation also has a Form-E row, every Other row
+     * takes that Form-E's currency (Export Order); otherwise the Other rows must all have one currency.
+     */
+    private function otherCurrencyError(array &$deposits): ?string
+    {
+        $otherKeys = array_keys(array_filter($deposits['rows'], fn ($row) => !$row['form_e_id']));
+        if (!$otherKeys) {
+            return null;
+        }
+
+        $formECurrencyId = null;
+        if ($deposits['form_e_ids']) {
+            $formECurrencyId = ExportFormE::with('exportOrder:id,currency_id')
+                ->whereIn('id', $deposits['form_e_ids'])->get()
+                ->map(fn ($formE) => $formE->exportOrder?->currency_id)
+                ->filter()->first();
+        }
+
+        foreach ($otherKeys as $key) {
+            if ($formECurrencyId) {
+                $deposits['rows'][$key]['currency_id'] = (int) $formECurrencyId;
+            } elseif (!$deposits['rows'][$key]['currency_id']) {
+                return 'Please select the currency for the Other row.';
+            }
+        }
+
+        $currencyIds = collect($deposits['rows'])->only($otherKeys)->pluck('currency_id')->unique();
+        if ($currencyIds->count() > 1) {
+            return 'Other rows have different currencies. Please use one currency in this payment intimation.';
+        }
+
+        return null;
+    }
+
+    /** Active currencies of the current company for the Other row (plus saved ones, for edit). */
+    public static function currencyOptions(array $keepIds = [])
+    {
+        return \App\Models\Export\Currency::query()
+            ->where(function ($q) use ($keepIds) {
+                $q->where('status', 'active')
+                    ->when(getCurrentCompany(), fn ($q, $company) => $q->where('company_id', $company->id));
+                if ($keepIds) {
+                    $q->orWhereIn('id', $keepIds);
+                }
+            })
+            ->orderBy('currency_name')
+            ->get(['id', 'currency_name', 'currency_code']);
     }
 
     /**
@@ -518,6 +580,7 @@ class PaymentIntimationController extends Controller
         return $formEs->map(fn ($formE) => [
                 'id' => $formE->id,
                 'currency' => $this->currencyCode($formE->exportOrder?->currency),
+                'currency_id' => $formE->exportOrder?->currency_id,
                 'bank_id' => self::formEBankId($formE),
                 'text' => collect([
                     $formE->form_e_no ?: ('Form-E #' . $formE->id),
@@ -567,6 +630,8 @@ class PaymentIntimationController extends Controller
                 'id' => $item['id'] ?? null,
                 'file' => $request->file("deposits.$key.attachment"),
                 'form_e_id' => $formEId,
+                // Sirf Other row ki; otherCurrencyError() Form-E wali currency laga deta hai
+                'currency_id' => $formEId ? null : ((int) ($item['currency_id'] ?? 0) ?: null),
                 'bank_id' => $item['bank_id'],
                 'payment_deposit' => $amount,
             ];

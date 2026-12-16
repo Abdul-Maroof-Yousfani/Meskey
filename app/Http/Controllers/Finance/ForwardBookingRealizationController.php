@@ -81,10 +81,9 @@ class ForwardBookingRealizationController extends Controller
                 return false;
             }
 
-            // "100000" finds 100,000.00 and "280" finds 280.00.
+            // Each number with its condition: = (exact), <, <=, >, >= or between (AmountFilter).
             foreach ($numbers as $field => $value) {
-                $wanted = str_replace(',', '', trim((string) $request->input($field)));
-                if ($wanted !== '' && !str_contains(number_format($value($realization), 2, '.', ''), $wanted)) {
+                if (!\App\Support\AmountFilter::matches($request, $field, $value($realization), $field === 'rate' ? 4 : 2)) {
                     return false;
                 }
             }
@@ -117,7 +116,13 @@ class ForwardBookingRealizationController extends Controller
             ->with(['eforms.bankAccount', 'lines.booking.bankAccount', 'lines.formE', 'adjustments.bankAccount', 'adjustments.formE', 'receiptVoucher:id,unique_no', 'createdBy'])
             ->findOrFail($id);
 
-        return view('management.finance.forward_booking.partials.realization-view', compact('realization'));
+        // Buyer of each intimation, shown with its E-Form
+        $buyers = PaymentIntimation::with('customer:id,name')
+            ->whereIn('id', $realization->eforms->pluck('payment_intimation_id'))
+            ->get(['id', 'customer_id'])
+            ->mapWithKeys(fn ($intimation) => [$intimation->id => $intimation->customer?->name]);
+
+        return view('management.finance.forward_booking.partials.realization-view', compact('realization', 'buyers'));
     }
 
     public function modal(Request $request, $mode, $id = null)
@@ -292,7 +297,7 @@ class ForwardBookingRealizationController extends Controller
                 // Older intimations were saved without company_id.
                 $query->where(fn ($q) => $q->where('company_id', $company->id)->orWhereNull('company_id'));
             })
-            ->with(['customer:id,name', 'formEs.exportOrder.currency', 'bank_relation:id,bank_name,branch', 'deposits'])
+            ->with(['customer:id,name', 'formEs.exportOrder.currency', 'bank_relation:id,bank_name,branch', 'deposits.currency'])
             ->latest()
             ->get()
             ->map(function (PaymentIntimation $intimation) use ($used, $own, $usedByFormE) {
@@ -367,7 +372,8 @@ class ForwardBookingRealizationController extends Controller
 
     /**
      * Form-Es of an intimation with what was deposited against each and what is left of it.
-     * Deposits without a Form-E belong to the only Form-E when there is one, else to "Without Form-E".
+     * Deposits chosen as "Other" in Export Payment Intimation (no Form-E) are their own E-Form "Other" (key piId:0).
+     * Older deposits were linked to their intimation's single Form-E by migration, so a deposit without a Form-E is Other.
      */
     private static function formEOptions(PaymentIntimation $intimation, array $usedByFormE): array
     {
@@ -376,7 +382,7 @@ class ForwardBookingRealizationController extends Controller
         $deposited = [];
 
         foreach ($intimation->deposits as $deposit) {
-            $formEId = (int) ($deposit->export_form_e_id ?: $single);
+            $formEId = (int) $deposit->export_form_e_id;
             $deposited[$formEId] = ($deposited[$formEId] ?? 0) + (float) $deposit->payment_deposit;
         }
         // Older intimations without deposit rows: the whole payment.
@@ -393,7 +399,7 @@ class ForwardBookingRealizationController extends Controller
             $options[] = [
                 'key' => $key,
                 'form_e_id' => $formEId ?: null,
-                'form_e_no' => $formE ? ($formE->form_e_no ?: 'Form-E #' . $formE->id) : 'Without Form-E',
+                'form_e_no' => $formE ? ($formE->form_e_no ?: 'Form-E #' . $formE->id) : 'Other',
                 'total' => $total,
                 'available' => max(round($total - ($usedByFormE[$key] ?? 0), 2), 0),
             ];
@@ -415,7 +421,7 @@ class ForwardBookingRealizationController extends Controller
         return collect($used)->map(fn ($amount, $formEId) => [
             'key' => self::formEKey($piId, $formEId),
             'form_e_id' => $formEId ?: null,
-            'form_e_no' => $formEs->has($formEId) ? ($formEs[$formEId]->form_e_no ?: 'Form-E #' . $formEId) : 'Without Form-E',
+            'form_e_no' => $formEs->has($formEId) ? ($formEs[$formEId]->form_e_no ?: 'Form-E #' . $formEId) : 'Other',
             'total' => round($amount, 2),
             'available' => round($amount, 2),
         ])->values()->all();
@@ -424,11 +430,15 @@ class ForwardBookingRealizationController extends Controller
     private static function intimationSnapshot(PaymentIntimation $intimation): array
     {
         $formENos = $intimation->formEs->map(fn ($formE) => $formE->form_e_no ?: 'Form-E #' . $formE->id)->implode(', ');
+        $hasOther = $intimation->deposits->contains(fn ($deposit) => !$deposit->export_form_e_id);
         $bank = $intimation->bank_relation;
 
         return [
             'payment_intimation_id' => $intimation->id,
-            'reference' => 'Form-E ' . ($formENos ?: 'N/A'),
+            // "Form-E HMB-1, Other" / "Other" when a deposit is not against a Form-E
+            'reference' => $formENos !== ''
+                ? 'Form-E ' . $formENos . ($hasOther ? ', Other' : '')
+                : ($hasOther ? 'Other' : 'Form-E N/A'),
             'sub_reference' => trim(($intimation->customer->name ?? 'N/A') . ' | PI #' . $intimation->id
                 . ' | ' . $intimation->created_at?->format('d-M-Y')),
             'form_e_no' => $formENos,

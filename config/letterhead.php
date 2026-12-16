@@ -54,4 +54,14 @@ return [
     'companies' => [
         // 2 => ['legal_name' => 'Other Company (Pvt) Ltd'],
     ],
+
+    /*
+    | Letters whose text can be edited and saved (@letterContext type => model of the record).
+    | Saving checks that the record exists (for the current company when the model has forCurrentCompany).
+    */
+    'editable_types' => [
+        'forward_booking' => App\Models\Finance\ForwardBooking::class,
+        'forward_booking_close_out' => App\Models\Finance\ForwardBooking::class,
+        'forward_booking_realization' => App\Models\Finance\ForwardBookingRealization::class,
+    ],
 ];

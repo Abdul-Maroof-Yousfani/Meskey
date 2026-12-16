@@ -24,6 +24,16 @@
                     placeholder="Rate" class="form-control" step="0.01" min="0" autocomplete="off" />
             </div>
         </div>
+        <div class="col-xs-12 col-sm-12 col-md-4">
+            <div class="form-group">
+                <label><span class="text-danger required-asterisk">*</span> Rate Type:</label>
+                <select name="rate_type" class="form-control">
+                    @foreach (\App\Models\Master\ClearingAgent::RATE_TYPES as $value => $label)
+                        <option value="{{ $value }}" {{ old('rate_type', $clearingAgent->rate_type ?? 'per_container') === $value ? 'selected' : '' }}>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+        </div>
         <div class="col-xs-6 col-sm-6 col-md-6">
             <div class="form-group">
                 <label>NTN#: <small>(Optional)</small></label>

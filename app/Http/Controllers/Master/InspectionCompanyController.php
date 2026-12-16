@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Master;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Master\InspectionCompanyRequest;
 use App\Models\Master\InspectionCompany;
+use App\Models\Master\InspectionCompanyRate;
+use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class InspectionCompanyController extends Controller
 {
@@ -22,7 +25,7 @@ class InspectionCompanyController extends Controller
      */
     public function getList(Request $request)
     {
-        $inspectionCompanies = InspectionCompany::when($request->filled('search'), function ($q) use ($request) {
+        $inspectionCompanies = InspectionCompany::withCount('rates')->when($request->filled('search'), function ($q) use ($request) {
             $searchTerm = '%' . $request->search . '%';
             return $q->where(function ($sq) use ($searchTerm) {
                 $sq->where('name', 'like', $searchTerm);
@@ -39,7 +42,9 @@ class InspectionCompanyController extends Controller
      */
     public function create()
     {
-        return view('management.master.inspection-company.create');
+        $commodities = $this->commodities();
+
+        return view('management.master.inspection-company.create', compact('commodities'));
     }
 
     /**
@@ -48,10 +53,15 @@ class InspectionCompanyController extends Controller
     public function store(InspectionCompanyRequest $request)
     {
         $data = $request->validated();
-        $request = $request->all();
-        $fumigationCompany = InspectionCompany::create($request);
 
-        return response()->json(['success' => 'Inspection Company created successfully.', 'data' => $fumigationCompany], 201);
+        $inspectionCompany = DB::transaction(function () use ($request, $data) {
+            $inspectionCompany = InspectionCompany::create(collect($request->all())->except('rates')->all());
+            $this->syncRates($inspectionCompany, $data['rates'] ?? []);
+
+            return $inspectionCompany;
+        });
+
+        return response()->json(['success' => 'Inspection Company created successfully.', 'data' => $inspectionCompany], 201);
     }
 
     /**
@@ -60,7 +70,10 @@ class InspectionCompanyController extends Controller
     public function edit($id)
     {
         $inspectionCompany = InspectionCompany::findOrFail($id);
-        return view('management.master.inspection-company.edit', compact('inspectionCompany'));
+        $rates = $inspectionCompany->rates()->get();
+        $commodities = $this->commodities($rates->pluck('product_id')->all());
+
+        return view('management.master.inspection-company.edit', compact('inspectionCompany', 'rates', 'commodities'));
     }
 
     /**
@@ -70,9 +83,44 @@ class InspectionCompanyController extends Controller
     {
         $data = $request->validated();
         $broker = InspectionCompany::findOrFail($id);
-        $broker->update($data);
+
+        DB::transaction(function () use ($broker, $data) {
+            $broker->update(collect($data)->except('rates')->all());
+            $this->syncRates($broker, $data['rates'] ?? []);
+        });
 
         return response()->json(['success' => 'Inspection Company updated successfully.', 'data' => $broker], 200);
+    }
+
+    /** Main (parent) commodities for the rate rows; a commodity already saved stays listed even if inactive. */
+    private function commodities(array $keepIds = [])
+    {
+        return Product::whereNull('parent_id')
+            ->where(function ($q) use ($keepIds) {
+                $q->whereIn('status', ['active', 1])->orWhereIn('id', $keepIds ?: [0]);
+            })
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    /**
+     * Form ke rates DB me: company ke rates form jaise ho jaate hain (purane hata kar form wale save).
+     * Rate rows kahin aur refer nahi hoti (Export DO apna rate snapshot me rakhta hai), aur is tarah do rows
+     * ki commodity aapas me badalne par bhi unique key ka masla nahi aata. Caller transaction me hai.
+     */
+    private function syncRates(InspectionCompany $inspectionCompany, array $rates): void
+    {
+        InspectionCompanyRate::where('inspection_company_id', $inspectionCompany->id)->delete();
+
+        foreach ($rates as $row) {
+            $inspectionCompany->rates()->create([
+                'product_id' => $row['product_id'],
+                'rate' => $row['rate'],
+            ]);
+        }
+
+        // List ka "rates count" InspectionCompany ki cached query hai: sirf rates badlein to bhi naya dikhe
+        InspectionCompany::flushModelCache();
     }
 
     /**

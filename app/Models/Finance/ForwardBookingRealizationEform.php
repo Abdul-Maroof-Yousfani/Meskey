@@ -32,6 +32,15 @@ class ForwardBookingRealizationEform extends Model
         return $this->belongsTo(Bank::class, 'bank_id');
     }
 
+    /**
+     * Saved before "Other" (payment not against a Form-E) was named: an intimation without Form-E
+     * was stored as "Form-E N/A". Shown as "Other" now.
+     */
+    public function getReferenceAttribute($value): ?string
+    {
+        return $value === 'Form-E N/A' ? 'Other' : $value;
+    }
+
     /** Option key used by the realization form (same as the live intimation list). */
     public function getOptionIdAttribute(): string
     {

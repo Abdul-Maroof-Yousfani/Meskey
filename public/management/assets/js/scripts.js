@@ -3377,8 +3377,8 @@ $(document).ready(function () {
 })(window.jQuery);
 /* ===== END: Date input "Today" button ===== */
 /* ===== START: Date range picker "Today" button ===== */
-// Har daterangepicker ke footer me Clear aur Apply ke beech "Today": aaj ki date select karke Apply jaisa hi
-// chalata hai (apply handler / callback), aur button wale filter page pe filter bhi foran chalata hai. Library file nahi chhedi.
+// Har daterangepicker ke footer me Clear aur Apply ke beech "Today": calendar me aaj tak ki date select karta hai;
+// phir Apply dabane pe input bharta hai aur button wale filter page pe filter chalata hai. Library file nahi chhedi.
 // Kisi picker pe na chahiye to input pe data-no-today lagayein.
 (function ($) {
     if (!$) return;
@@ -3408,21 +3408,31 @@ $(document).ready(function () {
         return true;
     }
 
+    // Today: sirf calendar me date select karta hai (picker band nahi hota, filter nahi chalta).
+    // Calendar me start date click ki ho (end abhi chuni nahi) to wahi start, end = aaj
+    // (1 Dec click -> Today = 1 Dec - aaj). Warna dono aaj. Filter Apply dabane pe chalta hai.
     function selectToday(picker) {
-        var $el = picker.element;
-        // Calendar me start date click ki ho (end abhi chuni nahi) to wahi start rakho, end = aaj
-        // (1 Dec click -> Today = 1 Dec - aaj). Warna dono aaj.
         var keepStart = !picker.singleDatePicker && !picker.endDate && picker.startDate &&
             !picker.startDate.isAfter(picker.parseDate(todayStart()), 'day');
         if (!keepStart) picker.setStartDate(todayStart());
         picker.setEndDate(picker.singleDatePicker ? todayStart() : todayEnd());
         if (typeof picker.updateView === 'function') picker.updateView();
+        picker._todayPicked = true;
+    }
 
-        // Pehle se aaj hi select ho to library callback nahi chalati: purani date alag kar do taake
-        // callback (jo kai pages pe input bharti hai) zaroor chale
+    // Today ke baad Apply, library ke Apply handler se PEHLE: dates pehle jaisi hi hon to library
+    // callback nahi chalati, is liye purani date alag kar do taake callback (jo kai pages pe input
+    // bharti hai) zaroor chale
+    function beforeApply(picker) {
+        if (!picker._todayPicked) return;
         try { picker.oldStartDate = picker.startDate.clone().subtract(1, 'day'); } catch (e) { }
+    }
 
-        picker.clickApply(); // page ke apply.daterangepicker handlers yahin chalte hain
+    // Today ke baad Apply, page ke apply handlers ke BAAD
+    function afterApply(picker) {
+        if (!picker._todayPicked) return;
+        picker._todayPicked = false;
+        var $el = picker.element;
 
         // Kisi page ne input na bhara ho to picker ke apne format me bhar do
         try {
@@ -3435,15 +3445,24 @@ $(document).ready(function () {
             }
         } catch (e) { }
 
-        // Button wale filter pages (filterationCommon_withbtn): Today pe foran filter chalao
+        // Button wale filter pages (filterationCommon_withbtn): Apply pe filter chalao
         var form = $el.closest('form')[0];
         if (form && form.id && window.filterRunners && typeof window.filterRunners[form.id] === 'function') {
             window.filterRunners[form.id]();
         }
     }
 
+    // Native CustomEvent bhi document tak aata hai (picker ke baghair): sirf jQuery wala lein
+    $(document).on('apply.daterangepicker', function (e, picker) {
+        if (picker && picker.element) afterApply(picker);
+    });
+    $(document).on('cancel.daterangepicker', function (e, picker) {
+        if (picker && picker.element) picker._todayPicked = false;
+    });
+
     $(document).on('show.daterangepicker', function (e, picker) {
         if (!picker || !picker.container || !picker.element) return;
+        picker._todayPicked = false;
         if (picker.element.is('[data-no-today]')) return;
 
         var $buttons = picker.container.find('.drp-buttons');
@@ -3461,7 +3480,13 @@ $(document).ready(function () {
                 });
             // Tarteeb: Clear, Today, Apply
             var $apply = $buttons.find('.applyBtn');
-            if ($apply.length) $btn.insertBefore($apply); else $btn.appendTo($buttons);
+            if ($apply.length) {
+                $btn.insertBefore($apply);
+                // Apply pe direct handler: library ka (.drp-buttons pe delegated) is ke baad chalta hai
+                $apply.on('click.drpToday', function () { beforeApply(picker); });
+            } else {
+                $btn.appendTo($buttons);
+            }
         }
 
         // Har baar khulne par limits dobara (min / max badal sakti hain)

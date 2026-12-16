@@ -5,6 +5,11 @@
     $bankText = fn ($bank) => $bank ? trim($bank->bank_name . ($bank->branch ? ' - ' . $bank->branch : '')) : '-';
     $hasNostro = $realization->lines->contains(fn ($line) => $line->charges !== null);
     $eforms = $realization->eforms->keyBy('payment_intimation_id');
+    $buyers = collect($buyers ?? []);
+    // E-Form of a line / adjustment: its Form-E, or "Other" (deposit not against a Form-E)
+    $eformName = fn ($row) => $row->formE
+        ? ($row->formE->form_e_no ?: 'Form-E #' . $row->formE->id)
+        : ($row->payment_intimation_id ? 'Other' : '-');
     $letterUrl = route('forward-booking.realization-letter', $realization->id);
 @endphp
 
@@ -60,7 +65,12 @@
                 @foreach ($realization->eforms as $eform)
                     <tr>
                         <td class="text-center">{{ $loop->iteration }}</td>
-                        <td>{{ $eform->reference }}<br><small class="text-muted">{{ $eform->sub_reference }}</small></td>
+                        @php $buyer = $buyers->get($eform->payment_intimation_id); @endphp
+                        <td>
+                            {{ $eform->reference }}@if ($buyer) <span class="text-muted">|</span> <strong>{{ $buyer }}</strong>@endif
+                            {{-- sub reference starts with the buyer, already shown above --}}
+                            <br><small class="text-muted">{{ $buyer ? \Illuminate\Support\Str::after($eform->sub_reference, $buyer . ' | ') : $eform->sub_reference }}</small>
+                        </td>
                         <td>{{ $bankText($eform->bankAccount) }}</td>
                         <td class="text-right text-nowrap">{{ $eform->total_amount !== null ? $money($eform->total_amount) : '-' }}</td>
                         <td class="text-right text-nowrap font-weight-bold">{{ $money($eform->amount) }}</td>
@@ -93,7 +103,10 @@
                 @foreach ($realization->lines as $line)
                     <tr>
                         <td class="text-center">{{ $loop->iteration }}</td>
-                        <td>{{ $line->formE ? ($line->formE->form_e_no ?: 'Form-E #'.$line->formE->id) : ($line->payment_intimation_id ? ($eforms[$line->payment_intimation_id]->reference ?? '-') : '-') }}@if ($line->payment_intimation_id)<br><small class="text-muted">PI #{{ $line->payment_intimation_id }}</small>@endif</td>
+                        <td>
+                            {{ $eformName($line) }}@if ($buyers->get($line->payment_intimation_id)) <span class="text-muted">|</span> <strong>{{ $buyers->get($line->payment_intimation_id) }}</strong>@endif
+                            @if ($line->payment_intimation_id)<br><small class="text-muted">PI #{{ $line->payment_intimation_id }}</small>@endif
+                        </td>
                         <td>
                             @if ($line->booking)
                                 {{ $line->booking->booking_no }}{{ $line->booking->contract_no ? ' | '.$line->booking->contract_no : '' }}
@@ -140,7 +153,10 @@
                     @foreach ($realization->adjustments as $adjustment)
                         <tr>
                             <td class="text-center">{{ $loop->iteration }}</td>
-                            <td>{{ $adjustment->formE ? ($adjustment->formE->form_e_no ?: 'Form-E #'.$adjustment->formE->id) : ($eforms[$adjustment->payment_intimation_id]->reference ?? '-') }}<br><small class="text-muted">PI #{{ $adjustment->payment_intimation_id }}</small></td>
+                            <td>
+                                {{ $eformName($adjustment) }}@if ($buyers->get($adjustment->payment_intimation_id)) <span class="text-muted">|</span> <strong>{{ $buyers->get($adjustment->payment_intimation_id) }}</strong>@endif
+                                <br><small class="text-muted">PI #{{ $adjustment->payment_intimation_id }}</small>
+                            </td>
                             <td>
                                 {{ $bankText($adjustment->bankAccount) }}
                                 @if ($adjustment->bankAccount?->account_no)
@@ -166,31 +182,7 @@
     <div class="row bottom-button-bar">
         <div class="col-12 text-right">
             <button type="button" class="btn btn-danger modal-sidebar-close">Close</button>
-            <button type="button" class="btn btn-primary" id="fb-print-realization-letter"><i class="ft-printer mr-1"></i>Print Realization Letter</button>
+            <button type="button" class="btn btn-primary" onclick="fbPrintLetter('{{ $letterUrl }}', 'Realization Letter')"><i class="ft-printer mr-1"></i>Print Realization Letter</button>
         </div>
     </div>
 </div>
-
-<script>
-    (function () {
-        // The letter loads in a hidden frame and the print dialog opens straight away.
-        $('#fb-print-realization-letter').on('click', function () {
-            var $button = $(this).prop('disabled', true);
-            $('#fb-print-frame').remove();
-
-            $('<iframe>', { id: 'fb-print-frame', title: 'Realization letter' })
-                .css({ position: 'fixed', right: 0, bottom: 0, width: 0, height: 0, border: 0 })
-                .on('load', function () {
-                    $button.prop('disabled', false);
-                    try {
-                        this.contentWindow.focus();
-                        this.contentWindow.print();
-                    } catch (e) {
-                        window.open(@json($letterUrl), '_blank');
-                    }
-                })
-                .attr('src', @json($letterUrl . '?embed=1'))
-                .appendTo('body');
-        });
-    })();
-</script>

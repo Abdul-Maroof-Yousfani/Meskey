@@ -49,8 +49,8 @@
                 </td>
                 <td class="align-middle">
                     <div class="btn-group" role="group">
-                        {{-- Creator edits, a verifier opens it to change the status --}}
-                        @if($payment_intimation->canBeManaged() || $canChangeStatus)
+                        {{-- Creator edits, a verifier opens it to change the status; a verified intimation cannot be edited --}}
+                        @if($payment_intimation->status !== 'verified' && ($payment_intimation->canBeManaged() || $canChangeStatus))
                         <button
                             onclick="openModal(this,'{{ route('export-payment-intimation.edit', $payment_intimation->id) }}','Edit Payment Intimation', false, '60%')"
                             class="btn btn-sm btn-warning" title="Edit" style="margin-right: 5px;">
@@ -62,13 +62,6 @@
                                 class="btn btn-sm btn-info" title="View" style="margin-right: 5px;">
                             <i class="ft-eye"></i>
                         </button>
-                        {{-- Only its creator (or super-admin) can delete --}}
-                        @if($payment_intimation->canBeManaged())
-                        <button onclick="deletemodal('{{ route('export-payment-intimation.destroy', $payment_intimation->id) }}', '{{ route('get.export-payment-intimation.list') }}')" type="button"
-                                class="btn btn-sm btn-danger" title="Delete">
-                            <i class="ft-trash-2"></i>
-                        </button>
-                        @endif
                     </div>
                 </td>
             </tr>
@@ -108,11 +101,8 @@
                 ],
                 'actions' => [
                     ['icon' => 'ft-eye', 'label' => 'View', 'url' => route('export-payment-intimation.show', $row->id), 'title' => 'View Payment Intimation', 'width' => '60%'],
-                    $row->canBeManaged() || $canChangeStatus
+                    $row->status !== 'verified' && ($row->canBeManaged() || $canChangeStatus)
                         ? ['icon' => 'ft-edit', 'label' => 'Edit', 'url' => route('export-payment-intimation.edit', $row->id), 'title' => 'Edit Payment Intimation', 'width' => '60%']
-                        : null,
-                    $row->canBeManaged()
-                        ? ['icon' => 'ft-trash-2', 'label' => 'Delete', 'class' => 'is-danger', 'delete' => route('export-payment-intimation.destroy', $row->id), 'list' => route('get.export-payment-intimation.list')]
                         : null,
                 ],
             ];

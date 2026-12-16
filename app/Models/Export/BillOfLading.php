@@ -8,9 +8,32 @@ use Illuminate\Database\Eloquent\Model;
 
 class BillOfLading extends Model
 {
-    use HasFactory, HasApproval;
+    use HasFactory, HasApproval {
+        onApprovalComplete as traitOnApprovalComplete;
+        onApprovalRejected as traitOnApprovalRejected;
+        onApprovalReverted as traitOnApprovalReverted;
+    }
 
     protected $guarded = ['id', 'created_at', 'updated_at'];
+
+    /** Approved: its DCs' stock leaves Stock in Transit, the sale and COGS are booked (Export ledger). */
+    protected function onApprovalComplete()
+    {
+        $this->traitOnApprovalComplete();
+        app(\App\Services\Export\ExportLedgerService::class)->handleBillOfLadingApproval($this);
+    }
+
+    protected function onApprovalRejected()
+    {
+        $this->traitOnApprovalRejected();
+        app(\App\Services\Export\ExportLedgerService::class)->reverseBillOfLading($this);
+    }
+
+    protected function onApprovalReverted()
+    {
+        $this->traitOnApprovalReverted();
+        app(\App\Services\Export\ExportLedgerService::class)->reverseBillOfLading($this);
+    }
 
     protected $casts = [
         'bill_date' => 'date',

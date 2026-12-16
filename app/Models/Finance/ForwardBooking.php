@@ -122,10 +122,12 @@ class ForwardBooking extends Model
         return $this->expiry_date && $this->expiry_date->lt(today());
     }
 
-    /** Close out: only after the expiry date, while a balance is still open. */
+    /** Close out: from the expiry date onwards (expiry day included), while a balance is still open. */
     public function getCanCloseOutAttribute(): bool
     {
-        return !$this->is_closed_out && $this->is_expired && $this->remaining > 0;
+        return !$this->is_closed_out
+            && $this->expiry_date && $this->expiry_date->lte(today())
+            && $this->remaining > 0;
     }
 
     public function getStatusLabelAttribute(): string

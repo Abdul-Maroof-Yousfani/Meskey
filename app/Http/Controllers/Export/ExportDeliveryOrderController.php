@@ -814,6 +814,14 @@ class ExportDeliveryOrderController extends Controller
                 $wasPreviouslyCancelled = (bool) $deliveryOrder->cancel;
                 $deliveryOrder->update($updateData);
 
+                // Export ledger: a cancelled DO releases what is still accrued, a continued one accrues it again
+                $ledger = app(\App\Services\Export\ExportLedgerService::class);
+                if ($isCancelled) {
+                    $ledger->closeDeliveryOrder($deliveryOrder, 'DO cancelled');
+                } elseif ($wasPreviouslyCancelled) {
+                    $ledger->reopenDeliveryOrder($deliveryOrder);
+                }
+
                 DB::commit();
 
                 $message = $isCancelled
@@ -1101,6 +1109,9 @@ class ExportDeliveryOrderController extends Controller
                     'success' => 'Delivery Order has been approved/rejected and cannot be deleted.',
                 ], 400);
             }
+
+            // Export ledger: its accrual is removed (or, if DCs already used part of it, the rest released)
+            app(\App\Services\Export\ExportLedgerService::class)->handleDeliveryOrderDeleted($deliveryOrder);
 
             // delete relations safely
             foreach ($deliveryOrder->exportPackingItems as $item) {
