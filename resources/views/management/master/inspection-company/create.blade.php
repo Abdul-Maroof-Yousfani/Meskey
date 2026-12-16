@@ -23,6 +23,7 @@
                 </select>
             </div>
         </div>
+        @include('management.master.inspection-company._rates', ['rates' => [], 'commodities' => $commodities])
     </div>
 
     <div class="row bottom-button-bar">

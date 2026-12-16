@@ -15,4 +15,16 @@ class InspectionCompany extends Model
         'description',
         'status',
     ];
+
+    /** Commodity wise rates (parent product => rate) */
+    public function rates()
+    {
+        return $this->hasMany(InspectionCompanyRate::class);
+    }
+
+    /** Rate of a parent commodity, null when none is set */
+    public function rateFor(int $parentProductId): ?InspectionCompanyRate
+    {
+        return $this->rates()->where('product_id', $parentProductId)->first();
+    }
 }

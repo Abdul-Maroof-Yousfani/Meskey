@@ -15,6 +15,9 @@
                     <td>
                         <p class="m-0">
                             {{ $row->name }} <br>
+                            <small class="{{ $row->rates_count ? 'text-muted' : 'text-warning' }}">
+                                {{ $row->rates_count ? $row->rates_count . ' commodity rate(s)' : 'No commodity rates' }}
+                            </small>
                         </p>
                     </td>
                     <td>
