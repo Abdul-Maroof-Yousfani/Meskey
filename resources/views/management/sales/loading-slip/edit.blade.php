@@ -26,7 +26,7 @@
         <div class="col-12">
             <div class="alert alert-info" role="alert">
                 <strong><i class="ft-info"></i> Read Only</strong>
-                <p class="mb-0">This loading slip cannot be edited because its Dispatch QC has been accepted.</p>
+                <p class="mb-0">{{ !empty($lockReason) ? $lockReason : 'This loading slip cannot be edited because its Dispatch QC has been accepted.' }}</p>
             </div>
         </div>
     </div>

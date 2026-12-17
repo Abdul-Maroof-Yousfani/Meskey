@@ -52,6 +52,8 @@
                             }
 
                             $isActionAllowed = !$dispatchQc || ($dispatchQc->status == 'reject');
+                            // Sale Order / saare DO close: update() rokta hai, is liye Edit ka button hi nahi
+                            $lockReason = $loadingSlip->operationLockReason();
                             // $isDeletionAllowed = !($dispatchQc->status == 'reject' || $dispatchQc->status == 'accept');
                         @endphp
                         @if($dispatchQc)
@@ -74,15 +76,21 @@
                     <td>
                         @canAccess('loading-slip')
                         @if($isActionAllowed)
+                            @if($lockReason)
+                                <span class="text-muted p-1 text-center mr-2 position-relative" title="{{ $lockReason }}">
+                                    <i class="ft-lock font-medium-3"></i>
+                                </span>
+                            @else
                             <a onclick="openModal(this,'{{ route('sales.loading-slip.edit', $loadingSlip->id) }}','Edit Loading Slip', false)"
                                 class="warning p-1 text-center mr-2 position-relative">
                                 <i class="ft-edit font-medium-3"></i>
                             </a>
+                            @endif
                             <a onclick="deletemodal('{{ route('sales.loading-slip.destroy', $loadingSlip->id) }}', '{{ route('sales.get.loading-slip') }}')"
                                 class="danger p-1 text-center mr-2 position-relative">
                                 <i class="ft-trash-2"></i>
                             </a>
-                        @elseif($loadingSlip->mustReduceForClosedDeliveryOrder())
+                        @elseif(!$lockReason && $loadingSlip->mustReduceForClosedDeliveryOrder())
                             <a onclick="openModal(this,'{{ route('sales.loading-slip.edit', $loadingSlip->id) }}','Edit Loading Slip', false)"
                                 class="warning p-1 text-center mr-2 position-relative" title="A Delivery Order is closed. Reduce this Loading Slip.">
                                 <i class="ft-edit font-medium-3"></i>

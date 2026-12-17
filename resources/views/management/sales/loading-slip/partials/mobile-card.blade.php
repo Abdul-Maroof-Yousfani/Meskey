@@ -5,6 +5,8 @@
     $reopened = $qc && $qc->status === 'reject' && $row->logs->where('dispatch_qc_id', $qc->id)->isNotEmpty();
     $can = canAccess('loading-slip');
     $canChange = $can && (!$qc || $qc->status == 'reject');
+    // Sale Order / saare DO close: update() rokta hai, is liye Edit nahi
+    $locked = $can && $row->operationLockReason() !== null;
     $card = [
         'no' => '#' . ($row->loadingProgramItem->transaction_number ?? 'N/A'),
         'status' => match (true) {
@@ -24,7 +26,7 @@
         'chips' => [['ft-truck', $row->loadingProgramItem->truck_number ?? null]],
         'actions' => [
             $can ? ['icon' => 'ft-eye', 'label' => 'View', 'url' => route('sales.loading-slip.show', $row->id), 'title' => 'View Loading Slip', 'readonly' => true] : null,
-            $canChange || ($can && $row->mustReduceForClosedDeliveryOrder())
+            !$locked && ($canChange || ($can && $row->mustReduceForClosedDeliveryOrder()))
                 ? ['icon' => 'ft-edit', 'label' => $canChange ? 'Edit' : 'Edit (DO closed, reduce slip)', 'url' => route('sales.loading-slip.edit', $row->id), 'title' => 'Edit Loading Slip']
                 : null,
             $can ? ['icon' => 'ft-printer', 'label' => 'Print', 'href' => route('sales.loading-slip.print', $row->id)] : null,

@@ -295,7 +295,9 @@ class LoadingSlipController extends Controller
 
         // Check if there's a rejected dispatch QC
         $rejectedDispatchQc = null;
-        $canEdit = $loadingSlip->canBeEdited();
+        // Sale Order / saare DO close: update() rokta hai, is liye form bhi read-only
+        $lockReason = $loadingSlip->operationLockReason();
+        $canEdit = !$lockReason && $loadingSlip->canBeEdited();
 
         if ($loadingSlip->hasRejectedDispatchQc()) {
             $rejectedDispatchQc = $loadingSlip->getLatestRejectedDispatchQc();
@@ -307,7 +309,7 @@ class LoadingSlipController extends Controller
             $openQtyLimit = $slipItem->openQtyBalance();
         }
 
-        return view('management.sales.loading-slip.edit', compact('loadingSlip', 'rejectedDispatchQc', 'canEdit', 'openQtyLimit'));
+        return view('management.sales.loading-slip.edit', compact('loadingSlip', 'rejectedDispatchQc', 'canEdit', 'openQtyLimit', 'lockReason'));
     }
 
     /**
@@ -450,6 +452,12 @@ class LoadingSlipController extends Controller
                     $q->whereIn('arrival_location_id', $locations);
                 });
             })->findOrFail($id);
+
+            // List me button chhupa hai, lekin server bhi roke
+            if ($blockReason = $loadingSlip->deleteBlockReason()) {
+                return response()->json(['error' => $blockReason, 'details' => ''], 422);
+            }
+
             $loadingSlip->loadingProgramItem->dispatchQcs()->delete();
             $loadingSlip->delete();
 

@@ -142,6 +142,40 @@ class LoadingSlip extends Model
         return (float) $this->kilogram > $item->openQtyBalance() + 0.01;
     }
 
+    /**
+     * Ticket ka Sale Order close ho ya saare Delivery Orders close hon to slip pe koi kaam nahi ho sakta
+     * (update() bhi yahi rokta hai). Band ho to wajah, warna null.
+     */
+    public function operationLockReason(): ?string
+    {
+        $item = $this->loadingProgramItem;
+        if (!$item) {
+            return null;
+        }
+        if ($item->hasClosedSaleOrder()) {
+            return 'The Sale Order linked to this Loading Slip has been closed. Operations are locked.';
+        }
+        if ($item->allDeliveryOrdersClosed()) {
+            return 'The Delivery Order linked to this ticket has been closed. Operations are locked.';
+        }
+        return null;
+    }
+
+    /**
+     * Delete kab nahi ho sakti: Dispatch QC accept ho chuki ho ya second weighbridge ho chuka ho.
+     * Band ho to wajah, warna null.
+     */
+    public function deleteBlockReason(): ?string
+    {
+        if ($this->secondWeighbridge) {
+            return 'This Loading Slip cannot be deleted because its Second Weighbridge has been done.';
+        }
+        if ($this->loadingProgramItem && $this->loadingProgramItem->hasAcceptedDispatchQc()) {
+            return 'This Loading Slip cannot be deleted because its Dispatch QC has been accepted.';
+        }
+        return null;
+    }
+
     public function scopeWhereDoStatusNotClosed($query){
         return $query->whereHas('loadingProgramItem.deliveryOrders', function ($q) {
             $q->where('do_status', '!=', 'closed');
