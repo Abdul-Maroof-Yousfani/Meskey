@@ -1,6 +1,9 @@
 {{--
-    Close out voucher of a closed out forward booking. Not posted yet: "Generate Voucher" builds the entries
-    (fbCloseOutVoucher.current()) and is the place to post them to the ledger later.
+    Close out voucher of a closed out forward booking. "Generate Voucher" creates a Direct Payment Voucher
+    (bank payment voucher paid from the booking's bank; date filled with the close out date and can be changed, cheque optional)
+    and posts the chosen scenario's entries under its PV number, against its Ref Bill No
+    (App\Services\Finance\ForwardBookingLedgerService). Then the voucher is locked until "Reverse"
+    removes its entries and the payment voucher.
     Two ways to book the close out of a forward booking:
       Total Amount      : Dr Exchange Gain/Loss  @ spot   | Cr Bank
                           Dr Bank                @ forward | Cr Exchange Gain/Loss
@@ -12,6 +15,15 @@
     $closeOutAmount = (float) ($booking->close_out_amount ?? $booking->remaining);
     $spotRate = $booking->close_out_spot_rate !== null ? (float) $booking->close_out_spot_rate : null;
     $voucherDate = $booking->close_out_date ? \Carbon\Carbon::parse($booking->close_out_date) : now();
+    $posted = (bool) $booking->close_out_voucher_posted_at;
+    $postedBy = $postedBy ?? null;
+    $postedScenario = $booking->close_out_voucher_scenario ?: 'total';
+    $ledger = \App\Services\Finance\ForwardBookingLedgerService::class;
+    $paymentVoucher = $paymentVoucher ?? null;
+    // PV number: the posted payment voucher's, else the next bank payment voucher number of the close out date
+    $voucherNo = $paymentVoucher?->unique_no ?? ($posted ? '-' : $ledger::nextPvNumber($voucherDate));
+    // Ledger account of the booking's bank: default "Payment From" of the direct payment voucher
+    $bankLedger = $booking->bankAccount?->account_id ? \App\Models\Master\Account\Account::find($booking->bankAccount->account_id) : null;
 @endphp
 
 @include('management.finance.forward_booking.partials.drawer-styles')
@@ -20,7 +32,14 @@
     data-booking-id="{{ $booking->id }}" data-currency="{{ $currency }}" data-bank="{{ $booking->bank_label }}">
     <div class="fb-drawer-section-title">
         <span class="d-flex flex-wrap align-items-center justify-content-between">
-            <span><i class="ft-file-text mr-1"></i> Close Out Voucher</span>
+            <span><i class="ft-file-text mr-1"></i> Close Out Voucher <small class="text-muted ml-1 fb-v-pv-no-text">{{ $voucherNo }}</small></span>
+            @if ($posted)
+                <span class="badge badge-success px-2 py-1" title="Posted {{ $booking->close_out_voucher_posted_at->format('d-M-Y h:i A') }}{{ $postedBy ? ' by ' . $postedBy : '' }}">
+                    <i class="ft-check mr-1"></i>Posted &middot; {{ $booking->close_out_voucher_posted_at->format('d-M-Y') }}{{ $postedBy ? ' · ' . $postedBy : '' }}
+                </span>
+            @else
+                <span class="badge badge-light border px-2 py-1">Not posted</span>
+            @endif
         </span>
         <small>Book the exchange gain or loss of the close out, either on the total amount or on the difference only.</small>
     </div>
@@ -50,15 +69,15 @@
         <div class="row">
             <div class="col-md-4 form-group mb-md-0">
                 <label for="fb-v-amount">Close Out Amount ({{ $currency }})</label>
-                <input id="fb-v-amount" class="form-control fb-v-calc" type="number" step="0.01" min="0" value="{{ round($closeOutAmount, 2) }}">
+                <input id="fb-v-amount" class="form-control fb-v-calc bg-light" type="number" step="0.01" min="0" value="{{ round($closeOutAmount, 2) }}" readonly title="From the saved close out">
             </div>
             <div class="col-md-4 form-group mb-md-0">
                 <label for="fb-v-forward">Forward Rate (PKR / {{ $currency }})</label>
-                <input id="fb-v-forward" class="form-control fb-v-calc" type="number" step="0.0001" min="0" value="{{ (float) $booking->rate }}">
+                <input id="fb-v-forward" class="form-control fb-v-calc bg-light" type="number" step="0.0001" min="0" value="{{ (float) $booking->rate }}" readonly title="Rate of the forward booking">
             </div>
             <div class="col-md-4 form-group mb-0">
                 <label for="fb-v-spot">Spot Rate (PKR / {{ $currency }})</label>
-                <input id="fb-v-spot" class="form-control fb-v-calc" type="number" step="0.0001" min="0" value="{{ $spotRate }}" placeholder="0.00">
+                <input id="fb-v-spot" class="form-control fb-v-calc bg-light" type="number" step="0.0001" min="0" value="{{ $spotRate }}" placeholder="0.00" readonly title="From the saved close out">
             </div>
         </div>
     </div>
@@ -92,15 +111,15 @@
         <label class="fb-summary-label d-block mb-2">Voucher Scenario</label>
         <div class="row">
             <div class="col-md-6 mb-2 mb-md-0">
-                <label class="fb-v-scenario is-active">
-                    <input type="radio" name="fb_v_scenario" value="total" checked>
+                <label class="fb-v-scenario">
+                    <input type="radio" name="fb_v_scenario" value="total" {{ $postedScenario === 'total' ? 'checked' : '' }} {{ $posted ? 'disabled' : '' }}>
                     <span class="fb-v-scenario-title">Total Amount</span>
                     <small>Two entries: the close out at spot rate and the settlement at forward rate. Gain / loss is what is left in Exchange Gain / Loss.</small>
                 </label>
             </div>
             <div class="col-md-6">
                 <label class="fb-v-scenario">
-                    <input type="radio" name="fb_v_scenario" value="difference">
+                    <input type="radio" name="fb_v_scenario" value="difference" {{ $postedScenario === 'difference' ? 'checked' : '' }} {{ $posted ? 'disabled' : '' }}>
                     <span class="fb-v-scenario-title">Difference Amount</span>
                     <small>One entry for the gain or loss only (rate difference &times; amount).</small>
                 </label>
@@ -108,10 +127,68 @@
         </div>
     </div>
 
+    {{-- Direct Payment Voucher: the entries are posted under this PV number --}}
+    <div class="fb-drawer-panel mb-3 fb-v-pv">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+            <span class="fb-summary-label"><i class="ft-credit-card mr-1"></i>Direct Payment Voucher</span>
+            <small class="text-muted">Ledger entries are posted against this PV number</small>
+        </div>
+        {{-- Fixed: bank payment voucher from the booking's bank. Date: the close out date, can be changed. Cheque: optional --}}
+        <div class="row">
+            <div class="col-md-4 form-group">
+                <label for="fb-v-pv-type">Voucher Type</label>
+                <select id="fb-v-pv-type" class="form-control bg-light" disabled>
+                    <option value="bank_payment_voucher" selected>Bank Payment Voucher</option>
+                </select>
+            </div>
+            <div class="col-md-4 form-group">
+                <label for="fb-v-pv-date">Date <span class="text-danger">*</span></label>
+                <input type="date" id="fb-v-pv-date" class="form-control" value="{{ ($paymentVoucher?->pv_date ?? $voucherDate)->format('Y-m-d') }}" title="Filled with the close out date; can be changed" {{ $posted ? 'disabled' : '' }}>
+            </div>
+            <div class="col-md-4 form-group">
+                <label for="fb-v-pv-no">PV Number</label>
+                <input type="text" id="fb-v-pv-no" class="form-control bg-light fb-v-pv-no" value="{{ $voucherNo }}" disabled title="{{ $posted ? 'Posted payment voucher' : 'Assigned when the voucher is generated' }}">
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-6 form-group">
+                <label for="fb-v-pv-account">Payment From (Bank)</label>
+                <select id="fb-v-pv-account" class="form-control bg-light" disabled>
+                    @if ($bankLedger)
+                        <option value="{{ $bankLedger->id }}" selected>{{ $bankLedger->name }} ({{ $bankLedger->hierarchy_path ?: $bankLedger->unique_no }})</option>
+                    @else
+                        <option value="" selected>No ledger account</option>
+                    @endif
+                </select>
+                @unless ($bankLedger)
+                    <small class="text-danger">The booking's bank ({{ $booking->bank_label }}) has no ledger account.</small>
+                @endunless
+            </div>
+            <div class="col-md-6 form-group">
+                <label for="fb-v-pv-ref">Ref Bill No</label>
+                <input type="text" id="fb-v-pv-ref" class="form-control bg-light" value="{{ $paymentVoucher?->ref_bill_no ?? $ledger::refBillNo($booking) }}" disabled>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-6 form-group">
+                <label for="fb-v-pv-cheque">Cheque No <small class="text-muted">(optional)</small></label>
+                <input type="text" id="fb-v-pv-cheque" class="form-control" placeholder="Optional" maxlength="255" value="{{ $paymentVoucher?->cheque_no }}" {{ $posted ? 'disabled' : '' }}>
+            </div>
+            <div class="col-md-6 form-group">
+                <label for="fb-v-pv-cheque-date">Cheque Date <small class="text-muted">(optional)</small></label>
+                <input type="date" id="fb-v-pv-cheque-date" class="form-control" value="{{ $paymentVoucher?->cheque_date?->format('Y-m-d') }}" {{ $posted ? 'disabled' : '' }}>
+            </div>
+        </div>
+        <div class="form-group mb-0">
+            <label for="fb-v-pv-remarks">Remarks</label>
+            <textarea id="fb-v-pv-remarks" rows="2" class="form-control bg-light" disabled>{{ $paymentVoucher?->remarks ?? $ledger::pvRemarks($booking) }}</textarea>
+        </div>
+    </div>
+
     {{-- Voucher lines --}}
     <div class="fb-drawer-panel mb-3">
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
-            <span class="fb-summary-label">Voucher Entries</span>
+            <span class="fb-summary-label">Voucher Entries <span class="text-muted text-nowrap" style="text-transform:none">&middot; PV <span class="fb-v-pv-no-text">{{ $voucherNo }}</span></span></span>
             <span class="badge badge-light border" id="fb-v-balance">Not balanced</span>
         </div>
         <div class="table-responsive">
@@ -143,7 +220,12 @@
     <div class="row bottom-button-bar">
         <div class="col-12 text-right">
             <button type="button" class="btn btn-danger modal-sidebar-close">Close</button>
-            <button type="button" class="btn btn-primary" id="fb-v-generate"><i class="ft-check-circle mr-1"></i>Generate Voucher</button>
+            @if ($posted)
+                <button type="button" class="btn btn-outline-danger" id="fb-v-reverse" data-url="{{ route('forward-booking.close-out-voucher.reverse', $booking->id) }}" title="Remove this voucher's ledger entries, so it can be posted again"><i class="ft-rotate-ccw mr-1"></i>Reverse</button>
+                <button type="button" class="btn btn-success" disabled><i class="ft-check mr-1"></i>Posted</button>
+            @else
+                <button type="button" class="btn btn-primary" id="fb-v-generate" data-url="{{ route('forward-booking.close-out-voucher.post', $booking->id) }}"><i class="ft-check-circle mr-1"></i>Generate Voucher</button>
+            @endif
         </div>
     </div>
 </div>
@@ -173,6 +255,7 @@
     .fb-v-table .fb-v-entry-head td { background: #fbfcfe; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #6b7785; }
     .fb-v-table .fb-v-total td { font-weight: 700; background: #f7f9fc; }
     .fb-v-net { font-size: 13px; }
+    .fb-v-pv .fb-v-pv-no { font-weight: 700; letter-spacing: .3px; }
 </style>
 
 <script>
@@ -185,8 +268,24 @@
         var current = null; // voucher shown now (null until balanced)
         // Accounts of the entries: the booking bank and Exchange Gain / Loss
         function accounts() {
-            return { bank: $root.data('bank') || 'Bank', exchange: 'Exchange Gain / Loss' };
+            var paymentFrom = $('#fb-v-pv-account').val() ? $.trim($('#fb-v-pv-account option:selected').text()) : '';
+            return { bank: paymentFrom || $root.data('bank') || 'Bank', exchange: 'Exchange Gain / Loss' };
         }
+
+        // PV number follows the voucher date (next bank payment voucher of that date; given for real on posting)
+        $('#fb-v-pv-date').on('change', function () {
+            var date = $(this).val();
+            if (!date) return;
+            $.post('{{ route('payment-voucher.generate-pv-number') }}', {
+                _token: $('meta[name="csrf-token"]').attr('content'),
+                voucher_type: 'bank_payment_voucher',
+                pv_date: date
+            }, function (resp) {
+                if (!resp.success) return;
+                $('#fb-v-pv-no').val(resp.pv_number || '');
+                $('.fb-v-pv-no-text').text(resp.pv_number || '');
+            });
+        });
 
         // Entries: [{ title, lines: [{ account, detail, dr, cr }] }]
         function entries(scenario, amount, forward, spot) {
@@ -295,10 +394,63 @@
 
         $root.on('input change', '.fb-v-calc, input[name="fb_v_scenario"]', render);
 
-        // Ledger posting comes later: send fbCloseOutVoucher.current() to the server here.
+        // Post / reverse, then close the modal and reload the booking list
+        function send(url, method, data, done) {
+            $.ajax({
+                url: url,
+                method: 'POST',
+                data: $.extend({ _token: $('meta[name="csrf-token"]').attr('content'), _method: method }, data || {}),
+                success: function (resp) {
+                    Swal.fire({ icon: 'success', title: 'Done', text: resp.message }).then(function () {
+                        $root.find('.modal-sidebar-close').first().trigger('click');
+                        if (window.filterRunners && window.filterRunners.filterForm) window.filterRunners.filterForm(true);
+                    });
+                },
+                error: function (xhr) {
+                    var json = xhr.responseJSON || {};
+                    var text = json.errors ? Object.values(json.errors).flat().join(' ') : (json.message || 'Something went wrong.');
+                    Swal.fire({ icon: 'error', title: 'Not posted', text: text });
+                },
+                complete: done
+            });
+        }
+
         $('#fb-v-generate').on('click', function () {
             if (!current) return;
-            Swal.fire({ icon: 'info', title: 'Voucher ready', text: 'Posting the voucher to the ledger will be added later.' });
+            if (!$('#fb-v-pv-date').val()) {
+                Swal.fire({ icon: 'warning', title: 'Date required', text: 'Select the date of the payment voucher.' });
+                $('#fb-v-pv-date').trigger('focus');
+                return;
+            }
+            var $btn = $(this);
+            var scenarioName = $('input[name="fb_v_scenario"]:checked').closest('.fb-v-scenario').find('.fb-v-scenario-title').text();
+            Swal.fire({
+                icon: 'question',
+                title: 'Post close out voucher?',
+                html: '<b>' + scenarioName + '</b>: ' + money(current.total_debit) + ' Dr / ' + money(current.total_credit) + ' Cr (PKR).<br><small class="text-muted">After posting, the voucher is locked; use Reverse to change it.</small>',
+                showCancelButton: true,
+                confirmButtonText: 'Post to Ledger'
+            }).then(function (result) {
+                if (!result.isConfirmed) return;
+                $btn.prop('disabled', true);
+                send($btn.data('url'), 'POST', { scenario: current.scenario, pv_date: $('#fb-v-pv-date').val(), cheque_no: $.trim($('#fb-v-pv-cheque').val()), cheque_date: $('#fb-v-pv-cheque-date').val() }, function () { $btn.prop('disabled', false); });
+            });
+        });
+
+        $('#fb-v-reverse').on('click', function () {
+            var $btn = $(this);
+            Swal.fire({
+                icon: 'warning',
+                title: 'Reverse close out voucher?',
+                text: 'Its ledger entries will be removed, and the voucher can be posted again.',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                confirmButtonText: 'Yes, reverse'
+            }).then(function (result) {
+                if (!result.isConfirmed) return;
+                $btn.prop('disabled', true);
+                send($btn.data('url'), 'DELETE', {}, function () { $btn.prop('disabled', false); });
+            });
         });
 
         window.fbCloseOutVoucher = { current: function () { return current; } };

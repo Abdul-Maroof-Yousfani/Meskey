@@ -7,6 +7,7 @@ use App\Models\Export\Bank;
 use App\Models\Export\Currency;
 use App\Models\Finance\ForwardBooking;
 use Carbon\Carbon;
+use App\Services\Finance\ForwardBookingLedgerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -39,7 +40,7 @@ class ForwardBookingController extends Controller
     {
         $bookings = ForwardBooking::forCurrentCompany()
             ->withTotals()
-            ->with('bankAccount')
+            ->with(['bankAccount', 'closeOutPaymentVoucher:id,unique_no,pv_date'])
             ->when(self::dateRange($request->daterange), fn ($q, $range) => $q
                 ->whereDate('booking_date', '>=', $range[0])
                 ->whereDate('booking_date', '<=', $range[1]))
@@ -204,13 +205,46 @@ class ForwardBookingController extends Controller
         return view('management.finance.forward_booking.partials.booking-view', compact('booking', 'lines'));
     }
 
-    /** Close out voucher of a closed out booking (entries are shown, posting to the ledger comes later). */
+    /** Close out voucher of a closed out booking: a Direct Payment Voucher whose entries are posted under its PV number. */
     public function closeOutVoucherModal($id)
     {
         $booking = ForwardBooking::forCurrentCompany()->withTotals()->with('bankAccount')->findOrFail($id);
         abort_unless($booking->is_closed_out, 404);
 
-        return view('management.finance.forward_booking.partials.close-out-voucher', compact('booking'));
+        $postedBy = $booking->close_out_voucher_posted_by ? \App\Models\User::find($booking->close_out_voucher_posted_by)?->name : null;
+        $paymentVoucher = $booking->close_out_payment_voucher_id ? \App\Models\PaymentVoucher::find($booking->close_out_payment_voucher_id) : null;
+
+        return view('management.finance.forward_booking.partials.close-out-voucher', compact('booking', 'postedBy', 'paymentVoucher'));
+    }
+
+    /** Creates the close out Direct Payment Voucher (scenario: total / difference) and posts it to the ledger, once. */
+    public function postCloseOutVoucher(Request $request, $id)
+    {
+        $booking = ForwardBooking::forCurrentCompany()->withTotals()->with('bankAccount')->findOrFail($id);
+        $request->validate([
+            'scenario' => ['required', 'in:' . implode(',', array_keys(ForwardBookingLedgerService::SCENARIOS))],
+            'pv_date' => ['required', 'date'],
+            'cheque_no' => ['nullable', 'string', 'max:255'],
+            'cheque_date' => ['nullable', 'date'],
+        ], [], ['pv_date' => 'voucher date', 'cheque_no' => 'cheque no', 'cheque_date' => 'cheque date']);
+
+        $voucher = app(ForwardBookingLedgerService::class)->postCloseOut($booking, $request->scenario, $request->only('pv_date', 'cheque_no', 'cheque_date'));
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Payment voucher ' . $voucher->unique_no . ' created and posted to the ledger.',
+        ]);
+    }
+
+    /** Removes the close out voucher's ledger entries and its payment voucher, so it can be posted again. */
+    public function reverseCloseOutVoucher($id)
+    {
+        $booking = ForwardBooking::forCurrentCompany()->findOrFail($id);
+        abort_unless($booking->close_out_voucher_posted_at, 422, 'The close out voucher of this booking is not posted.');
+
+        app(ForwardBookingLedgerService::class)->reverseCloseOut($booking);
+
+        return response()->json(['success' => true, 'message' => 'Close out voucher reversed: its payment voucher and ledger entries are removed.']);
     }
 
     public function closeOutModal($id)
@@ -254,30 +288,16 @@ class ForwardBookingController extends Controller
         ]);
     }
 
-    /** Saved close out prints its own values; an open booking prints a preview from the query string. */
-    public function closeOutLetter(Request $request, $id)
+    /** Close out letter: only of a saved close out, with its saved values (nothing is printed before saving). */
+    public function closeOutLetter($id)
     {
         $booking = ForwardBooking::forCurrentCompany()->withTotals()->with('bankAccount')->findOrFail($id);
+        abort_unless($booking->is_closed_out, 404);
 
-        if ($booking->is_closed_out) {
-            $spotRate = (float) $booking->close_out_spot_rate;
-            $closeOutAmount = (float) $booking->close_out_amount;
-            $closeOutDate = $booking->close_out_date;
-            $remarks = $booking->close_out_remarks;
-        } else {
-            abort_unless($booking->can_close_out, 404);
-
-            $validated = $request->validate([
-                'spot_rate' => ['required', 'numeric', 'gt:0'],
-                'close_out_date' => ['nullable', 'date'],
-                'remarks' => ['nullable', 'string', 'max:500'],
-            ]);
-
-            $spotRate = (float) $validated['spot_rate'];
-            $closeOutAmount = $booking->remaining;
-            $closeOutDate = Carbon::parse($validated['close_out_date'] ?? now());
-            $remarks = $validated['remarks'] ?? null;
-        }
+        $spotRate = (float) $booking->close_out_spot_rate;
+        $closeOutAmount = (float) $booking->close_out_amount;
+        $closeOutDate = $booking->close_out_date;
+        $remarks = $booking->close_out_remarks;
 
         return view('management.finance.forward_booking.close-out-letter', [
             'booking' => $booking,

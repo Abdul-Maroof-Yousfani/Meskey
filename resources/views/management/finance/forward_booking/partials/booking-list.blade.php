@@ -56,7 +56,18 @@
                     <br><small class="text-muted">to {{ \Carbon\Carbon::parse($booking->expiry_date)->format('d-M-Y') }}</small>
                 </td>
                 <td class="text-right">{{ number_format($booking->rate, 2) }}</td>
-                <td><span class="badge {{ $booking->status_class }}">{{ $booking->status_label }}</span></td>
+                <td class="text-nowrap">
+                    <span class="badge {{ $booking->status_class }}">{{ $booking->status_label }}</span>
+                    @if ($booking->is_closed_out)
+                        <br><small class="text-muted">on {{ $booking->close_out_date->format('d-M-Y') }}</small>
+                        <br>
+                        @if ($booking->closeOutPaymentVoucher)
+                            <small class="text-success" title="Close out voucher posted on {{ $booking->closeOutPaymentVoucher->pv_date?->format('d-M-Y') }}"><i class="ft-check"></i> {{ $booking->closeOutPaymentVoucher->unique_no }}</small>
+                        @else
+                            <small class="text-warning" title="The close out voucher is not posted yet">Voucher pending</small>
+                        @endif
+                    @endif
+                </td>
                 <td class="text-center text-nowrap no-export">
                     @unless ($booking->is_closed_out)
                         <button type="button" class="btn btn-sm btn-warning" title="Edit booking"
@@ -74,9 +85,6 @@
                     @if ($booking->is_closed_out)
                         <button type="button" class="btn btn-sm btn-success" title="Close out voucher"
                             onclick="openModal(this, '{{ route('forward-booking.close-out-voucher', $booking->id) }}', 'Close Out Voucher {{ $booking->booking_no }}', false, '80%')"><i class="ft-file-text mr-1"></i>Voucher</button>
-                        <a class="btn btn-sm btn-secondary" target="_blank" title="Print close out letter"
-                            href="{{ route('forward-booking.close-out-letter', ['id' => $booking->id]) }}"
-                            onclick="fbPrintLetter(this.href, 'Close Out Letter'); return false;"><i class="ft-printer"></i></a>
                     @endif
                 </td>
             </tr>

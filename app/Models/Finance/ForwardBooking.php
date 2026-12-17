@@ -27,11 +27,18 @@ class ForwardBooking extends Model
         'close_out_spot_rate' => 'decimal:4',
         'close_out_amount' => 'decimal:2',
         'close_out_profit_loss' => 'decimal:2',
+        'close_out_voucher_posted_at' => 'datetime',
     ];
 
     public function bankAccount()
     {
         return $this->belongsTo(Bank::class, 'bank_id');
+    }
+
+    /** Direct Payment Voucher of the posted close out voucher. */
+    public function closeOutPaymentVoucher()
+    {
+        return $this->belongsTo(\App\Models\PaymentVoucher::class, 'close_out_payment_voucher_id');
     }
 
     public function realizationLines()

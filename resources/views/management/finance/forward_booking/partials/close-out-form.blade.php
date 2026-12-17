@@ -6,8 +6,7 @@
 @include('management.finance.forward_booking.partials.drawer-styles')
 
 <form class="forward-booking-drawer-form" id="ajaxSubmit" autocomplete="off" method="POST" action="{{ route('forward-booking.close-out', $booking->id) }}"
-    data-forward-rate="{{ $booking->rate }}" data-close-out-amount="{{ $booking->remaining }}"
-    data-letter-url="{{ route('forward-booking.close-out-letter', ['id' => $booking->id]) }}">
+    data-forward-rate="{{ $booking->rate }}" data-close-out-amount="{{ $booking->remaining }}">
     @csrf
     <div class="fb-drawer-section-title">
         <span><i class="ft-x-octagon mr-1"></i> Close Out Forward Booking</span>
@@ -85,7 +84,6 @@
     <div class="row bottom-button-bar">
         <div class="col-12 text-right">
             <button type="button" class="btn btn-danger modal-sidebar-close">Close</button>
-            <button type="button" class="btn btn-info" id="fb-print-close-out" disabled><i class="ft-printer mr-1"></i>Print Letter</button>
             <button type="submit" class="btn btn-primary" id="fb-save-close-out" disabled title="Saves the close out; the booking cannot be realized or edited after this"><i class="ft-save mr-1"></i>Save Close Out</button>
         </div>
     </div>
@@ -104,7 +102,7 @@
             var spot = parseFloat($('#fb-spot-rate').val());
             var valid = spot > 0;
 
-            $('#fb-print-close-out, #fb-save-close-out').prop('disabled', !valid);
+            $('#fb-save-close-out').prop('disabled', !valid);
 
             if (!valid) {
                 $('#fb-rate-difference').val('0.00');
@@ -129,15 +127,6 @@
 
         $('#fb-spot-rate').on('input change', calculate);
 
-        $('#fb-print-close-out').on('click', function () {
-            var query = $.param({
-                spot_rate: $('#fb-spot-rate').val(),
-                close_out_date: $('#fb-close-out-date').val(),
-                remarks: $('#fb-close-out-remarks').val()
-            });
-
-            fbPrintLetter($form.data('letter-url') + '?' + query, 'Close Out Letter');
-        });
     })();
 </script>
 
