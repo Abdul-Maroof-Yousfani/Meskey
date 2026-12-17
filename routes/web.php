@@ -492,15 +492,54 @@ Route::get("arrival-po", function () {
     }
 });
 
-Route::get('/migrate-specific/{id}', function ($id) {
-    // Run a specific migration
-    $migrationPath = 'database/migrations/' . $id;
-    Artisan::call('migrate', [
-        '--path' => $migrationPath,
-    ]);
+Route::get('/migrate-specific/{id?}', function ($id = null) {
+    $migrationsDir = database_path('migrations');
 
-    return 'Migration executed successfully.';
-});
+    // Ran migrations from the migrations table: name => batch
+    $ran = \Illuminate\Support\Facades\Schema::hasTable('migrations')
+        ? \Illuminate\Support\Facades\DB::table('migrations')->pluck('batch', 'migration')->toArray()
+        : [];
+
+    $result = null;
+
+    if ($id !== null) {
+        $name = preg_replace('/\.php$/', '', basename($id));
+        $file = $migrationsDir . DIRECTORY_SEPARATOR . $name . '.php';
+
+        if (!file_exists($file)) {
+            $result = ['status' => 'failed', 'name' => $name, 'message' => 'Migration file not found.', 'output' => ''];
+        } elseif (isset($ran[$name])) {
+            $result = ['status' => 'already', 'name' => $name, 'message' => 'This migration has already been run (batch ' . $ran[$name] . ').', 'output' => ''];
+        } else {
+            try {
+                $exitCode = Artisan::call('migrate', [
+                    '--path' => 'database/migrations/' . $name . '.php',
+                    '--force' => true,
+                ]);
+                $output = Artisan::output();
+
+                $batch = \Illuminate\Support\Facades\DB::table('migrations')->where('migration', $name)->value('batch');
+
+                if ($exitCode === 0 && $batch !== null) {
+                    $ran[$name] = $batch;
+                    $result = ['status' => 'success', 'name' => $name, 'message' => 'Migration executed successfully (batch ' . $batch . ').', 'output' => $output];
+                } else {
+                    $result = ['status' => 'failed', 'name' => $name, 'message' => 'Migration did not run.', 'output' => $output];
+                }
+            } catch (\Throwable $e) {
+                $result = ['status' => 'failed', 'name' => $name, 'message' => $e->getMessage(), 'output' => Artisan::output()];
+            }
+        }
+    }
+
+    $migrations = collect(glob($migrationsDir . DIRECTORY_SEPARATOR . '*.php'))
+        ->map(fn ($path) => basename($path, '.php'))
+        ->sortDesc()
+        ->map(fn ($name) => ['name' => $name, 'batch' => $ran[$name] ?? null])
+        ->values();
+
+    return view('migrate-specific', compact('migrations', 'result'));
+})->name('migrate.specific');
 
 Route::get('/seeder-specific/{id}', function ($id) {
     // You can also run seeders if needed

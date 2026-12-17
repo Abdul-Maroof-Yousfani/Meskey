@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Migrations</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #f4f6f9; color: #1f2937; margin: 0; padding: 24px; }
+        .wrap { max-width: 1000px; margin: 0 auto; }
+        h1 { font-size: 22px; margin: 0 0 16px; }
+        .card { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 16px 20px; margin-bottom: 16px; }
+        .alert { border-left: 5px solid; }
+        .alert.success { border-color: #16a34a; background: #f0fdf4; }
+        .alert.already { border-color: #2563eb; background: #eff6ff; }
+        .alert.failed  { border-color: #dc2626; background: #fef2f2; }
+        .alert h2 { font-size: 16px; margin: 0 0 6px; }
+        .alert .name { font-family: Consolas, monospace; font-size: 13px; color: #4b5563; word-break: break-all; }
+        pre { background: #111827; color: #e5e7eb; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 12px; white-space: pre-wrap; margin: 10px 0 0; }
+        .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+        .toolbar input { flex: 1; min-width: 220px; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; }
+        .toolbar select { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; }
+        .counts { font-size: 13px; color: #6b7280; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eef0f3; }
+        th { background: #f9fafb; font-size: 12px; text-transform: uppercase; color: #6b7280; }
+        td.mig { font-family: Consolas, monospace; font-size: 13px; word-break: break-all; }
+        tr.current { background: #fffbeb; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+        .badge.ran { background: #dcfce7; color: #166534; }
+        .badge.pending { background: #fef3c7; color: #92400e; }
+        .btn { display: inline-block; padding: 5px 12px; border-radius: 6px; background: #2563eb; color: #fff; text-decoration: none; font-size: 13px; white-space: nowrap; }
+        .btn:hover { background: #1d4ed8; }
+        .muted { color: #9ca3af; font-size: 13px; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>Migrations</h1>
+
+    @if ($result)
+        @php
+            $titles = ['success' => 'Success', 'already' => 'Already run', 'failed' => 'Failed'];
+        @endphp
+        <div class="card alert {{ $result['status'] }}">
+            <h2>{{ $titles[$result['status']] }}</h2>
+            <div class="name">{{ $result['name'] }}</div>
+            <div style="margin-top:6px">{{ $result['message'] }}</div>
+            @if (trim($result['output']) !== '')
+                <pre>{{ trim($result['output']) }}</pre>
+            @endif
+        </div>
+    @endif
+
+    <div class="card">
+        @php
+            $ranCount = $migrations->whereNotNull('batch')->count();
+            $pendingCount = $migrations->count() - $ranCount;
+        @endphp
+        <div class="toolbar">
+            <input type="text" id="search" placeholder="Search migration...">
+            <select id="filter">
+                <option value="all">All</option>
+                <option value="pending">Pending</option>
+                <option value="ran">Ran</option>
+            </select>
+            <span class="counts">Total: {{ $migrations->count() }} &middot; Ran: {{ $ranCount }} &middot; Pending: {{ $pendingCount }}</span>
+        </div>
+
+        <table>
+            <thead>
+            <tr>
+                <th>Migration</th>
+                <th>Status</th>
+                <th>Batch</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody id="rows">
+            @foreach ($migrations as $m)
+                @php $isRan = $m['batch'] !== null; @endphp
+                <tr data-name="{{ strtolower($m['name']) }}" data-status="{{ $isRan ? 'ran' : 'pending' }}"
+                    class="{{ $result && $result['name'] === $m['name'] ? 'current' : '' }}">
+                    <td class="mig">{{ $m['name'] }}</td>
+                    <td>
+                        @if ($isRan)
+                            <span class="badge ran">Ran</span>
+                        @else
+                            <span class="badge pending">Pending</span>
+                        @endif
+                    </td>
+                    <td>{{ $m['batch'] ?? '-' }}</td>
+                    <td>
+                        @if ($isRan)
+                            <span class="muted">Done</span>
+                        @else
+                            <a class="btn" href="{{ url('migrate-specific/' . $m['name']) }}"
+                               onclick="return confirm('Run {{ $m['name'] }}?')">Run</a>
+                        @endif
+                    </td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var search = document.getElementById('search');
+        var filter = document.getElementById('filter');
+        var rows = document.querySelectorAll('#rows tr');
+
+        function apply() {
+            var q = search.value.toLowerCase().trim();
+            var f = filter.value;
+            rows.forEach(function (tr) {
+                var okName = !q || tr.dataset.name.indexOf(q) !== -1;
+                var okStatus = f === 'all' || tr.dataset.status === f;
+                tr.style.display = okName && okStatus ? '' : 'none';
+            });
+        }
+
+        search.addEventListener('input', apply);
+        filter.addEventListener('change', apply);
+    })();
+</script>
+</body>
+</html>
