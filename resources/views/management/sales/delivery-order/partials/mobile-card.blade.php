@@ -38,6 +38,7 @@
         ],
         'grid' => [
             'SO No' => $do->salesOrder->reference_no ?? 'N/A',
+            'Sell By' => $do->salesOrder->parent_user->name ?? 'N/A',
             'Delivery Date' => \Carbon\Carbon::parse($group['delivery_date'])->format('d M Y'),
         ],
         'items' => $items,

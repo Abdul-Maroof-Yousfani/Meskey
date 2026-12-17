@@ -390,6 +390,9 @@ class DeliveryChallanController extends Controller
                 $newValues
             );
 
+            // Stock out and ledger entries are posted on save (approval only approves)
+            app(\App\Services\SalesLedgerService::class)->postDeliveryChallanLedger($delivery_challan->fresh());
+
             DB::commit();
         } catch(\Exception $e) {
             DB::rollBack();
@@ -455,16 +458,25 @@ class DeliveryChallanController extends Controller
             ], 422);
         }
         $deletedValues = $this->buildDeliveryChallanAuditValues($delivery_challan);
-        AuditLogService::log(
-            $delivery_challan,
-            'delivery_challan_deleted',
-            "Delivery Challan #{$delivery_challan->dc_no} deleted.",
-            $deletedValues,
-            null
-        );
 
-        $delivery_challan->receivingRequest()->delete();
-        $delivery_challan->delete();
+        DB::transaction(function () use ($delivery_challan, $deletedValues) {
+            AuditLogService::log(
+                $delivery_challan,
+                'delivery_challan_deleted',
+                "Delivery Challan #{$delivery_challan->dc_no} deleted.",
+                $deletedValues,
+                null
+            );
+
+            // Stock and ledger are posted on save: remove them with the DC (as rejection does)
+            \App\Models\Master\Account\Stock::where('voucher_no', $delivery_challan->dc_no)
+                ->where('voucher_type', 'delivery_challan')
+                ->delete();
+            \App\Models\Master\Account\Transaction::where('voucher_no', $delivery_challan->dc_no)->delete();
+
+            $delivery_challan->receivingRequest()->delete();
+            $delivery_challan->delete();
+        });
 
         return response()->json(["message" => "Delivery Challan has been deleted!"]);
     }
@@ -541,6 +553,8 @@ class DeliveryChallanController extends Controller
         }
 
         try {
+            // dc_no can change on edit (date / location): its posted stock and ledger move with it
+            $oldDcNo = $delivery_challan->dc_no;
 
             $arrival_location_csv = $request->arrival_location_csv;
             $storage_location_csv = $request->storage_location_csv;
@@ -710,7 +724,13 @@ class DeliveryChallanController extends Controller
             }
 
             $delivery_challan->delivery_order()->sync($syncData);
-            $delivery_challan->delivery_challan_data()->delete();
+
+            // Lines are updated in place (matched by ticket + DO line), not deleted and made again: their ids,
+            // and so the stock-out rows posted against them, stay. Lines no longer on the DC are removed below.
+            $existingLines = [];
+            foreach ($delivery_challan->delivery_challan_data()->orderBy('id')->get() as $line) {
+                $existingLines[$line->ticket_id . '|' . $line->do_data_id][] = $line;
+            }
 
             $createdItems = [];
             foreach($request->item_id as $index => $item) {
@@ -734,7 +754,7 @@ class DeliveryChallanController extends Controller
                     $billedQty = max(0, floatval($request->qty[$index]) - $totalBagWeight);
                 }
 
-                $dcData = $delivery_challan->delivery_challan_data()->create([
+                $lineData = [
                     "item_id" => $request->item_id[$index],
                     "qty" => $request->qty[$index],
                     "rate" => $request->rate[$index],
@@ -750,8 +770,22 @@ class DeliveryChallanController extends Controller
                     "ticket_id" => $request->ticket_id[$index],
                     "do_data_id" => $request->do_data_id[$index],
                     "bag_type" => $request->bag_type[$index]
-                ]);
+                ];
+
+                $lineKey = $request->ticket_id[$index] . '|' . $request->do_data_id[$index];
+                $dcData = !empty($existingLines[$lineKey]) ? array_shift($existingLines[$lineKey]) : null;
+                if ($dcData) {
+                    $dcData->update($lineData);
+                } else {
+                    $dcData = $delivery_challan->delivery_challan_data()->create($lineData);
+                }
                 $createdItems[] = $dcData;
+            }
+
+            // Lines removed from the DC
+            $removedLineIds = collect($existingLines)->flatten()->pluck('id')->all();
+            if (!empty($removedLineIds)) {
+                $delivery_challan->delivery_challan_data()->whereIn('id', $removedLineIds)->delete();
             }
 
             $delivery_challan->refresh();
@@ -776,6 +810,19 @@ class DeliveryChallanController extends Controller
                     $changedNew
                 );
             }
+
+            // dc_no changed: the posted stock and ledger of this DC move to the new number
+            if ($oldDcNo && $oldDcNo !== $delivery_challan->dc_no) {
+                \App\Models\Master\Account\Stock::where('voucher_no', $oldDcNo)
+                    ->where('voucher_type', 'delivery_challan')
+                    ->update(['voucher_no' => $delivery_challan->dc_no]);
+                \App\Models\Master\Account\Transaction::where('voucher_no', $oldDcNo)
+                    ->update(['voucher_no' => $delivery_challan->dc_no]);
+            }
+
+            // Stock out and ledger entries follow the edit: entries are updated in place, so only what changed
+            // changes; entries the DC no longer has are removed
+            app(\App\Services\SalesLedgerService::class)->postDeliveryChallanLedger($delivery_challan->fresh());
 
             DB::commit();
         } catch(\Exception $e) {

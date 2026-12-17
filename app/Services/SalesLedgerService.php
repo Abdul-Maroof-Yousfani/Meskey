@@ -74,7 +74,56 @@ class SalesLedgerService
     }
 
     /**
-     * Handle Delivery Challan Approval: Tickets, Stock, and Ledger Transactions
+     * Ledger purposes a Delivery Challan posts under its dc_no (postDeliveryChallanLedger). An edit removes the
+     * ones of these the DC no longer has (amount made 0, item / sauda type changed). Receiving Request, Sales
+     * Return and Sales Invoice entries use other purposes, so they are never touched.
+     */
+    protected const DC_LEDGER_PURPOSES = [
+        'delivery-challan-sale',
+        'transporter-expense', 'transporter-payable',
+        'labour-expense', 'labour-payable',
+        'commission-expense', 'broker-payable',
+        'seller-commission-expense', 'seller-payable',
+        'x-mill-transporter-receivable', 'x-mill-labour-receivable',
+        'inhouse-weighbridge-asset', 'inhouse-weighbridge-revenue',
+    ];
+    protected const DC_LEDGER_PURPOSE_PREFIXES = [
+        'delivery-challan-cogs-item-', 'delivery-challan-inventory-item-',
+        'inhouse-weighbridge-asset-ticket-', 'inhouse-weighbridge-revenue-ticket-',
+    ];
+
+    /** purpose|type of the DC entries written by the current postDeliveryChallanLedger run */
+    protected array $dcTouched = [];
+
+    protected function dcLedgerPurposeQuery($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereIn('purpose', self::DC_LEDGER_PURPOSES);
+            foreach (self::DC_LEDGER_PURPOSE_PREFIXES as $prefix) {
+                $q->orWhere('purpose', 'like', $prefix . '%');
+            }
+        });
+    }
+
+    /**
+     * Has this DC's stock / ledger already been posted (on save / edit)? Old pending DCs, saved before posting
+     * moved to save, have neither: approval posts them.
+     */
+    public function deliveryChallanHasPostings(DeliveryChallan $deliveryChallan): bool
+    {
+        $lineIds = $deliveryChallan->delivery_challan_data->pluck('id')->all();
+        $hasStock = !empty($lineIds) && Stock::where('voucher_no', $deliveryChallan->dc_no)
+            ->where('voucher_type', 'delivery_challan')
+            ->where('parentable_type', DeliveryChallanData::class)
+            ->whereIn('parentable_id', $lineIds)
+            ->exists();
+
+        return $hasStock || $this->dcLedgerPurposeQuery(Transaction::where('voucher_no', $deliveryChallan->dc_no))->exists();
+    }
+
+    /**
+     * Handle Delivery Challan Approval: ticket status, Receiving Request and Payment Requests.
+     * Stock and ledger are posted on save / edit (postDeliveryChallanLedger), not here.
      */
     public function handleDeliveryChallanApproval(DeliveryChallan $deliveryChallan): void
     {
@@ -88,72 +137,11 @@ class SalesLedgerService
             }
         }
 
-        // 2. Stock Out Transaction upon DC Approval: one stock-out row per DC line (linked to the line),
-        // with the location / storage / brand it leaves from, so location- and brand-wise stock goes down too.
-        $dcLineIds = [];
-        foreach ($deliveryChallan->delivery_challan_data as $dcData) {
-            $itemId = $dcData->item_id ?? $dcData->product_id;
-            if ($itemId && $dcData->qty > 0) {
-                $dcLineIds[] = $dcData->id;
-
-                // 1. Current cost price of product from latest Stock-In (Warehouse Inventory Weighted Average Cost)
-                $latestStockIn = Stock::where('product_id', $itemId)
-                    ->where('type', 'stock-in')
-                    ->whereNotNull('avg_cost_price')
-                    ->where('avg_cost_price', '>', 0)
-                    ->latest('id')
-                    ->first();
-
-                // Tareeqa 1: Sale is valued at the current warehouse stock's Weighted Average Cost
-                $avgCostPrice = $latestStockIn ? (float)$latestStockIn->avg_cost_price : 0;
-
-                $stockFields = [
-                    'qty' => $dcData->qty,
-                    'price' => $dcData->qty * $dcData->rate,
-                    'avg_price_per_kg' => $dcData->rate,
-                    'avg_cost_price' => $avgCostPrice,
-                    'narration' => $deliveryChallan->remarks ?? "DC Stock Out: {$deliveryChallan->dc_no}",
-                ] + $this->deliveryChallanStockPlace($deliveryChallan, $dcData);
-
-                $existingStock = Stock::where('voucher_no', $deliveryChallan->dc_no)
-                    ->where('voucher_type', 'delivery_challan')
-                    ->where('parentable_type', DeliveryChallanData::class)
-                    ->where('parentable_id', $dcData->id)
-                    ->first();
-
-                if (!$existingStock) {
-                    createStockTransaction(
-                        $itemId,
-                        'delivery_challan',
-                        $deliveryChallan->dc_no,
-                        $dcData->qty,
-                        'stock-out',
-                        $dcData->qty * $dcData->rate,
-                        $dcData->rate,
-                        $stockFields['narration'],
-                        $stockFields + [
-                            'company_id' => $deliveryChallan->company_id,
-                            'parentable_type' => DeliveryChallanData::class,
-                            'parentable_id' => $dcData->id,
-                        ],
-                        $avgCostPrice
-                    );
-                } else {
-                    $existingStock->update(['product_id' => $itemId] + $stockFields);
-                }
-            }
+        // 2. Stock and ledger were posted when the DC was saved / edited. An old pending DC (saved before that)
+        // has none yet: post them now, as approval used to.
+        if (!$this->deliveryChallanHasPostings($deliveryChallan)) {
+            $this->postDeliveryChallanLedger($deliveryChallan);
         }
-
-        // Rows of this DC not linked to a current line (older per-item rows, rows of removed lines) are
-        // replaced by the per-line rows above.
-        Stock::where('voucher_no', $deliveryChallan->dc_no)
-            ->where('voucher_type', 'delivery_challan')
-            ->where(function ($q) use ($dcLineIds) {
-                $q->whereNull('parentable_type')
-                    ->orWhere('parentable_type', '!=', DeliveryChallanData::class)
-                    ->orWhereNotIn('parentable_id', $dcLineIds ?: [0]);
-            })
-            ->delete();
 
         // 3. Create / Sync Receiving Request upon DC Approval (for Pohanch)
         if (strtolower($deliveryChallan->sauda_type ?? '') == 'pohanch') {
@@ -213,8 +201,141 @@ class SalesLedgerService
                     ]);
                 }
             }
+        } elseif (in_array(strtolower(str_replace(['-', ' ', '_'], '', $deliveryChallan->sauda_type ?? '')), ['xmill'])) {
+            $deliveryOrder = $deliveryChallan->delivery_order->first() ?? $deliveryChallan->delivery_order()->first();
+            $salesOrder = $deliveryOrder?->salesOrder;
 
-            // 4. Pohanch Sauda Ledger Entries
+            if ($salesOrder && in_array(strtolower($salesOrder->transporter_used ?? ''), ['no', '0', 'false', 'yes', '1', 'true'])) {
+                $isTransporterYes = in_array(strtolower($salesOrder->transporter_used ?? ''), ['yes', '1', 'true']);
+
+                // 2.1 Create / Sync Receiving Request record for X-Mill (so it appears as Logistics Bill)
+                if ($isTransporterYes) {
+                    $receivingRequest = $deliveryChallan->receivingRequest;
+                    $dcDataFirst = $deliveryChallan->delivery_challan_data->first();
+                    if (!$receivingRequest) {
+                        ReceivingRequest::create([
+                            'delivery_challan_id' => $deliveryChallan->id,
+                            'dc_no' => $deliveryChallan->dc_no,
+                            'dc_date' => $deliveryChallan->dispatch_date,
+                            'truck_number' => $dcDataFirst?->truck_no ?? null,
+                            'transporter' => $deliveryChallan->transporter,
+                            'transporter_amount' => $deliveryChallan->transporter_amount ?? 0,
+                            'company_id' => $deliveryChallan->company_id,
+                            'created_by_id' => $deliveryChallan->created_by_id,
+                            'am_approval_status' => 'approved',
+                            'am_change_made' => 1,
+                        ]);
+                    } else {
+                        $receivingRequest->update([
+                            'dc_no' => $deliveryChallan->dc_no,
+                            'dc_date' => $deliveryChallan->dispatch_date,
+                            'truck_number' => $dcDataFirst?->truck_no ?? null,
+                            'transporter' => $deliveryChallan->transporter,
+                            'transporter_amount' => $deliveryChallan->transporter_amount ?? 0,
+                            'company_id' => $deliveryChallan->company_id,
+                            'am_approval_status' => 'approved',
+                        ]);
+                    }
+                }
+            }
+        } else {
+            $receivingRequest = $deliveryChallan->receivingRequest;
+            if ($receivingRequest) {
+                $receivingRequest->items()->delete();
+                $receivingRequest->delete();
+            }
+        }
+
+        // Sync Payment Requests for Delivery Challan
+        $this->syncDeliveryChallanPaymentRequests($deliveryChallan);
+    }
+
+    /**
+     * Post a Delivery Challan's stock out and ledger entries. Runs on save and on every edit (and on approval
+     * for an old DC that was never posted). Entries are found by dc_no + purpose + debit/credit and updated in
+     * place, so an edit only changes what it changed; entries the DC no longer has are removed.
+     */
+    public function postDeliveryChallanLedger(DeliveryChallan $deliveryChallan): void
+    {
+        $this->dcTouched = [];
+
+        DB::transaction(function () use ($deliveryChallan) {
+        // 1. Stock Out Transaction: one stock-out row per DC line (linked to the line),
+        // with the location / storage / brand it leaves from, so location- and brand-wise stock goes down too.
+        $dcLineIds = [];
+        foreach ($deliveryChallan->delivery_challan_data as $dcData) {
+            $itemId = $dcData->item_id ?? $dcData->product_id;
+            if ($itemId && $dcData->qty > 0) {
+                $dcLineIds[] = $dcData->id;
+
+                $existingStock = Stock::where('voucher_no', $deliveryChallan->dc_no)
+                    ->where('voucher_type', 'delivery_challan')
+                    ->where('parentable_type', DeliveryChallanData::class)
+                    ->where('parentable_id', $dcData->id)
+                    ->first();
+
+                if ($existingStock && (int) $existingStock->product_id === (int) $itemId
+                    && abs((float) $existingStock->qty - (float) $dcData->qty) < 0.0001) {
+                    // Same line, same item and qty as already posted: keep the cost it left at, so an edit of
+                    // something else does not re-price its COGS at today's average cost
+                    $avgCostPrice = (float) $existingStock->avg_cost_price;
+                } else {
+                    // 1. Current cost price of product from latest Stock-In (Warehouse Inventory Weighted Average Cost)
+                    $latestStockIn = Stock::where('product_id', $itemId)
+                        ->where('type', 'stock-in')
+                        ->whereNotNull('avg_cost_price')
+                        ->where('avg_cost_price', '>', 0)
+                        ->latest('id')
+                        ->first();
+    
+                    // Tareeqa 1: Sale is valued at the current warehouse stock's Weighted Average Cost
+                    $avgCostPrice = $latestStockIn ? (float)$latestStockIn->avg_cost_price : 0;
+                }
+
+                $stockFields = [
+                    'qty' => $dcData->qty,
+                    'price' => $dcData->qty * $dcData->rate,
+                    'avg_price_per_kg' => $dcData->rate,
+                    'avg_cost_price' => $avgCostPrice,
+                    'narration' => $deliveryChallan->remarks ?? "DC Stock Out: {$deliveryChallan->dc_no}",
+                ] + $this->deliveryChallanStockPlace($deliveryChallan, $dcData);
+
+                if (!$existingStock) {
+                    createStockTransaction(
+                        $itemId,
+                        'delivery_challan',
+                        $deliveryChallan->dc_no,
+                        $dcData->qty,
+                        'stock-out',
+                        $dcData->qty * $dcData->rate,
+                        $dcData->rate,
+                        $stockFields['narration'],
+                        $stockFields + [
+                            'company_id' => $deliveryChallan->company_id,
+                            'parentable_type' => DeliveryChallanData::class,
+                            'parentable_id' => $dcData->id,
+                        ],
+                        $avgCostPrice
+                    );
+                } else {
+                    $existingStock->update(['product_id' => $itemId] + $stockFields);
+                }
+            }
+        }
+
+        // Rows of this DC not linked to a current line (older per-item rows, rows of removed lines) are
+        // replaced by the per-line rows above.
+        Stock::where('voucher_no', $deliveryChallan->dc_no)
+            ->where('voucher_type', 'delivery_challan')
+            ->where(function ($q) use ($dcLineIds) {
+                $q->whereNull('parentable_type')
+                    ->orWhere('parentable_type', '!=', DeliveryChallanData::class)
+                    ->orWhereNotIn('parentable_id', $dcLineIds ?: [0]);
+            })
+            ->delete();
+
+        if (strtolower($deliveryChallan->sauda_type ?? '') == 'pohanch') {
+            // 2. Pohanch Sauda Ledger Entries
             $salesOrder = $deliveryChallan->delivery_order->first()?->salesOrder;
 
             DB::transaction(function () use ($deliveryChallan, $salesOrder) {
@@ -222,6 +343,7 @@ class SalesLedgerService
                 $voucherTypeId = 3;
 
                 $handleTransaction = function($amount, $accountId, $voucherTypeId, $voucherNo, $type, $isOpening, $additionalData) {
+                    $this->dcTouched[$additionalData['purpose'] . '|' . $type] = true;
                     $tx = Transaction::where('voucher_no', $voucherNo)
                             ->where('purpose', $additionalData['purpose'])
                             ->where('type', $type)
@@ -417,6 +539,7 @@ class SalesLedgerService
                     $voucherTypeId = 3;
 
                     $handleTransaction = function($amount, $accountId, $voucherTypeId, $voucherNo, $type, $isOpening, $additionalData) {
+                    $this->dcTouched[$additionalData['purpose'] . '|' . $type] = true;
                         $tx = Transaction::where('voucher_no', $voucherNo)
                                 ->where('purpose', $additionalData['purpose'])
                                 ->where('type', $type)
@@ -533,35 +656,6 @@ class SalesLedgerService
                         ]);
                     }
 
-                    // 2.1 Create / Sync Receiving Request record for X-Mill (so it appears as Logistics Bill)
-                    if ($isTransporterYes) {
-                        $receivingRequest = $deliveryChallan->receivingRequest;
-                        $dcDataFirst = $deliveryChallan->delivery_challan_data->first();
-                        if (!$receivingRequest) {
-                            ReceivingRequest::create([
-                                'delivery_challan_id' => $deliveryChallan->id,
-                                'dc_no' => $deliveryChallan->dc_no,
-                                'dc_date' => $deliveryChallan->dispatch_date,
-                                'truck_number' => $dcDataFirst?->truck_no ?? null,
-                                'transporter' => $deliveryChallan->transporter,
-                                'transporter_amount' => $deliveryChallan->transporter_amount ?? 0,
-                                'company_id' => $deliveryChallan->company_id,
-                                'created_by_id' => $deliveryChallan->created_by_id,
-                                'am_approval_status' => 'approved',
-                                'am_change_made' => 1,
-                            ]);
-                        } else {
-                            $receivingRequest->update([
-                                'dc_no' => $deliveryChallan->dc_no,
-                                'dc_date' => $deliveryChallan->dispatch_date,
-                                'truck_number' => $dcDataFirst?->truck_no ?? null,
-                                'transporter' => $deliveryChallan->transporter,
-                                'transporter_amount' => $deliveryChallan->transporter_amount ?? 0,
-                                'company_id' => $deliveryChallan->company_id,
-                                'am_approval_status' => 'approved',
-                            ]);
-                        }
-                    }
 
                     // 3. Labour Entry only if UnPaid
                     $labourAmount = (float)($deliveryChallan->labour_amount ?? 0);
@@ -641,19 +735,18 @@ class SalesLedgerService
                     }
                 });
             }
-        } else {
-            $receivingRequest = $deliveryChallan->receivingRequest;
-            if ($receivingRequest) {
-                $receivingRequest->items()->delete();
-                $receivingRequest->delete();
-            }
         }
 
         // In-House Weighbridge Ledger Entry for Arrival Location
         $this->handleInHouseWeighbridgeLedger($deliveryChallan);
 
-        // Sync Payment Requests for Delivery Challan
-        $this->syncDeliveryChallanPaymentRequests($deliveryChallan);
+        // Entries this DC no longer has (amount made 0, item / sauda type changed on edit)
+        $stale = $this->dcLedgerPurposeQuery(Transaction::where('voucher_no', $deliveryChallan->dc_no))->get()
+            ->filter(fn($tx) => !isset($this->dcTouched[$tx->purpose . '|' . $tx->type]));
+        if ($stale->isNotEmpty()) {
+            Transaction::whereIn('id', $stale->pluck('id'))->delete();
+        }
+        });
     }
 
     public function handleInHouseWeighbridgeLedger(DeliveryChallan $deliveryChallan): void
@@ -663,6 +756,7 @@ class SalesLedgerService
         $companyId = $deliveryChallan->company_id ?? 1;
 
         $handleTransaction = function($amount, $accountId, $voucherTypeId, $voucherNo, $type, $isOpening, $additionalData) {
+            $this->dcTouched[$additionalData['purpose'] . '|' . $type] = true;
             $tx = Transaction::where('voucher_no', $voucherNo)
                     ->where('purpose', $additionalData['purpose'])
                     ->where('type', $type)

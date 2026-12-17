@@ -1030,7 +1030,7 @@ class SaleOrderController extends Controller
 
         // Eager load the inquiry + all its items + related product
         $SalesOrders = SalesOrder::visibleToUser()
-            ->with(['sale_inquiry', 'sales_order_data.item.unitOfMeasure', 'locations.companyLocation', 'broker'])
+            ->with(['sale_inquiry', 'sales_order_data.item.unitOfMeasure', 'locations.companyLocation', 'broker', 'parent_user'])
             ->when($request->filled('search_for_filter'), function ($q) use ($request) {
                 $searchTerm = '%' . strtolower($request->search_for_filter) . '%';
                 return $q->where(function ($sq) use ($searchTerm) {

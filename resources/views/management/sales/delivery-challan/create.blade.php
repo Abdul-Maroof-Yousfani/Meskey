@@ -359,9 +359,23 @@
         });
     }
 
-    // Labour already paid on the loading slip: hide both labour fields and their heading, the values are still submitted
+    // Labour already paid on the loading slip: labour fields stay visible but read-only (to see that labour is paid
+    // and who the labour is); the values are still submitted
     function toggleLabourFields(slipLabour) {
-        $(".labour-field").toggle(slipLabour !== 'paid');
+        const isPaid = slipLabour === 'paid';
+        if (!$('#labour-readonly-style').length) {
+            // On the <select> itself, so it stays read-only when select2 is set up again later on the page
+            $('<style id="labour-readonly-style">').text(
+                'select.labour-readonly + .select2-container{pointer-events:none}' +
+                'select.labour-readonly + .select2-container .select2-selection{background-color:#e9ecef !important;cursor:not-allowed}'
+            ).appendTo('head');
+            $(document).on('select2:opening', '#labour, #labour_status', function (e) {
+                if ($(this).hasClass('labour-readonly')) e.preventDefault();
+            });
+        }
+        $(".labour-field").show();
+        $("#labour, #labour_status").toggleClass('labour-readonly', isPaid);
+        if (typeof validateLabourSlab === 'function') validateLabourSlab();
     }
 
     // Handle initial ticket selection - auto-fill form fields
@@ -1313,7 +1327,11 @@
         const isRateNA = (labourRateVal === 'N/A' || !labourRateVal || labourRate <= 0);
         const hasItems = $("#dcTableBody tr").length > 0;
 
-        if (labourVal && hasItems && (isRateNA || labourAmount <= 0)) {
+        // X-Mill sauda with labour already paid (loading slip): no labour is charged, so the slab is not needed
+        const saudaType = String($("#sauda_type_hidden").val() || $("#sauda_type").val() || '').toLowerCase().replace(/[-_\s]/g, '');
+        const skipSlab = saudaType === 'xmill' && $("#labour_status").val() === 'paid';
+
+        if (labourVal && hasItems && !skipSlab && (isRateNA || labourAmount <= 0)) {
             $("#labour_slab_error_row").slideDown(200);
             $(".submitbutton").prop("disabled", true).addClass("disabled");
             return false;
@@ -1367,7 +1385,7 @@
         });
     }
 
-    $(document).on("input change", ".no_of_bags, #standard_labour_rate, .qty, #labour", function () {
+    $(document).on("input change", ".no_of_bags, #standard_labour_rate, .qty, #labour, #labour_status, #sauda_type", function () {
         calculateLabourAmount();
     });
 

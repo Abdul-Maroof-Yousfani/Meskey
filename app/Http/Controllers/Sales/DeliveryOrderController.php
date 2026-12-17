@@ -488,7 +488,7 @@ class DeliveryOrderController extends Controller
         $perPage = $request->get('per_page', 25);
 
         // Eager load the inquiry + all its items + related product
-        $delivery_orders = DeliveryOrder::visibleToUser()->with('salesOrder', 'delivery_order_data', 'customer')->latest()
+        $delivery_orders = DeliveryOrder::visibleToUser()->with('salesOrder.parent_user', 'delivery_order_data', 'customer')->latest()
             ->when($request->filled('search_for_filter'), function ($q) use ($request) {
                 $searchTerm = '%' . strtolower($request->search_for_filter) . '%';
                 return $q->where(function ($sq) use ($searchTerm) {

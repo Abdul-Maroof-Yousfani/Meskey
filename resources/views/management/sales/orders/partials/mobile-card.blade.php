@@ -26,6 +26,7 @@
         'grid' => [
             'Delivery Date' => \Carbon\Carbon::parse($group['delivery_date'])->format('d M Y'),
             'Sale Inquiry' => $group['inquiry_no'],
+            'Sell By' => $group['sale_order']->parent_user->name ?? 'N/A',
         ],
         'items' => array_map(fn ($row) => [
             'name' => $row['item']->name ?? 'N/A',

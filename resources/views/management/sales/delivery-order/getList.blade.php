@@ -7,6 +7,7 @@
                         <th width="10%">Do No</th>
                         <th width="10%">So No</th>
                         <th width="16%">Customer</th>
+                        <th width="8%">Sell By</th>
                         <th width="14%">Item Description</th>
                         <th width="8%" class="text-right">Qty</th>
                         <th width="8%" class="text-right">Rate</th>
@@ -49,6 +50,10 @@
                         <td rowspan="{{ $group['rowspan'] }}" class="align-middle" style="background-color: #e3f2fd;">
                             <strong>{{ get_customer_name($group["customer_id"]) }}</strong>
 
+                        </td>
+
+                        <td rowspan="{{ $group['rowspan'] }}" class="align-middle">
+                            {{ $group['sale_order']->salesOrder->parent_user->name ?? 'N/A' }}
                         </td>
                     @endif
 
@@ -176,7 +181,7 @@
             @endforeach
         @empty
             <tr>
-                <td colspan="8" class="text-center py-5">
+                <td colspan="11" class="text-center py-5">
                     <div class="my-5">
                         <svg width="64" height="41" viewBox="0 0 64 41" xmlns="http://www.w3.org/2000/svg">
                             <g transform="translate(0 1)" fill="none" fill-rule="evenodd">
