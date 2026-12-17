@@ -686,6 +686,7 @@
                         </a>
                     </li>
                     @endcanAccess
+                    @canAccess('forward-booking')
                     <li class="dropdown dropdown-submenu" data-menu="dropdown-submenu"><a
                             class="dropdown-item d-flex align-items-center dropdown-toggle" href="javascript:;"
                             data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
@@ -707,6 +708,7 @@
                             </li>
                         </ul>
                     </li>
+                    @endcanAccess
                     @canAccess('payment-voucher')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('payment-voucher.index') }}"
