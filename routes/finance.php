@@ -39,6 +39,22 @@ Route::prefix('forward-booking')->name('forward-booking.')->group(function () {
     Route::get('realization-view/{id}', [ForwardBookingRealizationController::class, 'show'])->name('realization.show');
 });
 
+// Loan setup: bank loan limits
+Route::resource('bank-loan-limit', \App\Http\Controllers\Finance\BankLoanLimitController::class);
+Route::post('get-bank-loan-limit', [\App\Http\Controllers\Finance\BankLoanLimitController::class, 'getList'])->name('get.bank-loan-limit');
+
+// Loan request letters
+Route::resource('loan-request', \App\Http\Controllers\Finance\LoanRequestController::class);
+Route::post('get-loan-request', [\App\Http\Controllers\Finance\LoanRequestController::class, 'getList'])->name('get.loan-request');
+
+// Loan disbursements
+Route::resource('loan-disbursement', \App\Http\Controllers\Finance\LoanSettlementController::class);
+Route::post('get-loan-disbursement', [\App\Http\Controllers\Finance\LoanSettlementController::class, 'getList'])->name('get.loan-disbursement');
+
+// Loan settlement payments (menu: Loan > Settlement)
+Route::resource('loan-repayment', \App\Http\Controllers\Finance\LoanRepaymentController::class);
+Route::post('get-loan-repayment', [\App\Http\Controllers\Finance\LoanRepaymentController::class, 'getList'])->name('get.loan-repayment');
+
 Route::prefix('payment-voucher')->group(function () {
     Route::get('approvals/{id}', [PaymentVoucherController::class, 'manageApprovals'])->name('payment-voucher.approvals');
     Route::post('generate-pv-number', [PaymentVoucherController::class, 'generatePvNumber'])->name('payment-voucher.generate-pv-number');

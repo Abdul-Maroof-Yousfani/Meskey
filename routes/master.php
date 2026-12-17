@@ -70,6 +70,12 @@ Route::post("/get-sizes", [SizeController::class, "getList"])->name("get.sizes")
 Route::resource("pay-type", PayTypeController::class);
 Route::post("/get-pay-type", [PayTypeController::class, "getList"])->name("get.pay-type");
 
+// Banks register (bank accounts are under export 'bank' routes)
+Route::middleware('check.company:master-banks')->group(function () {
+    Route::resource('master-bank', \App\Http\Controllers\Master\MasterBankController::class);
+    Route::post('/get-master-bank', [\App\Http\Controllers\Master\MasterBankController::class, 'getList'])->name('get.master-bank');
+});
+
 Route::resource('category', CategoryController::class);
 Route::post('/get-category', [CategoryController::class, 'getList'])->name('get.category');
 Route::get('/get-categories', [CategoryController::class, 'getCategories'])->name('get.categories');

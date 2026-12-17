@@ -753,6 +753,51 @@
                         </a>
                     </li>
                     @endcanAccess
+                    <li class="dropdown dropdown-submenu" data-menu="dropdown-submenu"><a
+                            class="dropdown-item d-flex align-items-center dropdown-toggle" href="javascript:;"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                data-i18n="Loan">Loan</span></a>
+                        <ul class="dropdown-menu">
+                            <li class="dropdown dropdown-submenu" data-menu="dropdown-submenu"><a
+                                    class="dropdown-item d-flex align-items-center dropdown-toggle" href="javascript:;"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                        data-i18n="Setup">Setup</span></a>
+                                <ul class="dropdown-menu">
+                                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                            href="{{ route('bank-loan-limit.index') }}"
+                                            onclick="loadPageContent('{{ route('bank-loan-limit.index') }}')"
+                                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                            <span data-i18n="Bank Loan Limit">Bank Loan Limit</span>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </li>
+                            <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('loan-request.index') }}"
+                                    onclick="loadPageContent('{{ route('loan-request.index') }}')"
+                                    data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Request Letter">Request Letter</span>
+                                </a>
+                            </li>
+                            <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('loan-disbursement.index') }}"
+                                    onclick="loadPageContent('{{ route('loan-disbursement.index') }}')"
+                                    data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Disbursement">Disbursement</span>
+                                </a>
+                            </li>
+                            <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('loan-repayment.index') }}"
+                                    onclick="loadPageContent('{{ route('loan-repayment.index') }}')"
+                                    data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Settlement">Settlement</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
                     {{-- <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('menu.index') }}" onclick="loadPageContent('{{ route('menu.index') }}')"
                             data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
@@ -1997,10 +2042,20 @@
                             <a class="dropdown-item d-flex align-items-center" href="{{ route('bank.index') }}"
                                 onclick="loadPageContent('{{ route('bank.index') }}')" data-toggle="dropdown"><i
                                     class="ft-arrow-right submenu-icon"></i>
-                                <span data-i18n="Task Board">Manage Banks</span>
+                                <span data-i18n="Task Board">Bank Accounts</span>
                             </a>
                         </li>
                     @endif
+
+                    @canAccess('master-banks')
+                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                            href="{{ route('master-bank.index') }}"
+                            onclick="loadPageContent('{{ route('master-bank.index') }}')" data-toggle="dropdown"><i
+                                class="ft-arrow-right submenu-icon"></i>
+                            <span data-i18n="Task Board">Manage Banks</span>
+                        </a>
+                    </li>
+                    @endcanAccess
 
                     @canAccess('raw-material-broker')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
