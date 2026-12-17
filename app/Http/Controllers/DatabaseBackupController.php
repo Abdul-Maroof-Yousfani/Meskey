@@ -486,6 +486,22 @@ class DatabaseBackupController extends Controller
             return $customPath;
         }
 
+        // Prefer the client shipped with the running server, so client and server versions match
+        // (e.g. a MariaDB client cannot log in to MySQL 8 with caching_sha2_password).
+        try {
+            $baseDir = (string) (DB::selectOne('SELECT @@basedir AS b')->b ?? '');
+            if ($baseDir !== '') {
+                foreach (['mysql.exe', 'mysql'] as $binary) {
+                    $candidate = rtrim($baseDir, '/\\') . DIRECTORY_SEPARATOR . 'bin' . DIRECTORY_SEPARATOR . $binary;
+                    if (is_file($candidate)) {
+                        return $candidate;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // fall through to the other lookups
+        }
+
         if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
             $where = @shell_exec('where mysql.exe 2>NUL');
             foreach (array_filter(array_map('trim', explode("\n", (string) $where))) as $path) {
@@ -493,7 +509,29 @@ class DatabaseBackupController extends Controller
                     return $path;
                 }
             }
-            foreach (['D:/wamp64/bin/mysql/*/bin/mysql.exe', 'C:/wamp64/bin/mysql/*/bin/mysql.exe', 'C:/xampp/mysql/bin/mysql.exe'] as $pattern) {
+            // XAMPP layout: <root>/php/php.exe next to <root>/mysql/bin/mysql.exe (any drive)
+            // (PHP_BINARY may be php.exe or apache's httpd.exe; htdocs/<project> also sits under the root)
+            $roots = array_filter([
+                PHP_BINARY ? dirname(PHP_BINARY, 2) : null,
+                PHP_BINARY ? dirname(PHP_BINARY, 3) : null,
+                dirname(base_path(), 2),
+            ]);
+            foreach (array_unique($roots) as $root) {
+                $sibling = $root . DIRECTORY_SEPARATOR . 'mysql' . DIRECTORY_SEPARATOR . 'bin' . DIRECTORY_SEPARATOR . 'mysql.exe';
+                if (is_file($sibling)) {
+                    return $sibling;
+                }
+            }
+
+            $patterns = [];
+            foreach (['C', 'D', 'E', 'F'] as $drive) {
+                $patterns[] = "{$drive}:/xampp/mysql/bin/mysql.exe";
+                $patterns[] = "{$drive}:/wamp64/bin/mysql/*/bin/mysql.exe";
+                $patterns[] = "{$drive}:/laragon/bin/mysql/*/bin/mysql.exe";
+            }
+            $patterns[] = 'C:/Program Files/MySQL/MySQL Server */bin/mysql.exe';
+            $patterns[] = 'C:/Program Files/MariaDB */bin/mysql.exe';
+            foreach ($patterns as $pattern) {
                 $matches = glob($pattern) ?: [];
                 rsort($matches);
                 if ($matches) {
