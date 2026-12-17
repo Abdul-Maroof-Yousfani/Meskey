@@ -46,6 +46,26 @@ use Illuminate\Support\Facades\Validator;
 
 class PaymentVoucherController extends Controller
 {
+    public function __construct()
+    {
+        // Direct Payment Voucher (page, save, edit, and its AJAX helpers) needs the
+        // "direct-payment-voucher" permission. Before this only the menu link was hidden.
+        $this->middleware('check.company:direct-payment-voucher', ['only' => [
+            'directPaymentVoucher',
+            'direct_payment_voucher_store',
+            'edit_direct',
+            'update_direct',
+            'direct_payment_voucher_sale_store',
+            'update_direct_sale',
+            'getCustomerExcessAdvances',
+            'getCustomerJournalVouchers',
+            'getCustomerBankAccounts',
+            'getCustomerSalesOrders',
+            'getSoDeliveryOrders',
+            'getDoStatsForPayment',
+        ]]);
+    }
+
     /**
      * Display a listing of the resource.
      */
@@ -149,6 +169,7 @@ class PaymentVoucherController extends Controller
 
     public function directPaymentVoucher()
     {
+        
         $accounts = Account::orderBy('name')->get();
         $taxes = Tax::select('id', 'name', 'percentage')->where('status', 'active')->get();
         $customerAccounts = $accounts;
