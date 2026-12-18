@@ -12,16 +12,17 @@
                         <option value="{{ $lr->id }}"
                             data-request-date="{{ $lr->request_date->format('d-m-Y') }}"
                             data-bank-id="{{ $lr->master_bank_id }}"
-                            data-loan-type="{{ $lr->loan_type }}"
+                            data-loan-type="{{ $lr->loan_type_id }}"
                             data-loan-type-label="{{ $lr->loan_type_label }}"
                             data-bank-name="{{ $lr->bank->name ?? '-' }}"
                             data-amount="{{ $lr->loan_amount }}"
+                            data-disbursed="{{ (float) $lr->disbursed_before }}"
                             data-loan-date="{{ $lr->loan_date->format('Y-m-d') }}"
                             data-loan-date-text="{{ $lr->loan_date->format('d-m-Y') }}"
                             data-remarks="{{ $lr->remarks }}"
                             {{ ($s->loan_request_id ?? null) == $lr->id ? 'selected' : '' }}>
                             #{{ $lr->id }} - {{ $lr->bank->name ?? '-' }} - {{ number_format($lr->loan_amount, 2) }}
-                            ({{ $lr->request_date->format('d-m-Y') }})
+                            (Remaining: {{ number_format($lr->loan_amount - (float) $lr->disbursed_before, 2) }})
                         </option>
                     @endforeach
                 </select>
@@ -38,6 +39,9 @@
                         <tr><td class="text-muted">Bank</td><td class="ls-d-bank"></td></tr>
                         <tr><td class="text-muted">Loan Type</td><td class="ls-d-type"></td></tr>
                         <tr><td class="text-muted">Requested Amount</td><td class="ls-d-amount"></td></tr>
+                        <tr><td class="text-muted">Already Disbursed</td><td class="ls-d-disbursed"></td></tr>
+                        <tr><td class="text-muted">Remaining to Disburse</td><td class="ls-d-remaining"></td></tr>
+                        <tr><td class="text-muted">Remaining After This</td><td><strong class="ls-d-after"></strong></td></tr>
                         <tr><td class="text-muted">Loan Date</td><td class="ls-d-loan-date"></td></tr>
                         <tr><td class="text-muted">Remarks</td><td class="ls-d-remarks"></td></tr>
                     </table>
@@ -62,10 +66,10 @@
         <div class="col-md-12">
             <div class="form-group">
                 <label>Loan Type:<span class="text-danger">*</span></label>
-                <select name="loan_type" class="form-control ls-type">
+                <select name="loan_type_id" class="form-control ls-type">
                     <option value="">Select Loan Type</option>
-                    @foreach (\App\Models\Finance\LoanSettlement::LOAN_TYPES as $key => $label)
-                        <option value="{{ $key }}" {{ ($s->loan_type ?? null) == $key ? 'selected' : '' }}>{{ $label }}</option>
+                    @foreach ($loanTypes as $type)
+                        <option value="{{ $type->id }}" {{ ($s->loan_type_id ?? null) == $type->id ? 'selected' : '' }}>{{ $type->name }}</option>
                     @endforeach
                 </select>
             </div>
@@ -162,16 +166,38 @@
             $wrap.find('.ls-d-remarks').text($opt.data('remarks') || '-');
             $wrap.find('.ls-request-details').show();
 
-            // Autofill only when the user picks a request
+            // Autofill only when the user picks a request; amount = what is left to disburse
             if (fill) {
                 $bank.val(String($opt.data('bank-id'))).trigger('change');
                 if ($opt.data('loan-type')) {
                     $wrap.find('.ls-type').val($opt.data('loan-type')).trigger('change');
                 }
-                $wrap.find('.ls-amount').val($opt.data('amount'));
+                $wrap.find('.ls-amount').val(requestRemaining().toFixed(2));
                 $wrap.find('.ls-disbursement').val($opt.data('loan-date')).trigger('change');
                 calculate();
             }
+            updateRequestBalance();
+        }
+
+        function requestRemaining() {
+            const $opt = $request.find('option:selected');
+            const amount = parseFloat($opt.data('amount')) || 0;
+            const disbursed = parseFloat($opt.data('disbursed')) || 0;
+            return Math.round((amount - disbursed) * 100) / 100;
+        }
+
+        // Requested / already disbursed / remaining for the selected request
+        function updateRequestBalance() {
+            if (!$request.val()) return;
+            const $opt = $request.find('option:selected');
+            const remaining = requestRemaining();
+            const now = parseFloat($wrap.find('.ls-amount').val()) || 0;
+            const after = Math.round((remaining - now) * 100) / 100;
+
+            $wrap.find('.ls-d-disbursed').text(fmt($opt.data('disbursed')));
+            $wrap.find('.ls-d-remaining').text(fmt(remaining));
+            $wrap.find('.ls-d-after').text(fmt(after))
+                .toggleClass('text-danger', after < 0);
         }
 
         // Same logic as LoanSettlement::calculate(): (principal x rate%) / 365 x days
@@ -222,6 +248,7 @@
             $wrap.find('.ls-tenor').val(days >= 0 ? days : '');
         }
 
+        $wrap.on('input change', '.ls-amount', updateRequestBalance);
         $wrap.on('input', '.ls-tenor', applyTenor);
         $wrap.on('change', '.ls-maturity', syncTenor);
         // Disbursement date changed: keep the days, move the maturity date

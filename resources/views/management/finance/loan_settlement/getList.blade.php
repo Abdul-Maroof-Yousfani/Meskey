@@ -1,4 +1,24 @@
-<table class="table m-0">
+{{-- Row with settlements opens to show them (same pattern as Export Order > Delivery Orders) --}}
+<style>
+    .ld-row.has-child{cursor:pointer}
+    .ld-table tbody tr.ld-row.open,.ld-table tbody tr.ld-row.open:hover{background:#dbe3ff}
+    .ld-row.open>td{border-top:2px solid #4a6cf7 !important;border-bottom:0 !important;font-weight:600}
+    .ld-row.open>td:first-child{box-shadow:inset 4px 0 0 #4a6cf7}
+    .ld-caret{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:#eef1fe;color:#4a6cf7;font-size:11px;margin-right:4px;transition:transform .2s}
+    .ld-row.open .ld-caret{transform:rotate(90deg)}
+    .ld-count{display:inline-flex;align-items:center;margin-top:4px;font-size:11px;font-weight:700;color:#4a6cf7;white-space:nowrap}
+    .ld-table tbody tr.ld-child:hover{background:transparent}
+    .ld-child>td{padding:0 !important;border-top:0 !important;background:transparent}
+    .ld-table tbody tr.ld-child.open>td{background:#dbe3ff;box-shadow:inset 4px 0 0 #4a6cf7;border-bottom:2px solid #4a6cf7 !important}
+    .ld-child-box{margin:0 14px 14px 52px;border-left:3px solid #4a6cf7;background:#fff;border-radius:0 8px 8px 0;box-shadow:0 2px 8px rgba(30,41,59,.06);overflow:hidden;display:none}
+    .ld-child-title{font-size:12px;font-weight:700;color:#4a6cf7;text-transform:uppercase;letter-spacing:.5px;padding:10px 14px 6px}
+    .ld-sub-table{width:100%;margin:0}
+    .ld-sub-table th{font-size:11px;color:#64748b;text-transform:uppercase;font-weight:600;padding:7px 14px;background:#f8fafc;border-bottom:1px solid #eef0f4;white-space:nowrap}
+    .ld-sub-table td{font-size:13px;padding:9px 14px;border-top:1px solid #f1f3f7;vertical-align:middle}
+    .ld-sub-table tfoot td{font-weight:700;background:#f8fafc;border-top:1px solid #eef0f4}
+    .ld-muted{font-size:11.5px;color:#94a3b8}
+</style>
+<table class="table m-0 ld-table">
     <thead>
         <tr>
             <th>S no.</th>
@@ -12,17 +32,30 @@
             <th class="text-right">Days</th>
             <th class="text-right">Interest</th>
             <th class="text-right">Total Payable</th>
+            <th>Status</th>
             <th>Action</th>
         </tr>
     </thead>
     <tbody>
         @if (count($settlements) != 0)
             @foreach ($settlements as $key => $row)
-                <tr>
+                @php
+                    $schedule = $row->buildSchedule($row->repayments);
+                    $status = $row->loanStatus($schedule);
+                    $paidRows = $schedule['rows'];
+                    // "Days after RV": from the RV date (disbursement date if no RV yet)
+                    $rvDate = $row->receiptVoucher?->rv_date ?? $row->disbursement_date;
+                @endphp
+                <tr class="ld-row {{ count($paidRows) ? 'has-child' : '' }}" data-child="ld-child-{{ $row->id }}">
                     <td>{{ $settlements->firstItem() + $key }}</td>
-                    <td>{{ $row->loan_request_id ? '#' . $row->loan_request_id : '-' }}</td>
+                    <td>
+                        {{ $row->loan_request_id ? '#' . $row->loan_request_id : '-' }}
+                        @if (count($paidRows))
+                            <div class="ld-count"><span class="ld-caret"><i class="ft-chevron-right"></i></span>{{ count($paidRows) }} Settlement{{ count($paidRows) > 1 ? 's' : '' }}</div>
+                        @endif
+                    </td>
                     <td>{{ $row->bank->name ?? '-' }}</td>
-                    <td>{{ \Illuminate\Support\Str::before($row->loan_type_label, ' (') }}</td>
+                    <td>{{ $row->loan_type_short }}</td>
                     <td class="text-right">{{ number_format($row->loan_amount, 2) }}</td>
                     <td>{{ $row->disbursement_date->format('d-m-Y') }}</td>
                     <td>{{ $row->maturity_date->format('d-m-Y') }}</td>
@@ -30,25 +63,101 @@
                     <td class="text-right">{{ $row->days }}</td>
                     <td class="text-right">{{ number_format($row->interest_amount, 2) }}</td>
                     <td class="text-right">{{ number_format($row->total_payable, 2) }}</td>
+                    <td><span class="badge badge-{{ $status['badge'] }}">{{ $status['label'] }}</span></td>
                     <td class="text-nowrap">
                         <a onclick="openModal(this,'{{ route('loan-disbursement.show', $row->id) }}','Show Loan Disbursement')"
                             class="info p-1 text-center position-relative" style="cursor: pointer;">
                             <i class="ft-eye font-medium-3"></i>
                         </a>
-                        <a onclick="openModal(this,'{{ route('loan-disbursement.edit', $row->id) }}','Edit Loan Disbursement')"
-                            class="info p-1 text-center position-relative" style="cursor: pointer;">
-                            <i class="ft-edit font-medium-3"></i>
-                        </a>
-                        <a onclick="deletemodal('{{ route('loan-disbursement.destroy', $row->id) }}','{{ route('get.loan-disbursement') }}')"
-                            class="danger p-1 text-center position-relative" style="cursor: pointer;">
-                            <i class="ft-x font-medium-3"></i>
-                        </a>
+                        @if ($row->receiptVoucher)
+                            {{-- RV already created: button disabled --}}
+                            <button type="button" class="btn btn-sm btn-success py-0 px-1 mr-1" disabled
+                                title="Receipt Voucher: {{ $row->receiptVoucher->unique_no }}">
+                                RV <i class="ft-check"></i>
+                            </button>
+                        @else
+                            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-1 mr-1"
+                                title="Create Receipt Voucher"
+                                onclick="openModal(this,'{{ route('loan-disbursement.show', $row->id) }}','Create Receipt Voucher')">
+                                RV
+                            </button>
+                            <a onclick="openModal(this,'{{ route('loan-disbursement.edit', $row->id) }}','Edit Loan Disbursement')"
+                                class="info p-1 text-center position-relative" style="cursor: pointer;">
+                                <i class="ft-edit font-medium-3"></i>
+                            </a>
+                            <a onclick="deletemodal('{{ route('loan-disbursement.destroy', $row->id) }}','{{ route('get.loan-disbursement') }}')"
+                                class="danger p-1 text-center position-relative" style="cursor: pointer;">
+                                <i class="ft-x font-medium-3"></i>
+                            </a>
+                        @endif
                     </td>
                 </tr>
+                @if (count($paidRows))
+                    <tr class="ld-child" id="ld-child-{{ $row->id }}">
+                        <td colspan="13">
+                            <div class="ld-child-box">
+                                <div class="ld-child-title">
+                                    <i class="ft-check-square mr-1"></i>Settlements ({{ count($paidRows) }})
+                                    <span class="ld-muted text-capitalize ml-1" style="letter-spacing:0">
+                                        {{ $row->receiptVoucher ? 'RV ' . $row->receiptVoucher->unique_no . ' on ' . $rvDate->format('d-m-Y') : 'No RV yet, days counted from disbursement ' . $rvDate->format('d-m-Y') }}
+                                    </span>
+                                </div>
+                                <table class="ld-sub-table">
+                                    <thead>
+                                        <tr>
+                                            <th>#</th>
+                                            <th>Settlement Date</th>
+                                            <th class="text-right">Days after RV</th>
+                                            <th class="text-right">Amount Paid</th>
+                                            <th class="text-right">Markup</th>
+                                            <th class="text-right">Principal</th>
+                                            <th class="text-right">Principal Left</th>
+                                            <th class="text-center">View</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($paidRows as $i => $p)
+                                            @php
+                                                $rep = $p['repayment'];
+                                                $payDate = \Carbon\Carbon::parse($rep->payment_date)->startOfDay();
+                                                $daysAfterRv = (int) $rvDate->copy()->startOfDay()->diffInDays($payDate, false);
+                                            @endphp
+                                            <tr>
+                                                <td>{{ $i + 1 }}</td>
+                                                <td>{{ $payDate->format('d-m-Y') }}</td>
+                                                <td class="text-right">{{ $daysAfterRv }} <span class="ld-muted">day{{ abs($daysAfterRv) == 1 ? '' : 's' }}</span></td>
+                                                <td class="text-right">{{ number_format($rep->amount, 2) }}</td>
+                                                <td class="text-right">{{ number_format($p['interest_paid'], 2) }}</td>
+                                                <td class="text-right">{{ number_format($p['principal_paid'], 2) }}</td>
+                                                <td class="text-right">{{ number_format($p['principal_after'], 2) }}</td>
+                                                <td class="text-center">
+                                                    <a onclick="openModal(this,'{{ route('loan-repayment.show', $rep->id) }}','Show Settlement')"
+                                                        class="info p-1" style="cursor: pointer;" title="View Settlement">
+                                                        <i class="ft-eye font-medium-3"></i>
+                                                    </a>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                    <tfoot>
+                                        <tr>
+                                            <td colspan="3">Total</td>
+                                            <td class="text-right">{{ number_format(collect($paidRows)->sum(fn($p) => (float) $p['repayment']->amount), 2) }}</td>
+                                            <td class="text-right">{{ number_format($schedule['interest_paid_total'], 2) }}</td>
+                                            <td class="text-right">{{ number_format($schedule['principal_paid_total'], 2) }}</td>
+                                            <td class="text-right">{{ number_format($schedule['principal_outstanding'], 2) }}</td>
+                                            <td></td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </td>
+                    </tr>
+                @endif
             @endforeach
         @else
             <tr class="ant-table-placeholder">
-                <td colspan="12" class="ant-table-cell text-center">
+                <td colspan="13" class="ant-table-cell text-center">
                     <div class="my-5">
                         <svg width="64" height="41" viewBox="0 0 64 41" xmlns="http://www.w3.org/2000/svg">
                             <g transform="translate(0 1)" fill="none" fill-rule="evenodd">
@@ -77,3 +186,17 @@
         {{ $settlements->links() }}
     </div>
 </div>
+
+<script>
+    // Click a disbursement row to open its settlements (buttons / links in the row still work)
+    $(document).off('click.ldChild').on('click.ldChild', '.ld-row.has-child', function(e) {
+        if ($(e.target).closest('a, button, input, select').length) return;
+        $(this).toggleClass('open');
+        var opening = $(this).hasClass('open');
+        var $child = $('#' + $(this).data('child'));
+        if (opening) $child.addClass('open');
+        $child.find('.ld-child-box').stop(true, true).slideToggle(200, function() {
+            if (!opening) $child.removeClass('open');
+        });
+    });
+</script>

@@ -1,15 +1,37 @@
 <div class="row form-mar">
-    <div class="col-md-6">
+    <div class="col-md-4">
         <div class="form-group">
             <label>Payment Date:</label>
             <input type="text" class="form-control" value="{{ $repayment->payment_date->format('d-m-Y') }}" disabled>
         </div>
     </div>
 
-    <div class="col-md-6">
+    <div class="col-md-4">
         <div class="form-group">
             <label>Settlement Amount:</label>
             <input type="text" class="form-control" value="{{ number_format($repayment->amount, 2) }}" disabled>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="form-group">
+            <label>Interest Included:</label>
+            <input type="text" class="form-control" value="{{ $repayment->includes_interest ? 'Yes' : 'No' }}" disabled>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="form-group">
+            <label>Paid From (Bank Account):</label>
+            <input type="text" class="form-control" disabled
+                value="{{ $repayment->bankAccount ? $repayment->bankAccount->account_title . ($repayment->bankAccount->account_no ? ' (' . $repayment->bankAccount->account_no . ')' : '') : 'Loan receiving account' }}">
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="form-group">
+            <label>Ledger Voucher No:</label>
+            <input type="text" class="form-control" value="{{ $repayment->voucher_no }}" disabled>
         </div>
     </div>
 
@@ -18,17 +40,15 @@
             <div class="card-body p-2">
                 <h6 class="mb-2">Disbursement #{{ $disbursement->id }}</h6>
                 <table class="table table-sm table-borderless mb-0">
-                    <tr><td class="text-muted" width="50%">Bank</td><td class="text-right">{{ $disbursement->bank->name ?? '-' }}</td></tr>
-                    <tr><td class="text-muted">Disbursement Date</td><td class="text-right">{{ $disbursement->disbursement_date->format('d-m-Y') }}</td></tr>
-                    <tr><td class="text-muted">Maturity Date</td><td class="text-right">{{ $disbursement->maturity_date->format('d-m-Y') }}</td></tr>
+                    <tr><td class="text-muted" width="55%">Bank</td><td class="text-right">{{ $disbursement->bank->name ?? '-' }}</td></tr>
+                    <tr><td class="text-muted">Disbursement / Maturity</td><td class="text-right">{{ $disbursement->disbursement_date->format('d-m-Y') }} / {{ $disbursement->maturity_date->format('d-m-Y') }}</td></tr>
                     <tr><td class="text-muted">Loan Amount</td><td class="text-right">{{ number_format($disbursement->loan_amount, 2) }}</td></tr>
-                    <tr><td class="text-muted">Interest Amount</td><td class="text-right">{{ number_format($disbursement->interest_amount, 2) }}</td></tr>
-                    <tr><td class="text-muted">Total Payable</td><td class="text-right">{{ number_format($disbursement->total_payable, 2) }}</td></tr>
-                    <tr><td class="text-muted">Total Paid</td><td class="text-right">{{ number_format($paid, 2) }}</td></tr>
-                    <tr class="border-top">
-                        <td><strong>Remaining</strong></td>
-                        <td class="text-right"><strong>{{ number_format($disbursement->total_payable - $paid, 2) }}</strong></td>
-                    </tr>
+                    <tr><td class="text-muted">Markup Rate (per annum)</td><td class="text-right">{{ (float) $disbursement->markup_rate }}%</td></tr>
+                    <tr><td class="text-muted">Principal Paid</td><td class="text-right">{{ number_format($schedule['principal_paid_total'], 2) }}</td></tr>
+                    <tr><td class="text-muted">Interest Paid</td><td class="text-right">{{ number_format($schedule['interest_paid_total'], 2) }}</td></tr>
+                    <tr class="border-top"><td><strong>Principal Remaining</strong></td><td class="text-right"><strong>{{ number_format($schedule['principal_outstanding'], 2) }}</strong></td></tr>
+                    <tr><td class="text-muted">Interest Till {{ \Carbon\Carbon::parse($schedule['end_date'])->format('d-m-Y') }} (projected)</td><td class="text-right">{{ number_format($schedule['interest_till_end'], 2) }}</td></tr>
+                    <tr class="border-top"><td><strong>Total Remaining (projected)</strong></td><td class="text-right"><strong>{{ number_format($schedule['remaining_till_end'], 2) }}</strong></td></tr>
                 </table>
             </div>
         </div>
@@ -36,26 +56,33 @@
 
     <div class="col-md-12">
         <h6 class="mb-1">Settlement History</h6>
-        <table class="table table-sm table-bordered mb-0">
-            <thead>
-                <tr>
-                    <th>Date</th>
-                    <th class="text-right">Amount</th>
-                    <th class="text-right">Remaining</th>
-                </tr>
-            </thead>
-            <tbody>
-                @php $running = $disbursement->total_payable; @endphp
-                @foreach ($history as $h)
-                    @php $running -= (float) $h->amount; @endphp
-                    <tr class="{{ $h->id == $repayment->id ? 'table-active' : '' }}">
-                        <td>{{ $h->payment_date->format('d-m-Y') }}</td>
-                        <td class="text-right">{{ number_format($h->amount, 2) }}</td>
-                        <td class="text-right">{{ number_format($running, 2) }}</td>
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered mb-0">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th class="text-right">Days</th>
+                        <th class="text-right">Amount</th>
+                        <th class="text-right">Interest</th>
+                        <th class="text-right">Principal</th>
+                        <th class="text-right">Principal Left</th>
                     </tr>
-                @endforeach
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach ($schedule['rows'] as $row)
+                        @php $h = $row['repayment']; @endphp
+                        <tr class="{{ $h->id == $repayment->id ? 'table-active' : '' }}">
+                            <td>{{ $h->payment_date->format('d-m-Y') }}{!! $h->includes_interest ? ' <small class="text-muted">(int.)</small>' : '' !!}</td>
+                            <td class="text-right">{{ $row['days'] }}</td>
+                            <td class="text-right">{{ number_format($h->amount, 2) }}</td>
+                            <td class="text-right">{{ number_format($row['interest_paid'], 2) }}</td>
+                            <td class="text-right">{{ number_format($row['principal_paid'], 2) }}</td>
+                            <td class="text-right">{{ number_format($row['principal_after'], 2) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 <div class="row bottom-button-bar">

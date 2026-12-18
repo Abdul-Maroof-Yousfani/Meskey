@@ -2,8 +2,10 @@
     <thead>
         <tr>
             <th class="col-sm-1">S no.</th>
-            <th class="col-sm-5">Bank</th>
-            <th class="col-sm-4 text-right">Loan Limit</th>
+            <th class="col-sm-4">Bank</th>
+            <th class="col-sm-2 text-right">Loan Limit</th>
+            <th class="col-sm-1 text-right">Securities</th>
+            <th class="col-sm-2 text-right">Security Value</th>
             <th class="col-sm-2">Action</th>
         </tr>
     </thead>
@@ -14,6 +16,8 @@
                     <td>{{ $limits->firstItem() + $key }}</td>
                     <td>{{ $row->bank->name ?? '-' }}{{ optional($row->bank)->short_name ? ' (' . $row->bank->short_name . ')' : '' }}</td>
                     <td class="text-right">{{ number_format($row->limit_amount, 2) }}</td>
+                    <td class="text-right">{{ $row->securities_count }}</td>
+                    <td class="text-right">{{ number_format((float) $row->securities_value, 2) }}</td>
                     <td class="text-nowrap">
                         <a onclick="openModal(this,'{{ route('bank-loan-limit.show', $row->id) }}','Show Bank Loan Limit')"
                             class="info p-1 text-center position-relative" style="cursor: pointer;">
@@ -32,7 +36,7 @@
             @endforeach
         @else
             <tr class="ant-table-placeholder">
-                <td colspan="4" class="ant-table-cell text-center">
+                <td colspan="6" class="ant-table-cell text-center">
                     <div class="my-5">
                         <svg width="64" height="41" viewBox="0 0 64 41" xmlns="http://www.w3.org/2000/svg">
                             <g transform="translate(0 1)" fill="none" fill-rule="evenodd">

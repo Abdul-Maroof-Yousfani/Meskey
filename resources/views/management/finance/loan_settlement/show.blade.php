@@ -74,9 +74,72 @@
             </div>
         </div>
     </div>
+
+    @if ($settlement->receiptVoucher)
+        <div class="col-md-12 mt-2">
+            <div class="alert alert-success mb-0 py-1">
+                Receipt Voucher <strong>{{ $settlement->receiptVoucher->unique_no }}</strong> is created for this disbursement.
+            </div>
+        </div>
+    @endif
 </div>
-<div class="row bottom-button-bar">
-    <div class="col-12">
-        <a type="button" class="btn btn-danger modal-sidebar-close position-relative top-1 closebutton">Close</a>
+
+@if ($settlement->receiptVoucher)
+    <div class="row bottom-button-bar">
+        <div class="col-12">
+            <a type="button" class="btn btn-danger modal-sidebar-close position-relative top-1 closebutton">Close</a>
+        </div>
     </div>
-</div>
+@else
+    {{-- Create RV: Debit selected bank account, Credit bank's loan account --}}
+    <form action="{{ route('loan-disbursement.receipt-voucher', $settlement->id) }}" method="POST" id="ajaxSubmit" autocomplete="off">
+        @csrf
+        <input type="hidden" id="listRefresh" value="{{ route('get.loan-disbursement') }}" />
+
+        <div class="row form-mar mt-2">
+            <div class="col-md-12">
+                <div class="card border mb-0">
+                    <div class="card-body p-2">
+                        <h6 class="mb-2">Receipt Voucher</h6>
+                        <div class="form-group mb-1">
+                            <label>Received In (Bank Account):<span class="text-danger">*</span></label>
+                            <select name="bank_account_id" class="form-control ls-rv-bank">
+                                <option value="">Select Bank Account</option>
+                                @foreach ($bankAccounts as $acc)
+                                    <option value="{{ $acc->id }}">
+                                        {{ $acc->account_title }} - {{ $acc->bank_name }}{{ $acc->branch ? ' (' . $acc->branch . ')' : '' }}{{ $acc->account_no ? ' - ' . $acc->account_no : '' }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            @if ($bankAccounts->isEmpty())
+                                <small class="text-danger d-block">
+                                    No bank account is linked to {{ $settlement->bank->name ?? 'this bank' }}.
+                                    Link one in Master &gt; Bank Accounts.
+                                </small>
+                            @endif
+                        </div>
+                        <small class="text-muted d-block">
+                            Amount: <strong>{{ number_format($settlement->loan_amount, 2) }}</strong> on
+                            {{ $settlement->disbursement_date->format('d-m-Y') }}.
+                            Credit: {{ $settlement->bank->loanAccount->name ?? ($settlement->bank->name . ' - Loan') }}
+                            (Liabilities &gt; {{ \App\Models\Master\MasterBank::LOAN_HEAD_NAME }}).
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row bottom-button-bar">
+            <div class="col-12">
+                <a type="button" class="btn btn-danger modal-sidebar-close position-relative top-1 closebutton">Close</a>
+                <button type="submit" class="btn btn-primary submitbutton">Create Receipt Voucher</button>
+            </div>
+        </div>
+    </form>
+
+    <script>
+        $(document).ready(function() {
+            $('.ls-rv-bank').last().select2();
+        });
+    </script>
+@endif

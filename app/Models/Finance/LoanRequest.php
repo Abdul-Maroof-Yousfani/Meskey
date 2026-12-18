@@ -13,7 +13,7 @@ class LoanRequest extends Model
         'company_id',
         'request_date',
         'master_bank_id',
-        'loan_type',
+        'loan_type_id',
         'loan_amount',
         'loan_date',
         'remarks',
@@ -31,9 +31,33 @@ class LoanRequest extends Model
         return $this->belongsTo(MasterBank::class, 'master_bank_id');
     }
 
+    public function disbursements()
+    {
+        return $this->hasMany(LoanSettlement::class, 'loan_request_id');
+    }
+
+    // Total disbursed against this request, optionally leaving out one disbursement (when editing it)
+    public function disbursedAmount($exceptDisbursementId = null): float
+    {
+        return round((float) $this->disbursements()
+            ->when($exceptDisbursementId, fn ($q) => $q->where('id', '!=', $exceptDisbursementId))
+            ->sum('loan_amount'), 2);
+    }
+
+    public function loanType()
+    {
+        return $this->belongsTo(LoanType::class, 'loan_type_id');
+    }
+
     public function getLoanTypeLabelAttribute(): string
     {
-        return LoanSettlement::LOAN_TYPES[$this->loan_type] ?? '-';
+        return $this->loanType->name ?? '-';
+    }
+
+    // Short name for lists
+    public function getLoanTypeShortAttribute(): string
+    {
+        return $this->loanType ? ($this->loanType->short_name ?: $this->loanType->name) : '-';
     }
 
     public function creator()

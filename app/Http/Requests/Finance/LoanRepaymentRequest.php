@@ -13,6 +13,11 @@ class LoanRepaymentRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $this->merge(['includes_interest' => $this->boolean('includes_interest')]);
+    }
+
     public function rules(): array
     {
         return [
@@ -20,12 +25,14 @@ class LoanRepaymentRequest extends FormRequest
                 'required',
                 Rule::exists('loan_settlements', 'id')->where('company_id', $this->input('company_id')),
             ],
+            'bank_account_id' => ['required', 'integer'],
             'payment_date' => ['required', 'date'],
             'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999999999'],
+            'includes_interest' => ['boolean'],
         ];
     }
 
-    // Amount cannot be more than the remaining balance of the disbursement
+    // Runs the disbursement schedule with this settlement in it; no settlement may overpay
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
@@ -34,12 +41,46 @@ class LoanRepaymentRequest extends FormRequest
             }
 
             $disbursement = LoanSettlement::find($this->input('loan_settlement_id'));
-            $remaining = round($disbursement->total_payable - $disbursement->paidAmount($this->route('loan_repayment')), 2);
 
-            if ((float) $this->input('amount') > $remaining) {
-                $validator->errors()->add('amount', 'Amount cannot be more than the remaining balance (' . number_format($remaining, 2) . ').');
+            if (!$disbursement->hasReceiptVoucher()) {
+                $validator->errors()->add('loan_settlement_id', 'Create the receipt voucher of this disbursement first.');
+                return;
+            }
+
+            // Paid from an account of the same bank the loan is taken from
+            $validAccount = $disbursement->bank->activeBankAccounts()->whereKey($this->input('bank_account_id'))->exists();
+            if (!$validAccount) {
+                $validator->errors()->add('bank_account_id', 'Selected bank account does not belong to ' . $disbursement->bank->name . '.');
+                return;
+            }
+
+            if ($this->date('payment_date')->lt($disbursement->disbursement_date)) {
+                $validator->errors()->add('payment_date', 'Payment date cannot be before the disbursement date ('
+                    . $disbursement->disbursement_date->format('d-m-Y') . ').');
+                return;
+            }
+
+            $schedule = $disbursement->buildSchedule($this->scheduleWithThis($disbursement));
+            if ($schedule['error']) {
+                $validator->errors()->add('amount', $schedule['error']['message']);
             }
         });
+    }
+
+    // Existing settlements (without the one being edited) + this one
+    public function scheduleWithThis(LoanSettlement $disbursement)
+    {
+        $currentId = $this->route('loan_repayment');
+
+        return $disbursement->repayments()
+            ->when($currentId, fn ($q) => $q->where('id', '!=', $currentId))
+            ->get()
+            ->push((object) [
+                'id' => $currentId ? (int) $currentId : null,
+                'payment_date' => $this->input('payment_date'),
+                'amount' => (float) $this->input('amount'),
+                'includes_interest' => $this->boolean('includes_interest'),
+            ]);
     }
 
     public function messages(): array
@@ -47,6 +88,7 @@ class LoanRepaymentRequest extends FormRequest
         return [
             'loan_settlement_id.required' => 'Please select a disbursement.',
             'loan_settlement_id.exists' => 'Selected disbursement is not valid.',
+            'bank_account_id.required' => 'Please select the bank account the payment is made from.',
             'amount.gt' => 'Amount must be greater than zero.',
         ];
     }

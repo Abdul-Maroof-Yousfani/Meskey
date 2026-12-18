@@ -54,6 +54,7 @@
                                             <th class="text-right">Days</th>
                                             <th class="text-right">Interest</th>
                                             <th class="text-right">Total Payable</th>
+                                            <th>Status</th>
                                             <th>Action</th>
                                         </tr>
                                     </thead>

@@ -25,7 +25,24 @@ class BankLoanLimitRequest extends FormRequest
                     ->ignore($this->route('bank_loan_limit')),
             ],
             'limit_amount' => ['required', 'numeric', 'gt:0', 'max:9999999999999999'],
+            'securities' => ['required', 'array', 'min:1'],
+            'securities.*.id' => ['nullable', 'integer'],
+            'securities.*.description' => ['required', 'string', 'max:255'],
+            'securities.*.value' => ['required', 'numeric', 'gt:0', 'max:9999999999999999'],
+            'securities.*.attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
         ];
+    }
+
+    public function attributes(): array
+    {
+        $attrs = [];
+        foreach (array_keys((array) $this->input('securities', [])) as $i => $key) {
+            $n = $i + 1;
+            $attrs["securities.$key.description"] = "security #$n description";
+            $attrs["securities.$key.value"] = "security #$n value";
+            $attrs["securities.$key.attachment"] = "security #$n attachment";
+        }
+        return $attrs;
     }
 
     public function messages(): array
@@ -35,6 +52,8 @@ class BankLoanLimitRequest extends FormRequest
             'master_bank_id.exists' => 'Selected bank is not valid.',
             'master_bank_id.unique' => 'Limit for this bank is already set. Edit the existing one.',
             'limit_amount.gt' => 'Limit amount must be greater than zero.',
+            'securities.required' => 'Add at least one security.',
+            'securities.min' => 'Add at least one security.',
         ];
     }
 }

@@ -5,9 +5,11 @@
             <th>Payment Date</th>
             <th>Disbursement</th>
             <th>Bank</th>
-            <th class="text-right">Total Payable</th>
+            <th class="text-right">Loan Amount</th>
             <th class="text-right">Amount Paid</th>
-            <th class="text-right">Remaining</th>
+            <th class="text-right">Interest</th>
+            <th class="text-right">Principal</th>
+            <th class="text-right">Principal Left</th>
             <th>Action</th>
         </tr>
     </thead>
@@ -16,16 +18,17 @@
             @foreach ($repayments as $key => $row)
                 @php
                     $d = $row->disbursement;
-                    $remaining = $d->total_payable - (float) ($paidTotals[$d->id] ?? 0);
                 @endphp
                 <tr>
                     <td>{{ $repayments->firstItem() + $key }}</td>
                     <td>{{ $row->payment_date->format('d-m-Y') }}</td>
                     <td>#{{ $d->id }} <small class="text-muted">({{ $d->disbursement_date->format('d-m-Y') }})</small></td>
                     <td>{{ $d->bank->name ?? '-' }}</td>
-                    <td class="text-right">{{ number_format($d->total_payable, 2) }}</td>
+                    <td class="text-right">{{ number_format($d->loan_amount, 2) }}</td>
                     <td class="text-right">{{ number_format($row->amount, 2) }}</td>
-                    <td class="text-right">{{ number_format($remaining, 2) }}</td>
+                    <td class="text-right">{{ number_format($row->interest_amount, 2) }}</td>
+                    <td class="text-right">{{ number_format($row->principal_amount, 2) }}</td>
+                    <td class="text-right">{{ number_format($principalAfter[$row->id] ?? 0, 2) }}</td>
                     <td class="text-nowrap">
                         <a onclick="openModal(this,'{{ route('loan-repayment.show', $row->id) }}','Show Settlement')"
                             class="info p-1 text-center position-relative" style="cursor: pointer;">
@@ -44,7 +47,7 @@
             @endforeach
         @else
             <tr class="ant-table-placeholder">
-                <td colspan="8" class="ant-table-cell text-center">
+                <td colspan="10" class="ant-table-cell text-center">
                     <div class="my-5">
                         <svg width="64" height="41" viewBox="0 0 64 41" xmlns="http://www.w3.org/2000/svg">
                             <g transform="translate(0 1)" fill="none" fill-rule="evenodd">

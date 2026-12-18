@@ -18,6 +18,11 @@
     </div>
 
     <div class="col-md-12 mt-3">
+        <label>Bank:</label>
+        <input type="text" class="form-control" value="{{ $bank->masterBank->name ?? '-' }}" disabled>
+    </div>
+
+    <div class="col-md-12 mt-3">
         <label>Account Title:</label>
         <input type="text" class="form-control" value="{{ $bank->account_title }}" disabled>
     </div>

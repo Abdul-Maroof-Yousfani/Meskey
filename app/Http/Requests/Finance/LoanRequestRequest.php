@@ -3,7 +3,7 @@
 namespace App\Http\Requests\Finance;
 
 use App\Models\Finance\BankLoanLimit;
-use App\Models\Finance\LoanSettlement;
+use App\Models\Finance\LoanRequest;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -22,7 +22,10 @@ class LoanRequestRequest extends FormRequest
                 'required',
                 Rule::exists('master_banks', 'id')->where('company_id', $this->input('company_id')),
             ],
-            'loan_type' => ['required', Rule::in(array_keys(\App\Models\Finance\LoanSettlement::LOAN_TYPES))],
+            'loan_type_id' => [
+                'required',
+                Rule::exists('loan_types', 'id')->where('company_id', $this->input('company_id')),
+            ],
             'loan_amount' => ['required', 'numeric', 'gt:0', 'max:9999999999999999'],
             'loan_date' => ['required', 'date'],
             'remarks' => ['nullable', 'string', 'max:2000'],
@@ -41,9 +44,24 @@ class LoanRequestRequest extends FormRequest
             $bankId = $this->input('master_bank_id');
             $requestId = $this->route('loan_request');
 
-            // Already disbursed request: its loan is counted via the disbursement, skip the check
-            if ($requestId && LoanSettlement::where('loan_request_id', $requestId)->exists()) {
-                return;
+            $amount = (float) $this->input('loan_amount');
+            $disbursed = 0.0;
+
+            // Partly / fully disbursed request (edit)
+            if ($requestId) {
+                $loanRequest = LoanRequest::find($requestId);
+                $disbursed = $loanRequest ? $loanRequest->disbursedAmount() : 0.0;
+
+                if ($disbursed > 0) {
+                    if ($loanRequest->master_bank_id != $bankId) {
+                        $validator->errors()->add('master_bank_id', 'Bank cannot be changed after disbursement.');
+                        return;
+                    }
+                    if ($amount < $disbursed) {
+                        $validator->errors()->add('loan_amount', 'Amount cannot be less than already disbursed (' . number_format($disbursed, 2) . ').');
+                        return;
+                    }
+                }
             }
 
             $limit = BankLoanLimit::limitFor($companyId, $bankId);
@@ -52,10 +70,11 @@ class LoanRequestRequest extends FormRequest
                 return;
             }
 
+            // Disbursed part is already counted through the disbursements
             $used = BankLoanLimit::usedAmount($companyId, $bankId, $requestId);
             $available = round($limit - $used, 2);
 
-            if ((float) $this->input('loan_amount') > $available) {
+            if (round($amount - $disbursed, 2) > $available) {
                 $validator->errors()->add('loan_amount',
                     'Loan limit exceeded. Limit: ' . number_format($limit, 2)
                     . ', Used: ' . number_format($used, 2)
@@ -69,8 +88,8 @@ class LoanRequestRequest extends FormRequest
         return [
             'master_bank_id.required' => 'Please select a bank.',
             'master_bank_id.exists' => 'Selected bank is not valid.',
-            'loan_type.required' => 'Please select a loan type.',
-            'loan_type.in' => 'Selected loan type is not valid.',
+            'loan_type_id.required' => 'Please select a loan type.',
+            'loan_type_id.exists' => 'Selected loan type is not valid.',
             'loan_amount.gt' => 'Loan amount must be greater than zero.',
         ];
     }

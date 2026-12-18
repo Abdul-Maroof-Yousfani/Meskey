@@ -23,6 +23,18 @@
         </div>
 
         <div class="col-md-12 mt-3">
+            <label>Bank <span class="text-danger">*</span>:</label>
+            <select name="master_bank_id" class="form-control select2">
+                <option value="">Select Bank</option>
+                @foreach ($masterBanks as $mb)
+                    <option value="{{ $mb->id }}" {{ $bank->master_bank_id == $mb->id ? 'selected' : '' }}>
+                        {{ $mb->name }}{{ $mb->short_name ? ' (' . $mb->short_name . ')' : '' }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+
+        <div class="col-md-12 mt-3">
             <label>Account Title:</label>
             <input type="text" name="account_title" class="form-control" value="{{ $bank->account_title }}"
                 maxlength="255" />

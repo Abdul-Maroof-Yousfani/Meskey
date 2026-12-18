@@ -47,9 +47,11 @@
                                             <th>Payment Date</th>
                                             <th>Disbursement</th>
                                             <th>Bank</th>
-                                            <th class="text-right">Total Payable</th>
+                                            <th class="text-right">Loan Amount</th>
                                             <th class="text-right">Amount Paid</th>
-                                            <th class="text-right">Remaining</th>
+                                            <th class="text-right">Interest</th>
+                                            <th class="text-right">Principal</th>
+                                            <th class="text-right">Principal Left</th>
                                             <th>Action</th>
                                         </tr>
                                     </thead>

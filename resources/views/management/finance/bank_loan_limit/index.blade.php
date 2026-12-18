@@ -44,8 +44,10 @@
                                     <thead>
                                         <tr>
                                             <th class="col-sm-1">S no.</th>
-                                            <th class="col-sm-5">Bank</th>
-                                            <th class="col-sm-4 text-right">Loan Limit</th>
+                                            <th class="col-sm-4">Bank</th>
+                                            <th class="col-sm-2 text-right">Loan Limit</th>
+                                            <th class="col-sm-1 text-right">Securities</th>
+                                            <th class="col-sm-2 text-right">Security Value</th>
                                             <th class="col-sm-2">Action</th>
                                         </tr>
                                     </thead>

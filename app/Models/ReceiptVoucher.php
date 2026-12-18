@@ -226,6 +226,11 @@ class ReceiptVoucher extends Model
             $this->update([$module->approval_column => 'approved']);
         }
 
+        // Loan disbursement RV: ledger entries are posted when it is created
+        if (\App\Models\Finance\LoanSettlement::where('receipt_voucher_id', $this->id)->exists()) {
+            return;
+        }
+
         $purpose = "RV-{$this->id}-{$this->unique_no}";
         $customerAccountId = $this->customer->account_id ?? null;
 

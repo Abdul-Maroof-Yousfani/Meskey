@@ -1,7 +1,7 @@
 @php
-    $limitCheck = $limitCheck ?? true;
+    $disbursed = $disbursed ?? 0;
 @endphp
-<div class="loan-request-form" data-limit-check="{{ $limitCheck ? 1 : 0 }}">
+<div class="loan-request-form" data-disbursed="{{ (float) $disbursed }}">
 <div class="row form-mar">
     <div class="col-md-12">
         <div class="form-group">
@@ -39,7 +39,7 @@
                     <tr><td class="text-muted" width="50%">Bank Loan Limit</td><td class="text-right lq-l-limit">0.00</td></tr>
                     <tr><td class="text-muted">Already Used</td><td class="text-right lq-l-used">0.00</td></tr>
                     <tr><td class="text-muted">Available</td><td class="text-right lq-l-available">0.00</td></tr>
-                    <tr><td class="text-muted">This Request</td><td class="text-right lq-l-now">0.00</td></tr>
+                    <tr><td class="text-muted">This Request{{ $disbursed > 0 ? ' (not yet disbursed)' : '' }}</td><td class="text-right lq-l-now">0.00</td></tr>
                     <tr class="border-top">
                         <td><strong>Available After This Request</strong></td>
                         <td class="text-right"><strong class="lq-l-after">0.00</strong></td>
@@ -53,10 +53,10 @@
     <div class="col-md-12">
         <div class="form-group">
             <label>Loan Type:<span class="text-danger">*</span></label>
-            <select name="loan_type" class="form-control select2">
+            <select name="loan_type_id" class="form-control select2">
                 <option value="">Select Loan Type</option>
-                @foreach (\App\Models\Finance\LoanSettlement::LOAN_TYPES as $key => $label)
-                    <option value="{{ $key }}" {{ ($loanRequest->loan_type ?? null) == $key ? 'selected' : '' }}>{{ $label }}</option>
+                @foreach ($loanTypes as $type)
+                    <option value="{{ $type->id }}" {{ ($loanRequest->loan_type_id ?? null) == $type->id ? 'selected' : '' }}>{{ $type->name }}</option>
                 @endforeach
             </select>
         </div>
@@ -99,8 +99,7 @@
         });
 
         function refreshLimit() {
-            // Disbursed request: limit is not checked
-            if (String($wrap.data('limit-check')) !== '1' || !$bank.val()) {
+            if (!$bank.val()) {
                 $wrap.find('.lq-limit-box').hide();
                 return;
             }
@@ -118,7 +117,9 @@
             const limit = parseFloat(limitRaw) || 0;
             const used = parseFloat($opt.data('used')) || 0;
             const available = Math.round((limit - used) * 100) / 100;
-            const now = parseFloat($wrap.find('.lq-amount').val()) || 0;
+            // Already disbursed part of this request is inside "used"
+            const disbursed = parseFloat($wrap.data('disbursed')) || 0;
+            const now = Math.max(0, (parseFloat($wrap.find('.lq-amount').val()) || 0) - disbursed);
             const after = Math.round((available - now) * 100) / 100;
 
             $wrap.find('.lq-no-limit').hide();

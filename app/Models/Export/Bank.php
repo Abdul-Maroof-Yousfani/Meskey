@@ -11,6 +11,7 @@ class Bank extends Model
 
      protected $fillable = [
         'company_id',
+        'master_bank_id',
         'account_id',
         'account_title',
         'bank_name',
@@ -26,6 +27,11 @@ class Bank extends Model
     public function company()
     {
         return $this->belongsTo(\App\Models\Acl\Company::class, 'company_id');
+    }
+
+    public function masterBank()
+    {
+        return $this->belongsTo(\App\Models\Master\MasterBank::class, 'master_bank_id');
     }
 
     public function account()
@@ -62,6 +68,7 @@ class Bank extends Model
             'empty_message' => 'No changes or updates have been recorded for this bank account yet.',
             'field_labels' => [
                 'company_id'    => 'Company',
+                'master_bank_id' => 'Bank',
                 'account_id'    => 'COA Account',
                 'account_title' => 'Account Title',
                 'bank_name'     => 'Bank Name',
@@ -74,6 +81,10 @@ class Bank extends Model
                 'status'        => 'Status',
             ],
             'relation_resolvers' => [
+                'master_bank_id' => function ($val) {
+                    $mb = \App\Models\Master\MasterBank::find($val);
+                    return $mb ? $mb->name : ($val ? "Bank #{$val}" : '-');
+                },
                 'account_id' => function ($val) {
                     $acc = \App\Models\Master\Account\Account::find($val);
                     return $acc ? "{$acc->name} [{$acc->unique_no}]" : ($val ? "Account #{$val}" : '-');

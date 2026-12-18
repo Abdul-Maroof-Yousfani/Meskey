@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Finance\LoanRequestRequest;
 use App\Models\Finance\BankLoanLimit;
 use App\Models\Finance\LoanRequest;
+use App\Models\Finance\LoanType;
 use App\Models\Finance\LoanSettlement;
 use App\Models\Master\MasterBank;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ class LoanRequestController extends Controller
 
     public function getList(Request $request)
     {
-        $loanRequests = LoanRequest::with('bank')
+        $loanRequests = LoanRequest::with('bank', 'loanType')
             ->where('company_id', $request->company_id)
             ->when($request->filled('search'), function ($q) use ($request) {
                 $searchTerm = '%' . $request->search . '%';
@@ -41,7 +42,8 @@ class LoanRequestController extends Controller
     public function create(Request $request)
     {
         $banks = $this->withLimitInfo($this->activeBanks($request->company_id), $request->company_id);
-        return view('management.finance.loan_request.create', compact('banks'));
+        $loanTypes = LoanType::options($request->company_id);
+        return view('management.finance.loan_request.create', compact('banks', 'loanTypes'));
     }
 
     public function store(LoanRequestRequest $request)
@@ -57,7 +59,7 @@ class LoanRequestController extends Controller
 
     public function show(Request $request, $id)
     {
-        $loanRequest = LoanRequest::with('bank')->where('company_id', $request->company_id)->findOrFail($id);
+        $loanRequest = LoanRequest::with('bank', 'loanType')->where('company_id', $request->company_id)->findOrFail($id);
         return view('management.finance.loan_request.show', compact('loanRequest'));
     }
 
@@ -70,10 +72,11 @@ class LoanRequestController extends Controller
             $request->company_id,
             $loanRequest->id
         );
-        // Already disbursed: limit is not checked on edit (see LoanRequestRequest)
-        $limitCheck = !LoanSettlement::where('loan_request_id', $loanRequest->id)->exists();
+        // Disbursed part is already counted in "used", only the rest takes new limit
+        $disbursed = $loanRequest->disbursedAmount();
+        $loanTypes = LoanType::options($request->company_id, $loanRequest->loan_type_id);
 
-        return view('management.finance.loan_request.edit', compact('loanRequest', 'banks', 'limitCheck'));
+        return view('management.finance.loan_request.edit', compact('loanRequest', 'banks', 'disbursed', 'loanTypes'));
     }
 
     public function update(LoanRequestRequest $request, $id)

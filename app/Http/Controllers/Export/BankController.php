@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Acl\Company;
 use App\Models\Export\Bank;
 use App\Models\Master\Account\Account;
+use App\Models\Master\MasterBank;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -40,14 +41,16 @@ class BankController extends Controller
     public function create(): View
     {
         $companies = Company::get();
+        $masterBanks = $this->masterBankOptions();
 
-        return view('management.export.bank.create', compact('companies'));
+        return view('management.export.bank.create', compact('companies', 'masterBanks'));
     }
 
     public function store(Request $request): JsonResponse
     {
         $rules = [
             'company' => 'required|exists:companies,id',
+            'master_bank_id' => ['required', Rule::exists('master_banks', 'id')],
             'account_title' => 'required|string|max:255',
             'bank_name' => [
                 'required',
@@ -85,6 +88,7 @@ class BankController extends Controller
 
             $bank = Bank::create([
                 'company_id' => $request->input('company'),
+                'master_bank_id' => $request->input('master_bank_id'),
                 'account_id' => $account->id,
                 'account_title' => $request->input('account_title'),
                 'bank_name' => $request->input('bank_name'),
@@ -115,7 +119,7 @@ class BankController extends Controller
 
     public function show(int $id)
     {
-        $bank = Bank::findOrFail($id);
+        $bank = Bank::with('masterBank')->findOrFail($id);
 
         $companies = Company::get();
 
@@ -126,8 +130,9 @@ class BankController extends Controller
     {
         $bank = Bank::findOrFail($id);
         $companies = Company::get();
+        $masterBanks = $this->masterBankOptions($bank->master_bank_id);
 
-        return view('management.export.bank.edit', compact('bank', 'companies'));
+        return view('management.export.bank.edit', compact('bank', 'companies', 'masterBanks'));
     }
 
     public function update(Request $request, int $id): JsonResponse
@@ -136,6 +141,7 @@ class BankController extends Controller
 
         $rules = [
             'company' => 'required|exists:companies,id',
+            'master_bank_id' => ['required', Rule::exists('master_banks', 'id')],
             'account_title' => 'required|string|max:255',
             'bank_name' => [
                 'required',
@@ -186,6 +192,7 @@ class BankController extends Controller
 
             $bank->update([
                 'company_id' => $request->input('company'),
+                'master_bank_id' => $request->input('master_bank_id'),
                 'account_title' => $request->input('account_title'),
                 'bank_name' => $request->input('bank_name'),
                 'branch' => $request->input('branch'),
@@ -242,6 +249,20 @@ class BankController extends Controller
                 'error' => 'Something went wrong: '.$e->getMessage(),
             ], 500);
         }
+    }
+
+    // Registered banks (Master > Manage Banks) of the current company, plus the saved one on edit
+    private function masterBankOptions($includeId = null)
+    {
+        return MasterBank::where('company_id', request('company_id'))
+            ->where(function ($q) use ($includeId) {
+                $q->where('status', 'active');
+                if ($includeId) {
+                    $q->orWhere('id', $includeId);
+                }
+            })
+            ->orderBy('name')
+            ->get();
     }
 
     public function getBankTable(Request $request)

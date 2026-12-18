@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Finance;
 
+use App\Models\Finance\LoanRequest;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -21,13 +22,15 @@ class LoanSettlementRequest extends FormRequest
             'loan_request_id' => [
                 'nullable',
                 Rule::exists('loan_requests', 'id')->where('company_id', $companyId),
-                Rule::unique('loan_settlements', 'loan_request_id')->ignore($id),
             ],
             'master_bank_id' => [
                 'required',
                 Rule::exists('master_banks', 'id')->where('company_id', $companyId),
             ],
-            'loan_type' => ['required', Rule::in(array_keys(\App\Models\Finance\LoanSettlement::LOAN_TYPES))],
+            'loan_type_id' => [
+                'required',
+                Rule::exists('loan_types', 'id')->where('company_id', $this->input('company_id')),
+            ],
             'loan_amount' => ['required', 'numeric', 'gt:0', 'max:9999999999999999'],
             'disbursement_date' => ['required', 'date'],
             'maturity_date' => ['required', 'date', 'after_or_equal:disbursement_date'],
@@ -35,13 +38,34 @@ class LoanSettlementRequest extends FormRequest
         ];
     }
 
+    // All disbursements of a request together cannot be more than the requested amount
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            if ($validator->errors()->isNotEmpty() || !$this->filled('loan_request_id')) {
+                return;
+            }
+
+            $loanRequest = LoanRequest::find($this->input('loan_request_id'));
+            $disbursed = $loanRequest->disbursedAmount($this->route('loan_disbursement'));
+            $remaining = round((float) $loanRequest->loan_amount - $disbursed, 2);
+
+            if ((float) $this->input('loan_amount') > $remaining) {
+                $validator->errors()->add('loan_amount',
+                    'Amount is more than the remaining request amount. Requested: '
+                    . number_format($loanRequest->loan_amount, 2)
+                    . ', Already Disbursed: ' . number_format($disbursed, 2)
+                    . ', Remaining: ' . number_format(max(0, $remaining), 2) . '.');
+            }
+        });
+    }
+
     public function messages(): array
     {
         return [
-            'loan_request_id.unique' => 'This request is already disbursed.',
             'master_bank_id.required' => 'Please select a bank.',
-            'loan_type.required' => 'Please select a loan type.',
-            'loan_type.in' => 'Selected loan type is not valid.',
+            'loan_type_id.required' => 'Please select a loan type.',
+            'loan_type_id.exists' => 'Selected loan type is not valid.',
             'loan_amount.gt' => 'Loan amount must be greater than zero.',
             'maturity_date.after_or_equal' => 'Maturity date cannot be before disbursement date.',
         ];

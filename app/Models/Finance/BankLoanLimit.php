@@ -25,6 +25,11 @@ class BankLoanLimit extends Model
         return $this->belongsTo(MasterBank::class, 'master_bank_id');
     }
 
+    public function securities()
+    {
+        return $this->hasMany(BankLoanLimitSecurity::class, 'bank_loan_limit_id');
+    }
+
     public function creator()
     {
         return $this->belongsTo(\App\Models\User::class, 'created_by');
@@ -32,22 +37,23 @@ class BankLoanLimit extends Model
 
     /**
      * Loan currently taken / in pipeline from a bank:
-     * - requests not yet disbursed (full requested amount)
-     * - disbursements: remaining balance, capped at principal
+     * - requests: part not yet disbursed (requested - disbursed)
+     * - disbursements: principal still outstanding (interest excluded)
      */
     public static function usedAmount($companyId, $bankId, $exceptRequestId = null): float
     {
         $pending = LoanRequest::where('company_id', $companyId)
             ->where('master_bank_id', $bankId)
-            ->whereNotIn('id', LoanSettlement::whereNotNull('loan_request_id')->select('loan_request_id'))
             ->when($exceptRequestId, fn ($q) => $q->where('id', '!=', $exceptRequestId))
-            ->sum('loan_amount');
+            ->withSum('disbursements as disbursed', 'loan_amount')
+            ->get()
+            ->sum(fn ($r) => max(0, (float) $r->loan_amount - (float) $r->disbursed));
 
         $outstanding = LoanSettlement::where('company_id', $companyId)
             ->where('master_bank_id', $bankId)
-            ->withSum('repayments as paid', 'amount')
+            ->with('repayments')
             ->get()
-            ->sum(fn ($d) => max(0, min((float) $d->loan_amount, $d->total_payable - (float) $d->paid)));
+            ->sum(fn ($d) => max(0, (float) $d->buildSchedule($d->repayments)['principal_outstanding']));
 
         return round((float) $pending + $outstanding, 2);
     }

@@ -41,6 +41,10 @@ Route::prefix('forward-booking')->name('forward-booking.')->group(function () {
     Route::get('realization-view/{id}', [ForwardBookingRealizationController::class, 'show'])->name('realization.show');
 });
 
+// Loan setup: loan types
+Route::resource('loan-type', \App\Http\Controllers\Finance\LoanTypeController::class);
+Route::post('get-loan-type', [\App\Http\Controllers\Finance\LoanTypeController::class, 'getList'])->name('get.loan-type');
+
 // Loan setup: bank loan limits
 Route::resource('bank-loan-limit', \App\Http\Controllers\Finance\BankLoanLimitController::class);
 Route::post('get-bank-loan-limit', [\App\Http\Controllers\Finance\BankLoanLimitController::class, 'getList'])->name('get.bank-loan-limit');
@@ -51,11 +55,21 @@ Route::post('get-loan-request', [\App\Http\Controllers\Finance\LoanRequestContro
 
 // Loan disbursements
 Route::resource('loan-disbursement', \App\Http\Controllers\Finance\LoanSettlementController::class);
+Route::post('loan-disbursement/{id}/receipt-voucher', [\App\Http\Controllers\Finance\LoanSettlementController::class, 'createReceiptVoucher'])->name('loan-disbursement.receipt-voucher');
 Route::post('get-loan-disbursement', [\App\Http\Controllers\Finance\LoanSettlementController::class, 'getList'])->name('get.loan-disbursement');
 
 // Loan settlement payments (menu: Loan > Settlement)
+Route::post('loan-repayment/preview', [\App\Http\Controllers\Finance\LoanRepaymentController::class, 'preview'])->name('loan-repayment.preview');
 Route::resource('loan-repayment', \App\Http\Controllers\Finance\LoanRepaymentController::class);
 Route::post('get-loan-repayment', [\App\Http\Controllers\Finance\LoanRepaymentController::class, 'getList'])->name('get.loan-repayment');
+
+// Loan > SBP Documentation: documents against fully settled disbursements
+Route::get('loan-document', [\App\Http\Controllers\Finance\LoanDocumentController::class, 'index'])->name('loan-document.index');
+Route::post('get-loan-document', [\App\Http\Controllers\Finance\LoanDocumentController::class, 'getList'])->name('get.loan-document');
+Route::get('loan-document/{disbursement}', [\App\Http\Controllers\Finance\LoanDocumentController::class, 'show'])->whereNumber('disbursement')->name('loan-document.show');
+Route::post('loan-document/{disbursement}', [\App\Http\Controllers\Finance\LoanDocumentController::class, 'store'])->whereNumber('disbursement')->name('loan-document.store');
+Route::post('loan-document/{disbursement}/close', [\App\Http\Controllers\Finance\LoanDocumentController::class, 'close'])->whereNumber('disbursement')->name('loan-document.close');
+Route::delete('loan-document/file/{document}', [\App\Http\Controllers\Finance\LoanDocumentController::class, 'destroy'])->whereNumber('document')->name('loan-document.destroy');
 
 Route::prefix('payment-voucher')->group(function () {
     Route::get('approvals/{id}', [PaymentVoucherController::class, 'manageApprovals'])->name('payment-voucher.approvals');

@@ -18,7 +18,7 @@
                     <td>{{ $loanRequests->firstItem() + $key }}</td>
                     <td>{{ $row->request_date->format('d-m-Y') }}</td>
                     <td>{{ $row->bank->name ?? '-' }}</td>
-                    <td>{{ \Illuminate\Support\Str::before($row->loan_type_label, ' (') }}</td>
+                    <td>{{ $row->loan_type_short }}</td>
                     <td class="text-right">{{ number_format($row->loan_amount, 2) }}</td>
                     <td>{{ $row->loan_date->format('d-m-Y') }}</td>
                     <td>{{ \Illuminate\Support\Str::limit($row->remarks, 40) ?: '-' }}</td>

@@ -10,30 +10,19 @@ class LoanSettlement extends Model
 {
     protected $table = 'loan_settlements';
 
-    public const LOAN_TYPES = [
-        'efs_part_1' => 'EFS Part I (Transaction Based)',
-        'efs_part_2' => 'EFS Part II (Performance Based)',
-        'ltff' => 'LTFF (Long Term Financing Facility)',
-        'fe_25' => 'FE-25 Export Finance',
-        'fapc' => 'FAPC (Finance Against Packing Credit)',
-        'fafb' => 'FAFB (Finance Against Foreign Bills)',
-        'running_finance' => 'Running Finance',
-        'cash_finance' => 'Cash Finance',
-        'term_finance' => 'Term Finance',
-        'other' => 'Other',
-    ];
-
     protected $fillable = [
         'company_id',
         'loan_request_id',
         'master_bank_id',
-        'loan_type',
+        'loan_type_id',
         'loan_amount',
         'disbursement_date',
         'maturity_date',
         'markup_rate',
         'days',
         'interest_amount',
+        'receipt_voucher_id',
+        'is_close',
         'created_by',
     ];
 
@@ -43,6 +32,7 @@ class LoanSettlement extends Model
         'loan_amount' => 'decimal:2',
         'markup_rate' => 'decimal:4',
         'interest_amount' => 'decimal:2',
+        'is_close' => 'boolean',
     ];
 
     public function loanRequest()
@@ -60,14 +50,73 @@ class LoanSettlement extends Model
         return $this->belongsTo(\App\Models\User::class, 'created_by');
     }
 
+    // RV for the loan amount received (soft deleted RV = no RV)
+    public function receiptVoucher()
+    {
+        return $this->belongsTo(\App\Models\ReceiptVoucher::class, 'receipt_voucher_id');
+    }
+
+    public function hasReceiptVoucher(): bool
+    {
+        return $this->receipt_voucher_id && $this->receiptVoucher()->exists();
+    }
+
     public function repayments()
     {
         return $this->hasMany(LoanRepayment::class, 'loan_settlement_id');
     }
 
+    // SBP documentation files (only for fully settled disbursements)
+    public function documents()
+    {
+        return $this->hasMany(LoanDocument::class, 'loan_settlement_id');
+    }
+
+    // Closed from SBP Documentation ("Close Loan"): no more documents can be added or removed
+    public function isClosed(): bool
+    {
+        return (bool) $this->is_close;
+    }
+
+    /**
+     * Loan status for lists, using the loan type's "Loan Closes On":
+     *   not fully paid                         -> Open
+     *   paid, type closes after settlement     -> Closed
+     *   paid, type needs SBP docs, not closed  -> Pending SBP Docs
+     *   paid, type needs SBP docs, closed      -> Closed
+     *
+     * @param  array|null  $schedule  buildSchedule() result, if already built
+     * @return array{key: string, label: string, badge: string}
+     */
+    public function loanStatus(?array $schedule = null): array
+    {
+        $schedule = $schedule ?? $this->buildSchedule();
+        $paid = $schedule['principal_outstanding'] <= 0.004 && $schedule['interest_till_end'] <= 0.004;
+
+        if (!$paid) {
+            return ['key' => 'open', 'label' => 'Open', 'badge' => 'warning'];
+        }
+        if ($this->loanType && $this->loanType->requiresSbpDocumentation() && !$this->isClosed()) {
+            return ['key' => 'pending_sbp', 'label' => 'Pending SBP Docs', 'badge' => 'info'];
+        }
+
+        return ['key' => 'closed', 'label' => 'Closed', 'badge' => 'success'];
+    }
+
     public function getLoanTypeLabelAttribute(): string
     {
-        return self::LOAN_TYPES[$this->loan_type] ?? '-';
+        return $this->loanType->name ?? '-';
+    }
+
+    // Short name for lists
+    public function getLoanTypeShortAttribute(): string
+    {
+        return $this->loanType ? ($this->loanType->short_name ?: $this->loanType->name) : '-';
+    }
+
+    public function loanType()
+    {
+        return $this->belongsTo(LoanType::class, 'loan_type_id');
     }
 
     public function getTotalPayableAttribute(): float
@@ -81,6 +130,111 @@ class LoanSettlement extends Model
         return round((float) $this->repayments()
             ->when($exceptRepaymentId, fn ($q) => $q->where('id', '!=', $exceptRepaymentId))
             ->sum('amount'), 2);
+    }
+
+    /**
+     * Runs all settlements in date order.
+     * Interest accrues daily on the principal still outstanding: principal x rate% / 365 x days.
+     * Settlement with includes_interest: first pays all interest due till its date, rest goes to principal.
+     * Settlement without it: whole amount goes to principal, accrued interest stays due.
+     *
+     * @param  \Illuminate\Support\Collection|null  $repayments  objects with id, payment_date, amount, includes_interest
+     * @return array rows (one per settlement) + final state; 'error' is set when a settlement overpays
+     */
+    public function buildSchedule($repayments = null): array
+    {
+        $repayments = collect($repayments ?? $this->repayments()->get())
+            ->sortBy(fn ($r) => Carbon::parse($r->payment_date)->format('Ymd') . str_pad((string) ($r->id ?: PHP_INT_MAX), 20, '0', STR_PAD_LEFT))
+            ->values();
+
+        $dailyRate = (float) $this->markup_rate / 100 / 365;
+        $principal = (float) $this->loan_amount;
+        $accrued = 0.0; // interest due, not yet paid
+        $cursor = Carbon::parse($this->disbursement_date)->startOfDay();
+        $rows = [];
+        $error = null;
+
+        foreach ($repayments as $r) {
+            $date = Carbon::parse($r->payment_date)->startOfDay();
+            $days = $date->gt($cursor) ? (int) abs($cursor->diffInDays($date)) : 0;
+            $accrued += $principal * $dailyRate * $days;
+            if ($date->gt($cursor)) {
+                $cursor = $date;
+            }
+
+            $amount = (float) $r->amount;
+            $principalBefore = round($principal, 2);
+            $interestDue = round($accrued, 2);
+
+            $interestPaid = $r->includes_interest ? min($amount, $interestDue) : 0.0;
+            $accrued = max(0, $accrued - $interestPaid);
+            $principalPaid = round($amount - $interestPaid, 2);
+
+            if ($principalPaid > $principalBefore + 0.004 && !$error) {
+                $max = $r->includes_interest ? $principalBefore + $interestDue : $principalBefore;
+                $error = [
+                    'repayment' => $r,
+                    'message' => 'Settlement of ' . number_format($amount, 2) . ' on ' . $date->format('d-m-Y')
+                        . ' is more than payable (' . number_format($max, 2) . ').',
+                ];
+            }
+
+            $principal = max(0, round($principal - $principalPaid, 2));
+
+            $rows[] = [
+                'repayment' => $r,
+                'days' => $days,
+                'principal_before' => $principalBefore,
+                'interest_due' => $interestDue,
+                'interest_paid' => round($interestPaid, 2),
+                'principal_paid' => $principalPaid,
+                'principal_after' => $principal,
+                'interest_unpaid_after' => round($accrued, 2),
+            ];
+        }
+
+        // Projection to maturity (or last settlement date if later)
+        $end = Carbon::parse($this->maturity_date)->startOfDay();
+        if ($cursor->gt($end)) {
+            $end = $cursor->copy();
+        }
+        $restDays = $end->gt($cursor) ? (int) abs($cursor->diffInDays($end)) : 0;
+        $interestTillEnd = round($accrued + $principal * $dailyRate * $restDays, 2);
+
+        return [
+            'rows' => $rows,
+            'principal_outstanding' => round($principal, 2),
+            'interest_unpaid' => round($accrued, 2),
+            'last_date' => $cursor->format('Y-m-d'),
+            'end_date' => $end->format('Y-m-d'),
+            'interest_till_end' => $interestTillEnd,
+            'remaining_till_end' => round($principal + $interestTillEnd, 2),
+            'interest_paid_total' => round(collect($rows)->sum('interest_paid'), 2),
+            'principal_paid_total' => round(collect($rows)->sum('principal_paid'), 2),
+            'error' => $error,
+        ];
+    }
+
+    // Saves interest / principal split on every settlement of this disbursement
+    public function recalculateRepayments(): void
+    {
+        foreach ($this->buildSchedule()['rows'] as $row) {
+            $row['repayment']->update([
+                'interest_amount' => $row['interest_paid'],
+                'principal_amount' => $row['principal_paid'],
+            ]);
+        }
+    }
+
+    public function principalOutstanding(): float
+    {
+        return $this->buildSchedule()['principal_outstanding'];
+    }
+
+    public function isFullySettled(): bool
+    {
+        $s = $this->buildSchedule();
+        return $s['principal_outstanding'] <= 0.004 && $s['interest_till_end'] <= 0.004;
     }
 
     /**
