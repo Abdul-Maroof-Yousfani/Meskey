@@ -127,6 +127,23 @@ trait HasApprovalSalesOrder
     }
 
     /**
+     * Does the user have one of this SO's factories (arrival location or its factory rows)?
+     * An SO with no factory set is open to all.
+     */
+    public function userHasSoFactory(User $user): bool
+    {
+        $soFactoryIds = array_values(array_unique(array_filter(array_merge(
+            [$this->arrival_location_id],
+            $this->factories ? $this->factories->pluck('arrival_location_id')->toArray() : []
+        ))));
+        if (empty($soFactoryIds)) {
+            return true;
+        }
+
+        return !empty(array_intersect($soFactoryIds, static::getUserFactoryLocationIds($user)));
+    }
+
+    /**
      * Check if a user is authorized to act (approve/reject/revert) at the current stage.
      */
     public function canAct(User $user = null): bool
@@ -172,8 +189,9 @@ trait HasApprovalSalesOrder
                 }
 
                 // 2. Any other child user under the same parent who has sale-order-approval permission
+                //    and has the SO's factory (same rule as the SO list and the Stage 1 approver names)
                 if ($user->parent_user_id == $parentId && $this->userHasSalesOrderPermission($user)) {
-                    return true;
+                    return $this->userHasSoFactory($user);
                 }
 
                 return false;

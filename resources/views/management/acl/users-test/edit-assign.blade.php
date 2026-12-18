@@ -732,3 +732,4 @@
 </script>
 
 @include('management.acl.users-test.partials.plant_assign_script')
+@include('management.acl.users-test.partials.arrival_select_all')
