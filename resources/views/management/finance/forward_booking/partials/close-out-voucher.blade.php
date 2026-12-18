@@ -169,7 +169,8 @@
                 <input type="text" id="fb-v-pv-ref" class="form-control bg-light" value="{{ $paymentVoucher?->ref_bill_no ?? $ledger::refBillNo($booking) }}" disabled>
             </div>
         </div>
-        <div class="row">
+        {{-- Cheque No / Cheque Date hidden: not used for close out vouchers (sent empty) --}}
+        <div class="row d-none">
             <div class="col-md-6 form-group">
                 <label for="fb-v-pv-cheque">Cheque No <small class="text-muted">(optional)</small></label>
                 <input type="text" id="fb-v-pv-cheque" class="form-control" placeholder="Optional" maxlength="255" value="{{ $paymentVoucher?->cheque_no }}" {{ $posted ? 'disabled' : '' }}>
