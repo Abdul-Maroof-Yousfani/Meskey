@@ -728,80 +728,61 @@
                 syncAllDropdownDisabledStates();
             }
 
-            function setRowDebitAmount($row, amount) {
-                const num = parseFloat(amount);
-                const type = $row.find('.adjustment-type-select').val();
+            // Fills the amount when a document is picked. The side comes from what the document can do:
+            //  - only gives (Rem, e.g. RV / Excess / closed DO)       -> debit, Rem
+            //  - only takes (Can Receive, e.g. open DO)               -> credit, what the voucher still needs (up to Can Receive)
+            //  - both: credit when the other lines need a credit, otherwise debit
+            // Typing in the other box still switches the line (the input handlers clear the other box).
+            function setRowDebitAmount($row, amount, creditRoom) {
+                const rem = Math.max(0, parseFloat(amount) || 0);
+                const room = Math.max(0, parseFloat(creditRoom) || 0);
                 const $allRows = $('#journalEntriesBody tr');
+                const $debit = $row.find('.debit-input');
+                const $credit = $row.find('.credit-input');
+                const currentCredit = parseFloat($credit.val()) || 0;
+                const currentDebit = parseFloat($debit.val()) || 0;
 
-                // Advance withdrawals (RV or Excess payment) must ALWAYS be debited to customer account
-                if (type === 'receipt_voucher' || type === 'excess_amount') {
-                    if (!isNaN(num) && num > 0) {
-                        $row.find('.debit-input').attr('max', num.toFixed(2)).val(num.toFixed(2));
-                        $row.find('.credit-input').val('').removeAttr('max');
-
-                        if ($allRows.length === 2) {
-                            const $otherRow = $allRows.not($row);
-                            const otherCredit = parseFloat($otherRow.find('.credit-input').val()) || 0;
-                            const otherDebit = parseFloat($otherRow.find('.debit-input').val()) || 0;
-                            if (otherCredit > 0 || otherDebit === 0) {
-                                $otherRow.find('.credit-input').val(num.toFixed(2));
-                                $otherRow.find('.debit-input').val('');
-                            }
-                        }
-                    } else {
-                        $row.find('.debit-input').removeAttr('max').val('');
-                        $row.find('.credit-input').removeAttr('max').val('');
-                    }
-                    calculateTotals();
-                    return;
-                }
-
-                const currentCredit = parseFloat($row.find('.credit-input').val()) || 0;
-                const currentDebit = parseFloat($row.find('.debit-input').val()) || 0;
-
-                // 1. If this row already has a credit amount and no debit, it's explicitly a CREDIT row: preserve credit!
-                if (currentCredit > 0 && currentDebit === 0) {
-                    $row.find('.debit-input').removeAttr('max').val('');
-                    calculateTotals();
-                    return;
-                }
-
-                // 2. Check if other rows in the voucher have excess debit (meaning this row is needed as CREDIT)
-                let totalOtherDebit = 0;
-                let totalOtherCredit = 0;
+                let otherDebit = 0, otherCredit = 0;
                 $allRows.not($row).each(function () {
-                    totalOtherDebit += parseFloat($(this).find('.debit-input').val()) || 0;
-                    totalOtherCredit += parseFloat($(this).find('.credit-input').val()) || 0;
+                    otherDebit += parseFloat($(this).find('.debit-input').val()) || 0;
+                    otherCredit += parseFloat($(this).find('.credit-input').val()) || 0;
                 });
+                const creditNeeded = otherDebit - otherCredit;
+                const debitNeeded = otherCredit - otherDebit;
 
-                if (totalOtherDebit > totalOtherCredit) {
-                    // Counter/receiving row (CREDIT side)
-                    const balanceNeeded = totalOtherDebit - totalOtherCredit;
-                    $row.find('.debit-input').removeAttr('max').val('');
-                    if (!$row.find('.credit-input').val() || parseFloat($row.find('.credit-input').val()) === 0) {
-                        $row.find('.credit-input').val(balanceNeeded.toFixed(2));
+                let side = null;
+                if (rem > 0.01 && room <= 0.01) side = 'debit';
+                else if (room > 0.01 && rem <= 0.01) side = 'credit';
+                else if (rem > 0.01 && room > 0.01) {
+                    // A credit already typed on the line stays a credit
+                    side = (currentCredit > 0 && currentDebit === 0) || creditNeeded > 0.01 ? 'credit' : 'debit';
+                }
+
+                $debit.removeAttr('max');
+                $credit.removeAttr('max');
+
+                if (side === 'debit') {
+                    const fill = debitNeeded > 0.01 ? Math.min(rem, debitNeeded) : rem;
+                    $debit.attr('max', rem.toFixed(2)).val(fill.toFixed(2));
+                    $credit.val('');
+
+                    if ($allRows.length === 2) {
+                        const $otherRow = $allRows.not($row);
+                        const oCredit = parseFloat($otherRow.find('.credit-input').val()) || 0;
+                        const oDebit = parseFloat($otherRow.find('.debit-input').val()) || 0;
+                        if (oCredit > 0 || oDebit === 0) {
+                            $otherRow.find('.credit-input').val(fill.toFixed(2));
+                            $otherRow.find('.debit-input').val('');
+                        }
                     }
+                } else if (side === 'credit') {
+                    let fill = currentCredit > 0 && currentDebit === 0 ? currentCredit : creditNeeded;
+                    fill = Math.min(Math.max(0, fill), room);
+                    $credit.attr('max', room.toFixed(2)).val(fill > 0.01 ? fill.toFixed(2) : '');
+                    $debit.val('');
                 } else {
-                    // This row is a DEBIT row (withdrawing advance)
-                    if (!isNaN(num) && num > 0) {
-                        $row.find('.debit-input').attr('max', num.toFixed(2)).val(num.toFixed(2));
-                        $row.find('.credit-input').val('').removeAttr('max');
-
-                        if ($allRows.length === 2) {
-                            const $otherRow = $allRows.not($row);
-                            const otherCredit = parseFloat($otherRow.find('.credit-input').val()) || 0;
-                            const otherDebit = parseFloat($otherRow.find('.debit-input').val()) || 0;
-                            if (otherCredit > 0 || otherDebit === 0) {
-                                $otherRow.find('.credit-input').val(num.toFixed(2));
-                                $otherRow.find('.debit-input').val('');
-                            }
-                        }
-                    } else {
-                        $row.find('.debit-input').removeAttr('max').val('');
-                        if (currentCredit <= 0) {
-                            $row.find('.credit-input').val('');
-                        }
-                    }
+                    $debit.val('');
+                    if (currentCredit <= 0) $credit.val('');
                 }
                 calculateTotals();
             }
@@ -935,15 +916,15 @@
                                     adjustableDos.forEach(function (doItem) {
                                         const opt = new Option(doItem.text, doItem.id);
                                         $(opt).attr('data-remaining-amount', doItem.remaining_amount);
+                                        $(opt).attr('data-credit-room', doItem.credit_room);
                                         $(opt).attr('data-reference-no', doItem.reference_no);
                                         $doSelect.append(opt);
                                     });
 
-                                    const directLabel = res.so_remaining_amount > 0.01
-                                        ? `Direct SO Advance (Rem: Rs. ${res.so_formatted_remaining})`
-                                        : `Direct SO (Order: ${res.so_reference_no})`;
+                                    const directLabel = directSoText(res);
                                     const optDirect = new Option(directLabel, 'direct_so');
                                     $(optDirect).attr('data-remaining-amount', res.so_remaining_amount);
+                                    $(optDirect).attr('data-credit-room', res.so_credit_room);
                                     $(optDirect).attr('data-reference-no', res.so_reference_no);
                                     if (canUseDirectSo($row, res)) {
                                         $doSelect.append(optDirect);
@@ -953,11 +934,10 @@
                                     syncAllDropdownDisabledStates();
                                 } else {
                                     // No DO to adjust for this SO -> Auto adjust direct SO advance
-                                    const directText = res.so_remaining_amount > 0.01
-                                        ? `Direct SO Advance (Rem: Rs. ${res.so_formatted_remaining})`
-                                        : `Direct SO (Order: ${res.so_reference_no})`;
+                                    const directText = directSoText(res);
                                     const opt = new Option(directText, 'direct_so', true, true);
                                     $(opt).attr('data-remaining-amount', res.so_remaining_amount);
+                                    $(opt).attr('data-credit-room', res.so_credit_room);
                                     $(opt).attr('data-reference-no', res.so_reference_no);
                                     $doSelect.append(opt).prop('disabled', true).trigger('change.select2');
 
@@ -966,7 +946,7 @@
                                     $row.find('.voucher-no-input').val(res.so_reference_no);
                                     $row.find('.voucher-type-input').val('sales_order');
 
-                                    setRowDebitAmount($row, res.so_remaining_amount);
+                                    setRowDebitAmount($row, res.so_remaining_amount, res.so_credit_room);
                                     syncAllDropdownDisabledStates();
                                 }
                             }
@@ -1025,6 +1005,7 @@
                 const remAmountAttr = $selectedOpt.attr('data-remaining-amount');
                 const remAmount = remAmountAttr !== undefined ? parseFloat(remAmountAttr) : 0;
                 const refNo = $selectedOpt.attr('data-reference-no') || $selectedOpt.text();
+                const creditRoom = parseFloat($selectedOpt.attr('data-credit-room')) || 0;
 
                 if (val === 'direct_so') {
                     const soId = $row.find('.sales-order-id-input').val();
@@ -1032,13 +1013,13 @@
                     $row.find('.voucher-id-input').val(soId);
                     $row.find('.voucher-no-input').val(refNo);
                     $row.find('.voucher-type-input').val('sales_order');
-                    setRowDebitAmount($row, remAmount);
+                    setRowDebitAmount($row, remAmount, creditRoom);
                 } else {
                     $row.find('.delivery-order-id-input').val(val);
                     $row.find('.voucher-id-input').val(val);
                     $row.find('.voucher-no-input').val(refNo);
                     $row.find('.voucher-type-input').val('delivery_order');
-                    setRowDebitAmount($row, remAmount);
+                    setRowDebitAmount($row, remAmount, creditRoom);
                 }
                 syncAllDropdownDisabledStates();
             });
@@ -1122,7 +1103,7 @@
             });
 
 
-            function getRowLimit($row) {
+            function getRowLimit($row, side) {
                 const isReceiving = $('#receivingToggle').is(':checked');
                 if (isReceiving) {
                     const type = $row.find('.adjustment-type-select').val();
@@ -1131,7 +1112,10 @@
                         if (doVal) {
                             const opt = $row.find('.do-select option:selected');
                             const rem = parseFloat(opt.attr('data-remaining-amount'));
-                            if (!isNaN(rem)) return { limit: rem, label: doVal === 'direct_so' ? 'Sales Order' : 'Delivery Order' };
+                            const room = parseFloat(opt.attr('data-credit-room'));
+                            const label = doVal === 'direct_so' ? 'Sales Order' : 'Delivery Order';
+                            if (side === 'credit' && !isNaN(room)) return { limit: room, label: label, credit: true };
+                            if (!isNaN(rem)) return { limit: rem, label: label };
                         }
                     } else if (type) {
                         const opt = $row.find('.ref-doc-select option:selected');
@@ -1148,7 +1132,7 @@
 
             function validateAndClampInput($input) {
                 const $row = $input.closest('tr');
-                const limitInfo = getRowLimit($row);
+                const limitInfo = getRowLimit($row, $input.hasClass('credit-input') ? 'credit' : 'debit');
 
                 if (limitInfo && limitInfo.limit !== null && limitInfo.limit > 0) {
                     $input.attr('max', limitInfo.limit.toFixed(2));
@@ -1156,7 +1140,11 @@
                     if (enteredVal > (limitInfo.limit + 0.001)) {
                         $input.val(limitInfo.limit.toFixed(2));
                         const formatted = Number(limitInfo.limit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                        showWarningPopup(`Amount Exceeds ${limitInfo.label} Balance`, `Amount cannot exceed ${limitInfo.label} remaining balance of ${formatted}`);
+                        if (limitInfo.credit) {
+                            showWarningPopup(`Amount Exceeds ${limitInfo.label} Receivable Limit`, `Credit cannot exceed what this ${limitInfo.label} can receive: ${formatted}`);
+                        } else {
+                            showWarningPopup(`Amount Exceeds ${limitInfo.label} Balance`, `Amount cannot exceed ${limitInfo.label} remaining balance of ${formatted}`);
+                        }
                     }
                 }
             }

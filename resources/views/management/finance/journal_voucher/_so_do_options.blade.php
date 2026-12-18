@@ -1,36 +1,38 @@
             {{-- Included inside the JV page script (create + edit). Receiving mode SO / DO lists: only orders that can be adjusted. --}}
-            // Same rule as setRowDebitAmount: does this line bring money INTO the order (credit) or take it out (debit)?
-            function isCreditLine($row) {
-                const amountOf = ($r, cls) => parseFloat($r.find(cls).val()) || 0;
-                if (amountOf($row, '.debit-input') > 0) return false;
-                if (amountOf($row, '.credit-input') > 0) return true;
-
-                let otherDebit = 0, otherCredit = 0;
-                $('#journalEntriesBody tr').not($row).each(function () {
-                    otherDebit += amountOf($(this), '.debit-input');
-                    otherCredit += amountOf($(this), '.credit-input');
-                });
-                return otherDebit > otherCredit;
+            // The lists don't guess a side: every order shows what it can give (Rem) and what it can still take (Can Receive).
+            // The side is chosen when an order is picked (setRowDebitAmount), from what that order can do.
+            function formatJvAmount(value) {
+                return (parseFloat(value) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             }
 
-            // Debit line: only what still has an amount left. Credit line: only what still has room to receive.
-            // The one already picked on the line always stays.
+            function bothAmountsText(item) {
+                const pattern = /\(Can Receive: Rs\. [^)]*\)/;
+                if (item.credit_text && pattern.test(item.credit_text)) {
+                    return item.credit_text.replace(pattern, `(Rem: Rs. ${formatJvAmount(item.remaining_amount)} | Can Receive: Rs. ${formatJvAmount(item.credit_room)})`);
+                }
+                return item.text;
+            }
+
+            // Orders that can give or take something. The one already picked on the line always stays.
             function adjustableOrders($row, items, keepId) {
-                const credit = isCreditLine($row);
                 return (items || []).filter(function (item) {
                     if (keepId && String(keepId) === String(item.id)) return true;
-                    return (parseFloat(credit ? item.credit_room : item.remaining_amount) || 0) > 0.01;
+                    return (parseFloat(item.remaining_amount) || 0) > 0.01 || (parseFloat(item.credit_room) || 0) > 0.01;
                 }).map(function (item) {
-                    return credit && item.credit_text ? Object.assign({}, item, { text: item.credit_text }) : item;
+                    return Object.assign({}, item, { text: bothAmountsText(item) });
                 });
             }
 
-            // Direct SO option of the DO list, hidden when the SO itself has nothing to adjust
+            // Direct SO option of the DO list, hidden when the SO can neither give nor take
             function canUseDirectSo($row, res) {
-                return (parseFloat(isCreditLine($row) ? res.so_credit_room : res.so_remaining_amount) || 0) > 0.01;
+                return (parseFloat(res.so_remaining_amount) || 0) > 0.01 || (parseFloat(res.so_credit_room) || 0) > 0.01;
             }
 
-            // The line may turn from debit to credit after its list was filled, so refresh the list when it is opened
+            function directSoText(res) {
+                return `Direct SO (Rem: Rs. ${formatJvAmount(res.so_remaining_amount)} | Can Receive: Rs. ${formatJvAmount(res.so_credit_room)})`;
+            }
+
+            // Rebuild the SO list when it is opened (the edit page fills it on the server), keeping the one picked
             $(document).on('select2:opening', '.ref-doc-select', function () {
                 const $select = $(this);
                 const $row = $select.closest('tr');
@@ -49,4 +51,3 @@
                 });
                 syncAllDropdownDisabledStates();
             });
-
