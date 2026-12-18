@@ -766,6 +766,13 @@
                                         data-i18n="Setup">Setup</span></a>
                                 <ul class="dropdown-menu">
                                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                            href="{{ route('loan-type.index') }}"
+                                            onclick="loadPageContent('{{ route('loan-type.index') }}')"
+                                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                            <span data-i18n="Loan Types">Loan Types</span>
+                                        </a>
+                                    </li>
+                                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                                             href="{{ route('bank-loan-limit.index') }}"
                                             onclick="loadPageContent('{{ route('bank-loan-limit.index') }}')"
                                             data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
@@ -796,6 +803,14 @@
                                     data-toggle="dropdown"><i
                                         class="ft-arrow-right submenu-icon"></i>
                                     <span data-i18n="Settlement">Settlement</span>
+                                </a>
+                            </li>
+                            <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('loan-document.index') }}"
+                                    onclick="loadPageContent('{{ route('loan-document.index') }}')"
+                                    data-toggle="dropdown"><i
+                                        class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="SBP Documentation">SBP Documentation</span>
                                 </a>
                             </li>
                         </ul>
