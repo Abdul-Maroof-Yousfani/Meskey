@@ -47,7 +47,7 @@ class StoreLedgerService
     public const VT_GRN = 8;
     public const VT_QC = 9;
 
-    private const TAX_PATH = '2-6';
+    private const TAX_PATH = '2-7';
     private const DISCOUNT_PATH = '6-1';
     private const ALLOWANCE_PATH = '5-2';
     private const LIABILITIES_PATH = '2';

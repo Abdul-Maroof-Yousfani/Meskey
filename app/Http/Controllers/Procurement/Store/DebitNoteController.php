@@ -239,7 +239,7 @@ class DebitNoteController extends Controller
             "debit_note_data.item",
             "grn",
             "bill"
-        ])->paginate(25);
+        ])->latest()->orderByDesc("id")->paginate(25);
 
         return view("management.procurement.store.debit-note.getList", compact("debit_notes"));
     }
