@@ -5,7 +5,11 @@ namespace App\Http\Controllers\Finance;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Finance\LoanTypeRequest;
 use App\Models\Finance\LoanType;
+use App\Models\Master\Account\Account;
+use App\Models\Master\MasterBank;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 
 // Loan > Setup > Loan Types
 class LoanTypeController extends Controller
@@ -32,37 +36,49 @@ class LoanTypeController extends Controller
         return view('management.finance.loan_type.getList', compact('loanTypes'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
-        return view('management.finance.loan_type.create');
+        return view('management.finance.loan_type.create', $this->formOptions($request->company_id));
     }
 
     public function store(LoanTypeRequest $request)
     {
         $data = $request->validated();
-        $data['company_id'] = $request->company_id;
 
-        $loanType = LoanType::create($data);
+        $loanType = DB::transaction(function () use ($request, $data) {
+            $loanType = LoanType::create(Arr::except($data, 'banks') + ['company_id' => $request->company_id]);
+            $this->syncBanks($loanType, $data['banks'] ?? []);
+
+            return $loanType;
+        });
 
         return response()->json(['success' => 'Loan type created successfully.', 'data' => $loanType], 201);
     }
 
     public function show(Request $request, $id)
     {
-        $loanType = LoanType::where('company_id', $request->company_id)->findOrFail($id);
+        $loanType = LoanType::with('banks.masterBank', 'banks.liabilityAccount', 'banks.markupAccount')
+            ->where('company_id', $request->company_id)
+            ->findOrFail($id);
         return view('management.finance.loan_type.show', compact('loanType'));
     }
 
     public function edit(Request $request, $id)
     {
         $loanType = LoanType::where('company_id', $request->company_id)->findOrFail($id);
-        return view('management.finance.loan_type.edit', compact('loanType'));
+        return view('management.finance.loan_type.edit',
+            compact('loanType') + $this->formOptions($request->company_id, $loanType));
     }
 
     public function update(LoanTypeRequest $request, $id)
     {
         $loanType = LoanType::where('company_id', $request->company_id)->findOrFail($id);
-        $loanType->update($request->validated());
+        $data = $request->validated();
+
+        DB::transaction(function () use ($loanType, $data) {
+            $loanType->update(Arr::except($data, 'banks'));
+            $this->syncBanks($loanType, $data['banks'] ?? []);
+        });
 
         return response()->json(['success' => 'Loan type updated successfully.', 'data' => $loanType], 200);
     }
@@ -81,5 +97,44 @@ class LoanTypeController extends Controller
         $loanType->delete();
 
         return response()->json(['success' => 'Loan type deleted successfully.'], 200);
+    }
+
+    // Save the submitted banks and delete the removed ones
+    private function syncBanks(LoanType $loanType, array $rows): void
+    {
+        $loanType->banks()->whereNotIn('master_bank_id', array_column($rows, 'master_bank_id'))->delete();
+
+        foreach ($rows as $row) {
+            $loanType->banks()->updateOrCreate(['master_bank_id' => $row['master_bank_id']], [
+                'liability_account_id' => $row['liability_account_id'] ?? null,
+                'markup_account_id' => $row['markup_account_id'] ?? null,
+            ]);
+        }
+    }
+
+    // Dropdown lists: active records, plus the ones already selected (when editing)
+    private function formOptions($companyId, ?LoanType $loanType = null): array
+    {
+        $saved = $loanType ? $loanType->banks : collect();
+
+        return [
+            'banks' => MasterBank::where('company_id', $companyId)
+                ->where(fn ($q) => $q->where('status', 'active')->orWhereIn('id', $saved->pluck('master_bank_id')))
+                ->orderBy('name')
+                ->get(),
+            'liabilityAccounts' => $this->accountsUnder(LoanType::LIABILITY_HEAD_PATH, $saved->pluck('liability_account_id')->filter()),
+            'markupAccounts' => $this->accountsUnder(LoanType::MARKUP_HEAD_PATH, $saved->pluck('markup_account_id')->filter()),
+        ];
+    }
+
+    // Bank linked operational accounts under a head; the form filters them by the selected bank
+    private function accountsUnder(string $headPath, $savedIds)
+    {
+        return Account::where('hierarchy_path', 'like', $headPath . '-%')
+            ->whereNotNull('master_bank_id')
+            ->where('is_operational', 'yes')
+            ->where(fn ($q) => $q->where('status', 'active')->orWhereIn('id', $savedIds))
+            ->orderBy('name')
+            ->get(['id', 'name', 'hierarchy_path', 'master_bank_id']);
     }
 }

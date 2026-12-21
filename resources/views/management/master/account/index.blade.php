@@ -58,16 +58,17 @@
                         </div>
                         <div class="card-content">
                             <div class="card-body table-responsive" id="filteredData">
+                                {{-- Placeholder until getList loads --}}
                                 <table class="table m-0">
                                     <thead>
                                         <tr>
-                                            <th class="col-sm-2">Account No.</th>
-                                            <th class="col-sm-3">Account Name</th>
-                                            <th class="col-sm-3">Parent</th>
-                                            <th class="col-sm-1">Type</th>
-                                            <th class="col-sm-1">Status</th>
-                                            <th class="col-sm-3">Created</th>
-                                            <th class="col-sm-1">Action</th>
+                                            <th width="16%">Account No.</th>
+                                            <th width="27%">Account Name</th>
+                                            <th width="20%">Parent</th>
+                                            <th width="8%">Type</th>
+                                            <th width="9%">Status</th>
+                                            <th width="12%">Created</th>
+                                            <th width="8%" class="text-center">Action</th>
                                         </tr>
                                     </thead>
                                 </table>

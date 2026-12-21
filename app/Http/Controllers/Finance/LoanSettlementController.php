@@ -76,7 +76,7 @@ class LoanSettlementController extends Controller
 
     /**
      * Direct RV for the loan received:
-     * Debit selected bank account, Credit the bank's loan account (Liabilities > Bank Loans).
+     * Debit selected bank account, Credit the liability account of the loan type.
      */
     public function createReceiptVoucher(Request $request, $id)
     {
@@ -103,7 +103,8 @@ class LoanSettlementController extends Controller
                     throw new \RuntimeException('Selected bank account does not belong to ' . $settlement->bank->name . '.');
                 }
 
-                $loanAccount = $settlement->bank->getOrCreateLoanAccount();
+                $ledger = app(LoanLedgerService::class);
+                $loanAccountId = $ledger->liabilityAccountId($settlement);
                 $bankAccountId = (int) $bankAccount->account_id;
                 $amount = (float) $settlement->loan_amount;
                 $date = $settlement->disbursement_date;
@@ -132,10 +133,10 @@ class LoanSettlementController extends Controller
                     'tax_amount' => 0,
                     'net_amount' => $amount,
                     'line_desc' => $desc,
-                    'account_id' => $loanAccount->id,
+                    'account_id' => $loanAccountId,
                 ]);
 
-                app(LoanLedgerService::class)->postDisbursementReceipt($settlement, $rv, $loanAccount->id, $bankAccountId, $desc);
+                $ledger->postDisbursementReceipt($settlement, $rv, $loanAccountId, $bankAccountId, $desc);
 
                 $settlement->update(['receipt_voucher_id' => $rv->id]);
 

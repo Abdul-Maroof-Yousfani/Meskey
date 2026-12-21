@@ -47,6 +47,8 @@
                 </select>
             </div>
         </div>
+
+        @include('management.finance.loan_type._bank_accounts')
     </div>
     <div class="row bottom-button-bar">
         <div class="col-12">

@@ -53,12 +53,7 @@
     <div class="col-md-12">
         <div class="form-group">
             <label>Loan Type:<span class="text-danger">*</span></label>
-            <select name="loan_type_id" class="form-control select2">
-                <option value="">Select Loan Type</option>
-                @foreach ($loanTypes as $type)
-                    <option value="{{ $type->id }}" {{ ($loanRequest->loan_type_id ?? null) == $type->id ? 'selected' : '' }}>{{ $type->name }}</option>
-                @endforeach
-            </select>
+            @include('management.finance.loan_type._select', ['record' => $loanRequest, 'bankSelector' => '.lq-bank'])
         </div>
     </div>
 

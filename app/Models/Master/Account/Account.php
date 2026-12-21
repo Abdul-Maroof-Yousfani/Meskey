@@ -18,6 +18,7 @@ class Account extends Model
         'description',
         'account_type',
         'parent_id',
+        'master_bank_id',
         'parent_unique_no',
         'hierarchy_path',
         'is_operational',
@@ -57,6 +58,11 @@ class Account extends Model
     public function parent()
     {
         return $this->belongsTo(Account::class, 'parent_id');
+    }
+
+    public function masterBank()
+    {
+        return $this->belongsTo(\App\Models\Master\MasterBank::class, 'master_bank_id');
     }
 
     public function children()

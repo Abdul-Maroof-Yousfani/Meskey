@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Finance;
 
 use App\Models\Finance\LoanRequest;
+use App\Models\Finance\LoanSettlement;
+use App\Models\Finance\LoanType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -29,7 +31,7 @@ class LoanSettlementRequest extends FormRequest
             ],
             'loan_type_id' => [
                 'required',
-                Rule::exists('loan_types', 'id')->where('company_id', $this->input('company_id')),
+                LoanType::existsForBank($companyId, $this->input('master_bank_id'), LoanSettlement::find($id)),
             ],
             'loan_amount' => ['required', 'numeric', 'gt:0', 'max:9999999999999999'],
             'disbursement_date' => ['required', 'date'],
@@ -65,7 +67,7 @@ class LoanSettlementRequest extends FormRequest
         return [
             'master_bank_id.required' => 'Please select a bank.',
             'loan_type_id.required' => 'Please select a loan type.',
-            'loan_type_id.exists' => 'Selected loan type is not valid.',
+            'loan_type_id.exists' => 'Selected loan type does not belong to the selected bank.',
             'loan_amount.gt' => 'Loan amount must be greater than zero.',
             'maturity_date.after_or_equal' => 'Maturity date cannot be before disbursement date.',
         ];

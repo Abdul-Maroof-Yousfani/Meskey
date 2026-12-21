@@ -60,6 +60,18 @@
             </div>
         </div>
 
+        <div class="col-xs-12 col-sm-12 col-md-12">
+            <div class="form-group">
+                <label>Bank (Optional):</label>
+                <select name="master_bank_id" class="form-control select2">
+                    <option value="">Select Bank</option>
+                    @foreach ($banks as $bank)
+                        <option value="{{ $bank->id }}">{{ $bank->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+        </div>
+
         <div class="col-xs-6 col-sm-6 col-md-6 d-none">
             <div class="form-group">
                 <label>Status:</label>

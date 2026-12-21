@@ -66,12 +66,7 @@
         <div class="col-md-12">
             <div class="form-group">
                 <label>Loan Type:<span class="text-danger">*</span></label>
-                <select name="loan_type_id" class="form-control ls-type">
-                    <option value="">Select Loan Type</option>
-                    @foreach ($loanTypes as $type)
-                        <option value="{{ $type->id }}" {{ ($s->loan_type_id ?? null) == $type->id ? 'selected' : '' }}>{{ $type->name }}</option>
-                    @endforeach
-                </select>
+                @include('management.finance.loan_type._select', ['record' => $s, 'bankSelector' => '.ls-bank'])
             </div>
         </div>
 
@@ -144,7 +139,8 @@
 
         $request.select2({ allowClear: true, placeholder: 'No Request' });
         $bank.select2();
-        $wrap.find('.ls-type').select2();
+        const $type = $wrap.find('.loan-type-select');
+        $type.select2();
 
         const fmt = (n, d = 2) => Number(n || 0).toLocaleString('en-US', {
             minimumFractionDigits: d,
@@ -169,8 +165,10 @@
             // Autofill only when the user picks a request; amount = what is left to disburse
             if (fill) {
                 $bank.val(String($opt.data('bank-id'))).trigger('change');
-                if ($opt.data('loan-type')) {
-                    $wrap.find('.ls-type').val($opt.data('loan-type')).trigger('change');
+                // Bank change above has loaded that bank's types
+                const typeId = $opt.data('loan-type');
+                if ($type.find('option[value="' + typeId + '"]').length) {
+                    $type.val(typeId).trigger('change');
                 }
                 $wrap.find('.ls-amount').val(requestRemaining().toFixed(2));
                 $wrap.find('.ls-disbursement').val($opt.data('loan-date')).trigger('change');

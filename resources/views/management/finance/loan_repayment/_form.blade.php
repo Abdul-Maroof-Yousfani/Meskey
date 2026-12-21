@@ -17,10 +17,14 @@
                 <select name="loan_settlement_id" class="form-control lr-disbursement">
                     <option value="">Select Disbursement</option>
                     @foreach ($disbursements as $d)
+                        {{-- Same account the interest is posted to, see LoanLedgerService::markupAccountId() --}}
+                        @php $markup = $d->loanType?->markupAccountFor($d->master_bank_id); @endphp
                         <option value="{{ $d->id }}"
                             data-bank="{{ $d->bank->name ?? '-' }}"
                             data-bank-id="{{ $d->master_bank_id }}"
                             data-rv-account="{{ $d->receiptVoucher->account_id ?? '' }}"
+                            data-loan-type="{{ $d->loan_type_label }}"
+                            data-markup-account="{{ $markup ? $markup->name . ' (' . $markup->hierarchy_path . ')' : '' }}"
                             data-loan-amount="{{ $d->loan_amount }}"
                             data-rate="{{ (float) $d->markup_rate }}"
                             data-disbursement-date="{{ $d->disbursement_date->format('d-m-Y') }}"
@@ -91,6 +95,15 @@
             </div>
         </div>
 
+        {{-- Shown when interest is included --}}
+        <div class="col-md-12 lr-markup" style="display: none;">
+            <div class="form-group">
+                <label>Markup Account (Debit):</label>
+                <input type="text" class="form-control lr-markup-account" disabled>
+                <small class="text-danger lr-markup-error" style="display: none;"></small>
+            </div>
+        </div>
+
         {{-- Live split from the server --}}
         <div class="col-md-12 lr-summary" style="display: none;">
             <div class="card border mb-0">
@@ -153,7 +166,20 @@
         let timer = null;
         let lastCall = 0;
 
+        // Markup account of the disbursement's loan type
+        function showMarkupAccount() {
+            const $opt = $select.find('option:selected');
+            const account = $opt.attr('data-markup-account');
+
+            $wrap.find('.lr-markup').toggle(!!$select.val() && $wrap.find('.lr-interest').is(':checked'));
+            $wrap.find('.lr-markup-account').val(account || 'Not set');
+            $wrap.find('.lr-markup-error').toggle(!account).text(account ? '' :
+                'No markup account of ' + $opt.attr('data-bank') + ' is set on loan type "' + $opt.attr('data-loan-type') +
+                '". Set it in Loan > Setup > Loan Types.');
+        }
+
         function refresh() {
+            showMarkupAccount();
             const $opt = $select.find('option:selected');
             if (!$select.val()) {
                 $wrap.find('.lr-details, .lr-summary').hide();

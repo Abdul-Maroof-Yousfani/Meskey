@@ -59,6 +59,7 @@ class LoanRepaymentController extends Controller
             $data = $request->validated();
             $data['company_id'] = $request->company_id;
             $data['created_by'] = auth()->user()->id;
+            $ledger->ensureAccounts(LoanSettlement::findOrFail($data['loan_settlement_id']), $request->boolean('includes_interest'));
 
             $repayment = LoanRepayment::create($data);
             $repayment->disbursement->recalculateRepayments();
@@ -93,6 +94,7 @@ class LoanRepaymentController extends Controller
 
         DB::transaction(function () use ($repayment, $request, $ledger) {
             $oldDisbursementId = $repayment->loan_settlement_id;
+            $ledger->ensureAccounts(LoanSettlement::findOrFail($request->validated('loan_settlement_id')), $request->boolean('includes_interest'));
             $repayment->update($request->validated());
 
             $disbursement = $repayment->disbursement()->first();
@@ -114,6 +116,10 @@ class LoanRepaymentController extends Controller
 
         DB::transaction(function () use ($repayment, $ledger) {
             $disbursement = $repayment->disbursement;
+            // Remaining settlements are posted again below
+            if ($disbursement->repayments()->where('id', '!=', $repayment->id)->exists()) {
+                $ledger->ensureAccounts($disbursement, false);
+            }
             $ledger->reverseRepayment($repayment);
             $repayment->delete();
             // Later settlements get a new interest / principal split
@@ -172,7 +178,7 @@ class LoanRepaymentController extends Controller
     // Disbursements with RV created and something left to pay (plus the one being edited)
     private function disbursementOptions($companyId, ?LoanRepayment $current = null)
     {
-        return LoanSettlement::with('bank.activeBankAccounts', 'receiptVoucher', 'repayments')
+        return LoanSettlement::with('bank.activeBankAccounts', 'receiptVoucher', 'repayments', 'loanType.banks.markupAccount')
             ->where('company_id', $companyId)
             ->where(function ($q) use ($current) {
                 $q->whereHas('receiptVoucher');

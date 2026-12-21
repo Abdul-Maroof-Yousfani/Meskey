@@ -4,6 +4,7 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Models\Master\MasterBank;
 use App\Models\Master\Station;
 use App\Http\Requests\Master\AccountRequest;
 use App\Models\Master\Account\Account;
@@ -46,9 +47,15 @@ class AccountController extends Controller
     /**
      * Show the form for creating a new resource.
      */
-    public function create()
+    public function create(Request $request)
     {
-        return view('management.master.account.create', ['parentAccounts' => Account::where('is_operational', 'no')->get()]);
+        return view('management.master.account.create', [
+            'parentAccounts' => Account::where('is_operational', 'no')->get(),
+            'banks' => MasterBank::where('company_id', $request->company_id)
+                ->where('status', 'active')
+                ->orderBy('name')
+                ->get(),
+        ]);
     }
 
     /**
@@ -71,7 +78,7 @@ class AccountController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit($id)
+    public function edit(Request $request, $id)
     {
         $account = Account::findOrFail($id);
 
@@ -82,7 +89,17 @@ class AccountController extends Controller
             ], 422);
         }
 
-        return view('management.master.account.edit', ['account' => $account, 'parentAccounts' => Account::where('is_operational', 'no')->get()]);
+        return view('management.master.account.edit', [
+            'account' => $account,
+            'parentAccounts' => Account::where('is_operational', 'no')->get(),
+            // Keep the saved bank in the list even if it is now inactive
+            'banks' => MasterBank::where('company_id', $request->company_id)
+                ->where(function ($q) use ($account) {
+                    $q->where('status', 'active')->orWhere('id', $account->master_bank_id);
+                })
+                ->orderBy('name')
+                ->get(),
+        ]);
     }
 
     /**

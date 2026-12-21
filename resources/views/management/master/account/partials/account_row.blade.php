@@ -1,90 +1,69 @@
+{{-- One account row, then its sub accounts (hidden until the row is opened). $key is unique per row, the same account can show twice in search results. --}}
 @php
-    $indent = $level * 20;
+    $key = ($parentKey ?? 'coa') . '-' . $account->id;
+    $children = $account->children;
+    $hasChildren = $children->isNotEmpty();
 @endphp
 
-<tr class="{{$account->parent ? '' : 'parenthighlightrow'}}" date-level="{{ $level }}">
-    <td class="dashed-indent position-relative " data-indent-w="{{ $indent * 0.7 }}px">
-        <p class="m-0 {{$account->parent ? '' : 'font-weight-bold'}}" style="padding-left: {{ $indent }}px">
-            {{-- #{{ $account->unique_no }} --}}
-             #{{ $account->hierarchy_path }}
-            {{-- <br><small>
-                {{ $account->hierarchy_path }}
-            </small> --}}
-        </p>
-    </td>
-
+<tr class="coa-row coa-level-{{ min($level, 4) }} {{ $hasChildren ? 'has-child' : '' }}"
+    data-key="{{ $key }}" data-parent="{{ $parentKey ?? '' }}" @if ($level > 0) style="display:none" @endif>
     <td>
-        <p class="m-0 {{$account->parent ?? 'font-weight-bold'}}" style="padding-left: {{ $indent }}px">
-            {{ $account->name }}
+        <div class="coa-no" style="padding-left: {{ $level * 22 }}px">
+            @if ($hasChildren)
+                <span class="coa-caret"><i class="ft-chevron-right"></i></span>
+            @else
+                <span class="coa-caret coa-caret-empty"></span>
+            @endif
+            <span class="coa-path">#{{ $account->hierarchy_path }}</span>
+        </div>
+    </td>
+    <td>
+        <div style="padding-left: {{ $level * 22 }}px">
+            <div class="coa-name">{{ $account->name }}</div>
             @if ($account->description)
-                <br>
-                <small class="text-muted">{{ $account->description ?? 'No Description' }}</small>
+                <div class="coa-muted">{{ $account->description }}</div>
             @endif
-        </p>
-    </td>
-        <td>
-        <p class="m-0" style="">
-           
-            <small>{{ $account->parent?->name ?? 'N/A' }}</small>
-            @if($account->parent)
-             ( {{ $account->parent?->hierarchy_path }} )
+            @if ($hasChildren)
+                <div class="coa-count">{{ $children->count() }} Sub Account{{ $children->count() > 1 ? 's' : '' }}</div>
             @endif
-        </p>
+        </div>
     </td>
     <td>
-        <span class="badge badge-{{ $account->account_type == 'debit' ? 'primary' : 'success' }}">
-            {{ ucfirst($account->account_type) }}
-        </span>
-    </td>
-    <td>
-        <label class="badge text-uppercase m-0 {{ $account->status == 'active' ? 'badge-success' : 'badge-danger' }}">
-            {{ $account->status }}
-        </label>
-    </td>
-    <td>
-   
-        {!! dateFormatHtml($account->created_at) !!}
-
-    </td>
-    <td>
-        @if(!empty($account->table_name))
-            @php
-                $refLabel = $account->type_label ?? ucfirst($account->table_name);
-            @endphp
-            <span class="secondary text-muted p-1 text-center mr-2 position-relative d-inline-block"
-                style="cursor: not-allowed; opacity: 0.45;"
-                data-toggle="tooltip"
-                data-placement="top"
-                title="This account is linked to {{ $refLabel }} and cannot be edited.">
-                <i class="ft-edit font-medium-3"></i>
-            </span>
+        @if ($account->parent)
+            <div>{{ $account->parent->name }}</div>
+            <div class="coa-muted">#{{ $account->parent->hierarchy_path }}</div>
         @else
-            <a onclick="openModal(this,'{{ route('account.edit', $account->id) }}','Edit Account', false)"
-                class="info p-1 text-center mr-2 position-relative"
-                data-toggle="tooltip"
-                data-placement="top"
-                title="Edit Account">
-                <i class="ft-edit font-medium-3"></i>
-            </a>
+            <span class="text-muted">-</span>
         @endif
     </td>
+    <td>
+        <span class="coa-tag {{ $account->account_type == 'debit' ? 'debit' : 'credit' }}">{{ ucfirst($account->account_type) }}</span>
+    </td>
+    <td>
+        <span class="coa-pill {{ $account->status == 'active' ? 'active' : 'inactive' }}">{{ ucfirst($account->status) }}</span>
+    </td>
+    <td>{!! dateFormatHtml($account->created_at) !!}</td>
+    <td class="text-center">
+        <div class="coa-act">
+            @if (!empty($account->table_name))
+                <a class="locked" data-toggle="tooltip" data-placement="top"
+                    title="This account is linked to {{ $account->type_label ?? ucfirst($account->table_name) }} and cannot be edited.">
+                    <i class="ft-lock"></i>
+                </a>
+            @else
+                <a class="e" data-toggle="tooltip" data-placement="top" title="Edit Account"
+                    onclick="openModal(this,'{{ route('account.edit', $account->id) }}','Edit Account', false)">
+                    <i class="ft-edit-2"></i>
+                </a>
+            @endif
+        </div>
+    </td>
 </tr>
-<script>
-    document.querySelectorAll('.dashed-indent').forEach(el => {
-        const w = el.getAttribute('data-indent-w');
-        el.style.setProperty('--indent-width', w);
-    });
-</script>
 
-@foreach ($account->children as $child)
+@foreach ($children as $child)
     @include('management.master.account.partials.account_row', [
         'account' => $child,
         'level' => $level + 1,
+        'parentKey' => $key,
     ])
 @endforeach
-
-<style>
-.parentboldhead {
-    font-weight: 700;
-}
-</style>

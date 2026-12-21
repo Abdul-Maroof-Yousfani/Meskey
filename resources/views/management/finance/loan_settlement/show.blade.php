@@ -91,7 +91,7 @@
         </div>
     </div>
 @else
-    {{-- Create RV: Debit selected bank account, Credit bank's loan account --}}
+    {{-- Create RV: Debit selected bank account, Credit liability account of the loan type --}}
     <form action="{{ route('loan-disbursement.receipt-voucher', $settlement->id) }}" method="POST" id="ajaxSubmit" autocomplete="off">
         @csrf
         <input type="hidden" id="listRefresh" value="{{ route('get.loan-disbursement') }}" />
@@ -118,11 +118,22 @@
                                 </small>
                             @endif
                         </div>
+                        {{-- Same account the RV will credit, see LoanLedgerService::liabilityAccountId() --}}
+                        @php $liabilityAccount = $settlement->loanType?->liabilityAccountFor($settlement->master_bank_id); @endphp
+                        <div class="form-group mb-1">
+                            <label>Liability Account (Credit):</label>
+                            <input type="text" class="form-control" disabled
+                                value="{{ $liabilityAccount ? $liabilityAccount->name . ' (' . $liabilityAccount->hierarchy_path . ')' : 'Not set' }}">
+                            @if (!$liabilityAccount)
+                                <small class="text-danger d-block">
+                                    No liability account of {{ $settlement->bank->name ?? 'this bank' }} is set on loan type
+                                    "{{ $settlement->loan_type_label }}". Set it in Loan &gt; Setup &gt; Loan Types.
+                                </small>
+                            @endif
+                        </div>
                         <small class="text-muted d-block">
                             Amount: <strong>{{ number_format($settlement->loan_amount, 2) }}</strong> on
                             {{ $settlement->disbursement_date->format('d-m-Y') }}.
-                            Credit: {{ $settlement->bank->loanAccount->name ?? ($settlement->bank->name . ' - Loan') }}
-                            (Liabilities &gt; {{ \App\Models\Master\MasterBank::LOAN_HEAD_NAME }}).
                         </small>
                     </div>
                 </div>
