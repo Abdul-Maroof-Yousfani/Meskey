@@ -174,8 +174,11 @@ class DebitNoteController extends Controller
         // Get suppliers that have GRNs with bills
         $suppliers = Supplier::where('type', 'store_supplier')->select('id', 'name')->get();
 
+        // The GRN may have been soft deleted after the debit note was made
+        $supplierId = $debitNote->grn()->withTrashed()->value('supplier_id');
+
         // Get GRNs for the current supplier
-        $grns = PurchaseOrderReceiving::where('supplier_id', $debitNote->grn->supplier_id)
+        $grns = PurchaseOrderReceiving::where('supplier_id', $supplierId)
                                         ->select("id", "purchase_order_receiving_no")
                                         ->get();
         
@@ -210,7 +213,7 @@ class DebitNoteController extends Controller
             $debitNoteItem->original_qty = $billData ? $billData->qty : 0;
         }
 
-        return view("management.procurement.store.debit-note.edit", compact("debitNote", "grns", "bills", "suppliers"));
+        return view("management.procurement.store.debit-note.edit", compact("debitNote", "grns", "bills", "suppliers", "supplierId"));
     }
 
     public function get_grns($supplier_id) {

@@ -2474,6 +2474,11 @@ if (!function_exists('purchaseBillDistribution')) {
     function purchaseBillDistribution($purchase_bill_data_id)
     {
         $purchase_bill_data = PurchaseBillData::find($purchase_bill_data_id);
+
+        if (!$purchase_bill_data) {
+            return 0;
+        }
+
         $debit_note = DebitNoteData::where('purchase_bill_data_id', $purchase_bill_data_id)->sum('debit_note_quantity');
         $purchase_return = PurchaseReturnData::where('purchase_bill_data_id', $purchase_bill_data_id)->sum('quantity');
         return $purchase_bill_data->qty - $debit_note - $purchase_return;

@@ -11,7 +11,7 @@
                 <select class="form-control select2" name="supplier_id" id="supplier_id">
                     <option value="">Select Supplier</option>
                     @foreach ($suppliers as $supplier)
-                        <option value="{{ $supplier->id }}" {{ $debitNote->grn->supplier_id == $supplier->id ? 'selected' : '' }}>
+                        <option value="{{ $supplier->id }}" {{ $supplierId == $supplier->id ? 'selected' : '' }}>
                             {{ $supplier->name }}
                         </option>
                     @endforeach
