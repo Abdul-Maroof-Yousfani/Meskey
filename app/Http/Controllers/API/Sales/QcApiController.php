@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Validator;
 /** Tickets, ticket details, store and list for a QC step. Sales QC and Dispatch QC extend it. */
 abstract class QcApiController extends Controller
 {
-    use SalesApiAccess;
+    use SalesApiAccess, TicketOrders;
 
     /** Ticket data and saving go through the web controller, so both follow the same rules. */
     public function __construct(private Controller $web, string $permission, private string $label)
@@ -181,7 +181,7 @@ abstract class QcApiController extends Controller
 
     private function listRelations(): array
     {
-        return ['loadingProgramItem', 'attachments'];
+        return ['attachments', ...$this->orderRelations()];
     }
 
     private function formatQc(Model $qc): array
@@ -194,7 +194,7 @@ abstract class QcApiController extends Controller
             'customer' => $qc->customer,
             'commodity' => $qc->commodity,
             'so_qty' => (float) $qc->so_qty,
-            'do_qty' => (float) $qc->do_qty,
+            'do_qty' => $this->totalDoQty($qc->loadingProgramItem, $qc->do_qty),
             'factory' => $qc->factory,
             'gala' => $qc->gala,
             'qc_remarks' => $qc->qc_remarks,
@@ -205,6 +205,7 @@ abstract class QcApiController extends Controller
                 'url' => url($file->file_path),
             ]),
             'created_at' => $qc->created_at->format('Y-m-d H:i:s'),
+            'orders' => $this->formatOrders($qc->loadingProgramItem),
         ];
     }
 }
