@@ -399,6 +399,8 @@ class DeliveryChallanController extends Controller
             return response()->json(['error' => $e->getMessage()], 500);
         }
 
+        \App\Services\SaleNotificationService::sendDeliveryChallanNotification($delivery_challan);
+
         return response()->json([
             'success' => 'Delivery Challan has been created',
             'print_url' => route('sales.delivery-challan.gate-pass', $delivery_challan->id),
@@ -551,6 +553,9 @@ class DeliveryChallanController extends Controller
                 'message' => "This Delivery Challan has already been {$delivery_challan->am_approval_status}. Further updates are not allowed from any screen."
             ], 422);
         }
+
+        // Edited after a revert: approvers are told again
+        $wasReverted = \App\Services\ApprovalNotificationService::isReverted($delivery_challan);
 
         try {
             // dc_no can change on edit (date / location): its posted stock and ledger move with it
@@ -828,6 +833,10 @@ class DeliveryChallanController extends Controller
         } catch(\Exception $e) {
             DB::rollBack();
             return response()->json(['error' => $e->getMessage()], 500);
+        }
+
+        if ($wasReverted) {
+            \App\Services\SaleNotificationService::sendDeliveryChallanNotification($delivery_challan->fresh(), true);
         }
 
         return response()->json(["Delivery Challan has been created"]);

@@ -17,7 +17,25 @@ use App\Traits\HasApproval;
 
 class ReceiptVoucher extends Model
 {
-    use HasFactory, SoftDeletes, HasApproval;
+    use HasFactory, SoftDeletes;
+    use HasApproval {
+        approve as traitApprove;
+    }
+
+    /** Approve, then tell the next approver (or the creator, once fully approved). */
+    public function approve($comments = null)
+    {
+        $result = $this->traitApprove($comments);
+
+        if ($result) {
+            // Sent once the approval transaction commits (right away when there is none)
+            \Illuminate\Support\Facades\DB::afterCommit(function () {
+                \App\Services\FinanceNotificationService::sendReceiptVoucherApprovalStepNotification($this);
+            });
+        }
+
+        return $result;
+    }
 
     /**
      * Cached old audit snapshot of references.

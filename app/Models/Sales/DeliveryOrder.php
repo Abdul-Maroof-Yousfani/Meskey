@@ -12,7 +12,25 @@ use Illuminate\Database\Eloquent\Model;
 
 class DeliveryOrder extends Model
 {
-    use HasFactory, HasApproval, VisibleToSalesFamily;
+    use HasFactory, VisibleToSalesFamily;
+    use HasApproval {
+        approve as traitApprove;
+    }
+
+    /** Approve, then tell the next approver (or the creator, once fully approved). */
+    public function approve($comments = null)
+    {
+        $result = $this->traitApprove($comments);
+
+        if ($result) {
+            // Sent once the approval transaction commits (right away when there is none)
+            \Illuminate\Support\Facades\DB::afterCommit(function () {
+                \App\Services\SaleNotificationService::sendDeliveryOrderApprovalStepNotification($this);
+            });
+        }
+
+        return $result;
+    }
 
     protected $table = "delivery_order";
     protected $guarded = ["id", "created_at", "updated_at"];

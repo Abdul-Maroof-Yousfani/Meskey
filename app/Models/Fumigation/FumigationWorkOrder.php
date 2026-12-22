@@ -138,6 +138,12 @@ class FumigationWorkOrder extends Model
         return $this->belongsTo(User::class, 'exposure_approved_by');
     }
 
+    /** Items used are entered only for internal fumigation or own inventory. */
+    public function usesOwnItems(): bool
+    {
+        return $this->fumigation_by === 'internal' || $this->inventory_owner === 'own';
+    }
+
     /** Items used in the fumigation (filled on completion). */
     public function items()
     {

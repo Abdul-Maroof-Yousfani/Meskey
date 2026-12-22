@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Master\Account\Account;
 use App\Models\PaymentVoucher;
+use App\Models\ReceiptVoucher;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -213,6 +214,62 @@ class FinanceNotificationService
             Log::error('notifyPendingApprovalRoleForVoucher Error: ' . $e->getMessage());
             return false;
         }
+    }
+
+    /**
+     * Receipt Voucher created, or edited after a revert: tell every approver of the approval module.
+     */
+    public static function sendReceiptVoucherNotification(ReceiptVoucher $receiptVoucher, bool $resubmitted = false): void
+    {
+        ApprovalNotificationService::notifyAllApprovers($receiptVoucher, self::receiptVoucherDoc($receiptVoucher), $resubmitted);
+    }
+
+    /**
+     * After an approval on a Receipt Voucher: the next pending approver is told it is his turn;
+     * after the last approval, the user who created it (not for auto created RVs, e.g. loan disbursement).
+     */
+    public static function sendReceiptVoucherApprovalStepNotification(ReceiptVoucher $receiptVoucher): void
+    {
+        try {
+            $creator = self::isAutoCreatedReceiptVoucher($receiptVoucher) ? null : self::resolveReceiptVoucherCreator($receiptVoucher);
+
+            ApprovalNotificationService::notifyApprovalStep($receiptVoucher, self::receiptVoucherDoc($receiptVoucher), $creator);
+        } catch (\Throwable $e) {
+            Log::error('Receipt Voucher Approval Step Notification Error: ' . $e->getMessage());
+        }
+    }
+
+    private static function receiptVoucherDoc(ReceiptVoucher $receiptVoucher): array
+    {
+        $amount = (float) ($receiptVoucher->total_amount ?? 0);
+        $partyName = $receiptVoucher->customer?->name ?? $receiptVoucher->account?->name;
+
+        return [
+            'label' => 'Receipt Voucher',
+            'no' => $receiptVoucher->unique_no ?? ('RV#' . $receiptVoucher->id),
+            'details' => ($partyName ? ' for: <strong>' . e($partyName) . '</strong>' : '')
+                . ($amount > 0 ? ' • Amount: <strong>Rs. ' . number_format($amount, 2) . '</strong>' : ''),
+            'url' => route('receipt-voucher.index'),
+        ];
+    }
+
+    /** RV made by the system, not from the RV screens (loan disbursement). */
+    protected static function isAutoCreatedReceiptVoucher(ReceiptVoucher $receiptVoucher): bool
+    {
+        return \App\Models\Finance\LoanSettlement::where('receipt_voucher_id', $receiptVoucher->id)->exists();
+    }
+
+    /** User who created the RV, from its "created" audit log. */
+    protected static function resolveReceiptVoucherCreator(ReceiptVoucher $receiptVoucher): ?User
+    {
+        $userId = DB::table('audit_logs')
+            ->where('model_id', $receiptVoucher->id)
+            ->where('model_type', 'like', '%ReceiptVoucher%')
+            ->where('action', 'like', '%created%')
+            ->orderBy('id')
+            ->value('user_id');
+
+        return $userId ? User::find($userId) : null;
     }
 
     /**

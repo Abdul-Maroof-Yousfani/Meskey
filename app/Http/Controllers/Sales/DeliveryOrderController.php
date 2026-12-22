@@ -479,6 +479,8 @@ class DeliveryOrderController extends Controller
 
         }
 
+        \App\Services\SaleNotificationService::sendDeliveryOrderNotification($delivery_order);
+
         return response()->json(['success' => 'Delivery Order has been created']);
     }
 
@@ -1207,6 +1209,9 @@ class DeliveryOrderController extends Controller
             $withhold_rv_id = str_replace('rv_', '', $request->withhold_for_rv);
         }
 
+        // Edited after a revert: approvers are told again
+        $wasReverted = \App\Services\ApprovalNotificationService::isReverted($delivery_order);
+
         try {
             $delivery_order->update([
                 'customer_id' => $request->customer_id,
@@ -1406,6 +1411,10 @@ class DeliveryOrderController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json($e->getMessage(), 500);
+        }
+
+        if ($wasReverted) {
+            \App\Services\SaleNotificationService::sendDeliveryOrderNotification($delivery_order->fresh(), true);
         }
 
         return response()->json(['success' => 'Delivery Order has been updated']);

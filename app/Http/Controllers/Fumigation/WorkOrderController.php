@@ -119,8 +119,8 @@ class WorkOrderController extends Controller
             return response()->json(['catchError' => "Work order {$workOrder->work_order_no} is completed and cannot be edited."]);
         }
 
-        // Item rows left fully empty are ignored
-        $rows = collect($request->input('items', []))
+        // Item rows left fully empty are ignored; none for external + company inventory
+        $rows = collect($workOrder->usesOwnItems() ? $request->input('items', []) : [])
             ->filter(fn ($row) => filled($row['item_id'] ?? null) || filled($row['quantity'] ?? null))
             ->values();
         $request->merge(['items' => $rows->all()]);

@@ -119,6 +119,8 @@ class ReceiptVoucherController extends Controller
 
             DB::commit();
 
+            \App\Services\FinanceNotificationService::sendReceiptVoucherNotification($receipt_voucher);
+
             return response()->json([
                 'success' => 'Direct Receipt Voucher created successfully!',
                 'redirect' => route('receipt-voucher.index'),
@@ -494,6 +496,9 @@ class ReceiptVoucherController extends Controller
 
         $payload = $request->all();
 
+        // Edited after a revert: approvers are told again
+        $wasReverted = \App\Services\ApprovalNotificationService::isReverted($receiptVoucher);
+
         DB::beginTransaction();
         try {
             // Calculate items and totals
@@ -630,6 +635,10 @@ class ReceiptVoucherController extends Controller
         } catch (\Throwable $th) {
             DB::rollBack();
             return response()->json(['error' => $th->getMessage()], 500);
+        }
+
+        if ($wasReverted) {
+            \App\Services\FinanceNotificationService::sendReceiptVoucherNotification($receiptVoucher->fresh(), true);
         }
 
         return response()->json([
@@ -864,6 +873,8 @@ class ReceiptVoucherController extends Controller
             DB::rollBack();
             return response()->json(['error' => $th->getMessage()], 500);
         }
+
+        \App\Services\FinanceNotificationService::sendReceiptVoucherNotification($receiptVoucher);
 
         return response()->json([
             'success' => 'Receipt voucher created successfully!',
@@ -1114,6 +1125,9 @@ class ReceiptVoucherController extends Controller
             return response()->json(["message" => "Please select at least one Sale Order or Sales Invoice."], 422);
         }
 
+        // Edited after a revert: approvers are told again
+        $wasReverted = \App\Services\ApprovalNotificationService::isReverted($receiptVoucher);
+
         DB::beginTransaction();
         try {
             // RV advances are recreated below; DOs linked to them are moved to the new ones after the save
@@ -1343,6 +1357,10 @@ class ReceiptVoucherController extends Controller
         } catch (\Throwable $th) {
             DB::rollBack();
             return response()->json(["message" => $th->getMessage()], 500);
+        }
+
+        if ($wasReverted) {
+            \App\Services\FinanceNotificationService::sendReceiptVoucherNotification($receiptVoucher->fresh(), true);
         }
 
         return response()->json([

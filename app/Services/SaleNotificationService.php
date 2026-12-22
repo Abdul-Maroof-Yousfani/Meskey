@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\Sales\DeliveryChallan;
+use App\Models\Sales\DeliveryOrder;
 use App\Models\Sales\PaymentIntimation;
 use App\Models\Sales\SalesOrder;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
 class SaleNotificationService
@@ -14,7 +17,10 @@ class SaleNotificationService
      */
     public static function sendSaleOrderCreatedNotification(SalesOrder $salesOrder): void
     {
-        self::notifyStage1Approvers($salesOrder, 'created Sale Order:');
+        $stage1 = self::notifyStage1Approvers($salesOrder, 'created Sale Order:');
+
+        // Head Office: for info, their approval comes after Stage 1
+        self::notifyHeadOffice($salesOrder, 'created Sale Order:', ' (Head Office approval after Stage 1)', 'Sale Order Created', null, $stage1->pluck('id')->all());
     }
 
     /**
@@ -22,7 +28,10 @@ class SaleNotificationService
      */
     public static function sendSaleOrderResubmittedNotification(SalesOrder $salesOrder): void
     {
-        self::notifyStage1Approvers($salesOrder, 'edited and resubmitted Sale Order:', auth()->user());
+        $stage1 = self::notifyStage1Approvers($salesOrder, 'edited and resubmitted Sale Order:', auth()->user());
+
+        // Head Office: for info, their approval comes after Stage 1
+        self::notifyHeadOffice($salesOrder, 'edited and resubmitted Sale Order:', ' (Head Office approval after Stage 1)', 'Sale Order Resubmitted', auth()->user(), $stage1->pluck('id')->all());
     }
 
     /**
@@ -68,13 +77,13 @@ class SaleNotificationService
      * Parent, and siblings / children who can approve at the Sale Order's factory.
      * The parent gets it for every factory, since all the child's Sale Orders are on his list.
      */
-    private static function notifyStage1Approvers(SalesOrder $salesOrder, string $action, ?User $actor = null): void
+    private static function notifyStage1Approvers(SalesOrder $salesOrder, string $action, ?User $actor = null): Collection
     {
         try {
-            $creatorId = $salesOrder->created_by ?: auth()->id();
+            $creatorId = $salesOrder->created_by ?: auth()->user()?->id;
             $creator = $creatorId ? User::find($creatorId) : auth()->user();
             if (!$creator) {
-                return;
+                return collect();
             }
             $actor = $actor ?: $creator;
 
@@ -112,7 +121,7 @@ class SaleNotificationService
                 ->all();
 
             if (empty($candidateUserIds)) {
-                return;
+                return collect();
             }
 
             // 2. Resolve Sale Order's assigned factory / arrival locations
@@ -155,16 +164,143 @@ class SaleNotificationService
             });
 
             if ($recipients->isEmpty()) {
-                return;
+                return collect();
             }
 
             // 4. Build notification payload
             $message = self::soMessage($salesOrder, $actor->name ?? 'System', $action, ' (Pending Approval)');
 
             NotificationService::send($recipients, $message, 'Sale Order Approval Required', self::soUrl($salesOrder), $actor->id);
+
+            return $recipients->values();
         } catch (\Throwable $e) {
             Log::error('Sale Order Notification Error: ' . $e->getMessage());
+
+            return collect();
         }
+    }
+
+    /**
+     * Users with headoffice-saleorder-approval at the Sale Order's factory, except the actor and $excludeIds.
+     */
+    private static function notifyHeadOffice(SalesOrder $salesOrder, string $action, string $after, string $title, ?User $actor = null, array $excludeIds = []): void
+    {
+        try {
+            $actor = $actor ?: ($salesOrder->created_by ? User::find($salesOrder->created_by) : auth()->user());
+            $excludeIds[] = $actor?->id;
+            $excludeIds = array_map('intval', array_filter($excludeIds));
+
+            $salesOrder->loadMissing(['factories', 'customer']);
+            $soFactoryIds = array_values(array_unique(array_filter(array_merge(
+                [$salesOrder->arrival_location_id],
+                $salesOrder->factories ? $salesOrder->factories->pluck('arrival_location_id')->toArray() : []
+            ))));
+
+            $recipients = User::permission('headoffice-saleorder-approval')
+                ->where('status', 'active')
+                ->get()
+                ->filter(function ($user) use ($excludeIds, $soFactoryIds) {
+                    if (in_array((int) $user->id, $excludeIds, true)) {
+                        return false;
+                    }
+                    if (!empty($soFactoryIds)) {
+                        return !empty(array_intersect($soFactoryIds, SalesOrder::getUserFactoryLocationIds($user)));
+                    }
+
+                    return true;
+                });
+
+            if ($recipients->isEmpty()) {
+                return;
+            }
+
+            $message = self::soMessage($salesOrder, $actor?->name ?? 'System', $action, $after);
+
+            NotificationService::send($recipients, $message, $title, self::soUrl($salesOrder), $actor?->id);
+        } catch (\Throwable $e) {
+            Log::error('Sale Order Head Office Notification Error: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Delivery Order created, or edited after a revert: every approver who can see it.
+     */
+    public static function sendDeliveryOrderNotification(DeliveryOrder $deliveryOrder, bool $resubmitted = false): void
+    {
+        ApprovalNotificationService::notifyAllApprovers($deliveryOrder, self::deliveryOrderDoc($deliveryOrder), $resubmitted);
+    }
+
+    /**
+     * After an approval on a Delivery Order: the next approver, or the creator once fully approved.
+     */
+    public static function sendDeliveryOrderApprovalStepNotification(DeliveryOrder $deliveryOrder): void
+    {
+        try {
+            // Auto DOs (from a Payment on Kaanta SO): nobody to tell
+            $creator = !$deliveryOrder->is_auto_created_from_so && $deliveryOrder->created_by
+                ? User::find($deliveryOrder->created_by)
+                : null;
+
+            ApprovalNotificationService::notifyApprovalStep($deliveryOrder, self::deliveryOrderDoc($deliveryOrder), $creator);
+        } catch (\Throwable $e) {
+            Log::error('Delivery Order Approval Step Notification Error: ' . $e->getMessage());
+        }
+    }
+
+    private static function deliveryOrderDoc(DeliveryOrder $deliveryOrder): array
+    {
+        $customerName = $deliveryOrder->customer?->name;
+        $soNo = $deliveryOrder->salesOrder?->reference_no;
+
+        return [
+            'label' => 'Delivery Order',
+            'no' => $deliveryOrder->reference_no ?? ('DO#' . $deliveryOrder->id),
+            'details' => ($customerName ? ' for: <strong>' . e($customerName) . '</strong>' : '')
+                . ($soNo ? ' (SO: <strong>' . e($soNo) . '</strong>)' : ''),
+            'url' => route('sales.delivery-order.index'),
+            // Only approvers who can see it (DO's factory / family rules)
+            'filter' => fn (User $user) => $deliveryOrder->isVisibleToUser($user),
+        ];
+    }
+
+    /**
+     * Delivery Challan created, or edited after a revert: every approver who can see it.
+     */
+    public static function sendDeliveryChallanNotification(DeliveryChallan $deliveryChallan, bool $resubmitted = false): void
+    {
+        ApprovalNotificationService::notifyAllApprovers($deliveryChallan, self::deliveryChallanDoc($deliveryChallan), $resubmitted);
+    }
+
+    /**
+     * After an approval on a Delivery Challan: the next approver, or the creator once fully approved.
+     */
+    public static function sendDeliveryChallanApprovalStepNotification(DeliveryChallan $deliveryChallan): void
+    {
+        try {
+            // Edit overwrites created_by_id, so the audit log tells who really created it
+            $creator = ApprovalNotificationService::creatorFromAuditLog($deliveryChallan)
+                ?? ($deliveryChallan->created_by_id ? User::find($deliveryChallan->created_by_id) : null);
+
+            ApprovalNotificationService::notifyApprovalStep($deliveryChallan, self::deliveryChallanDoc($deliveryChallan), $creator);
+        } catch (\Throwable $e) {
+            Log::error('Delivery Challan Approval Step Notification Error: ' . $e->getMessage());
+        }
+    }
+
+    private static function deliveryChallanDoc(DeliveryChallan $deliveryChallan): array
+    {
+        $customerName = $deliveryChallan->customer?->name;
+        $doNos = $deliveryChallan->delivery_order()->pluck('reference_no')->filter()->implode(', ');
+
+        return [
+            'label' => 'Delivery Challan',
+            'no' => $deliveryChallan->dc_no ?? ('DC#' . $deliveryChallan->id),
+            'details' => ($customerName ? ' for: <strong>' . e($customerName) . '</strong>' : '')
+                . ($doNos ? ' (DO: <strong>' . e($doNos) . '</strong>)' : ''),
+            'url' => route('sales.delivery-challan.index'),
+            // Only approvers who can see it (DC's factory / family rules)
+            'filter' => fn (User $user) => $deliveryChallan->isVisibleToUser($user),
+        ];
     }
 
     private static function soUrl(SalesOrder $salesOrder): string
@@ -186,56 +322,7 @@ class SaleNotificationService
      */
     public static function sendSaleOrderHeadOfficeNotification(SalesOrder $salesOrder): void
     {
-        try {
-            $approver = auth()->user();
-            $approverId = $approver?->id ?? 1;
-
-            // 1. Fetch users with 'headoffice-saleorder-approval' permission
-            $usersWithPermission = User::permission('headoffice-saleorder-approval')
-                ->where('status', 'active')
-                ->get();
-
-            // Exclude the approver himself
-            $candidates = $usersWithPermission->filter(fn($u) => (int)$u->id !== (int)$approverId);
-
-            if ($candidates->isEmpty()) {
-                return;
-            }
-
-            // 2. Resolve Sale Order's assigned factories / arrival locations
-            $salesOrder->loadMissing(['factories', 'customer']);
-            $soFactoryIds = array_values(array_unique(array_filter(array_merge(
-                [$salesOrder->arrival_location_id],
-                $salesOrder->factories ? $salesOrder->factories->pluck('arrival_location_id')->toArray() : []
-            ))));
-
-            // 3. Filter candidates strictly by location match
-            $recipients = $candidates->filter(function ($user) use ($soFactoryIds) {
-                if (!empty($soFactoryIds)) {
-                    $userFactoryIds = SalesOrder::getUserFactoryLocationIds($user);
-                    return !empty(array_intersect($soFactoryIds, $userFactoryIds));
-                }
-
-                return true;
-            });
-
-            if ($recipients->isEmpty()) {
-                return;
-            }
-
-            // 4. Build notification payload
-            $userName = $approver?->name ?? 'User';
-            $soNo = $salesOrder->reference_no ?? ('SO#' . $salesOrder->id);
-            $customerName = $salesOrder->customer?->name;
-            $customerText = $customerName ? " for: <strong>{$customerName}</strong>" : "";
-            $targetUrl = route('sales.sale-order.index', ['view_id' => $salesOrder->id]);
-
-            $message = '<a href="' . $targetUrl . '" style="color: inherit; text-decoration: none;"><strong>' . $userName . '</strong> approved Stage 1 for Sale Order: <strong>' . $soNo . '</strong>' . $customerText . ' (Pending Head Office Approval)</a>';
-
-            NotificationService::send($recipients, $message, 'Sale Order Head Office Approval', $targetUrl, $approverId);
-        } catch (\Throwable $e) {
-            Log::error('Sale Order Head Office Notification Error: ' . $e->getMessage());
-        }
+        self::notifyHeadOffice($salesOrder, 'approved Stage 1 for Sale Order:', ' (Your Head Office Approval Required)', 'Sale Order Head Office Approval', auth()->user());
     }
 
     /**

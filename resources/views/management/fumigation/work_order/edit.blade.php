@@ -171,7 +171,8 @@
             </div>
         </div>
 
-        <h6 class="header-heading-sepration">Other Items Used</h6>
+        @if($workOrder->usesOwnItems())
+        <h6 class="header-heading-sepration">Items Used</h6>
         <div class="table-responsive">
             <table class="table table-bordered table-sm mb-2" id="woItemsTable">
                 <thead class="thead-light">
@@ -218,6 +219,7 @@
                 </button>
             </div>
         @endunless
+        @endif
     </div>
     </fieldset>
 
