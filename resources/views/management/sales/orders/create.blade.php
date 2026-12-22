@@ -115,7 +115,7 @@
                         <select name="customer_id" id="customer_id" class="form-control select2">
                             <option value="">Select Customer</option>
                             @foreach ($customers ?? [] as $customer)
-                                <option value="{{ $customer->id }}">{{ $customer->name }}</option>
+                                <option value="{{ $customer->id }}">{{ $customer->name }} - {{ $customer->owner_cnic_no }} - {{ $customer->owner_mobile_no }}</option>
                             @endforeach
                         </select>
                     </div>

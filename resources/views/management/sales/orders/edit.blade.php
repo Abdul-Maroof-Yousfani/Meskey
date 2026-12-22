@@ -168,7 +168,7 @@
                         <select @if(!$sale_order->inquiry_id) name="customer_id" @endif id="customer_id" class="form-control select2">
                             <option value="">Select Customer</option>
                             @foreach ($customers ?? [] as $customer)
-                                <option value="{{ $customer->id }}" @selected($customer->id == $sale_order->customer_id)>{{ $customer->name }}</option>
+                                <option value="{{ $customer->id }}" @selected($customer->id == $sale_order->customer_id)>{{ $customer->name }} - {{ $customer->owner_cnic_no }} - {{ $customer->owner_mobile_no }}</option>
                             @endforeach
                         </select>
                         <input type="hidden" @if($sale_order->inquiry_id) name="customer_id" @endif value="{{ $sale_order->customer_id }}" />

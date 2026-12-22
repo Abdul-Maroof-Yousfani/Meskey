@@ -178,7 +178,7 @@
                 <div class="col-md-3">
                     <div class="form-group">
                         <label class="form-label">Customer:</label>
-                        <input type="text" value="{{ get_customer_name($sale_order->customer_id) }}"
+                        <input type="text" value="{{ $sale_order->customer?->name }} - {{ $sale_order->customer?->owner_cnic_no }} - {{ $sale_order->customer?->owner_mobile_no }}"
                             class="form-control" readonly>
                     </div>
                 </div>
