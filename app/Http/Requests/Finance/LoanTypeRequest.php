@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Finance;
 
 use App\Models\Finance\LoanType;
+use App\Models\Finance\LoanTypeBank;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -13,6 +14,9 @@ class LoanTypeRequest extends FormRequest
     {
         return true;
     }
+
+    private ?LoanType $editedType = null;
+    private ?array $lockedBankIds = null;
 
     // Rows left fully blank are ignored; keys are kept so errors show on the right row
     protected function prepareForValidation(): void
@@ -50,12 +54,58 @@ class LoanTypeRequest extends FormRequest
         return Rule::forEach(function ($value, string $attribute) use ($headPath) {
             $bankId = $this->input(Str::beforeLast($attribute, '.') . '.master_bank_id');
 
+            // Locked rows are checked in withValidator(): they must keep their saved accounts
+            if (in_array((int) $bankId, $this->lockedBankIds(), true)) {
+                return ['nullable'];
+            }
+
             return ['nullable', Rule::exists('accounts', 'id')->where(fn ($q) => $q
                 ->where('hierarchy_path', 'like', $headPath . '-%')
                 ->where('master_bank_id', (int) $bankId)
                 ->where('is_operational', 'yes')
                 ->whereNull('deleted_at'))];
         });
+    }
+
+    // A bank with an active loan of this type must stay, with the same accounts
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            $rows = collect((array) $this->input('banks', []))->keyBy(fn ($row) => (int) ($row['master_bank_id'] ?? 0));
+            $submittedKeys = collect((array) $this->input('banks', []))->mapWithKeys(fn ($row, $key) => [(int) ($row['master_bank_id'] ?? 0) => $key]);
+
+            foreach ($this->lockedBankIds() as $bankId) {
+                /** @var LoanTypeBank $saved */
+                $saved = $this->editedType->banks->firstWhere('master_bank_id', $bankId);
+                $bankName = $saved?->masterBank?->name ?? 'This bank';
+                $row = $rows->get($bankId);
+
+                if (!$row) {
+                    $validator->errors()->add('banks_locked', $bankName . ' has an active loan of this type, so it cannot be removed.');
+                    continue;
+                }
+
+                foreach (['liability_account_id' => 'Liability', 'markup_account_id' => 'Markup'] as $field => $label) {
+                    if ((int) ($row[$field] ?? 0) !== (int) $saved?->{$field}) {
+                        $validator->errors()->add('banks.' . $submittedKeys[$bankId] . '.' . $field,
+                            $label . ' account of ' . $bankName . ' cannot be changed: it has an active loan of this type.');
+                    }
+                }
+            }
+        });
+    }
+
+    // Banks of the edited loan type with a loan that is not closed (none on create)
+    private function lockedBankIds(): array
+    {
+        if ($this->lockedBankIds === null) {
+            $this->editedType = $this->route('loan_type')
+                ? LoanType::with('banks.masterBank')->where('company_id', $this->input('company_id'))->find($this->route('loan_type'))
+                : null;
+            $this->lockedBankIds = $this->editedType ? $this->editedType->activeLoanBankIds() : [];
+        }
+
+        return $this->lockedBankIds;
     }
 
     public function messages(): array

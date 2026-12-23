@@ -124,6 +124,7 @@ class LoanTypeController extends Controller
                 ->get(),
             'liabilityAccounts' => $this->accountsUnder(LoanType::LIABILITY_HEAD_PATH, $saved->pluck('liability_account_id')->filter()),
             'markupAccounts' => $this->accountsUnder(LoanType::MARKUP_HEAD_PATH, $saved->pluck('markup_account_id')->filter()),
+            'lockedBankIds' => $loanType ? $loanType->activeLoanBankIds() : [],
         ];
     }
 

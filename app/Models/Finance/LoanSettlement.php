@@ -8,6 +8,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class LoanSettlement extends Model
 {
+    // Open loans maturing within these many days are highlighted in the list
+    public const DUE_SOON_DAYS = 7;
+
     protected $table = 'loan_settlements';
 
     protected $fillable = [
@@ -101,6 +104,28 @@ class LoanSettlement extends Model
         }
 
         return ['key' => 'closed', 'label' => 'Closed', 'badge' => 'success'];
+    }
+
+    /**
+     * Maturity highlight for lists: only open loans whose RV is made.
+     * Returns null, or ['class' => row class, 'text' => days note].
+     */
+    public function maturityAlert(array $status): ?array
+    {
+        if ($status['key'] !== 'open' || !$this->receiptVoucher) {
+            return null;
+        }
+
+        $daysLeft = (int) Carbon::today()->diffInDays($this->maturity_date->copy()->startOfDay(), false);
+
+        if ($daysLeft < 0) {
+            return ['class' => 'ld-overdue', 'text' => 'Overdue ' . abs($daysLeft) . ' day' . (abs($daysLeft) > 1 ? 's' : '')];
+        }
+        if ($daysLeft <= self::DUE_SOON_DAYS) {
+            return ['class' => 'ld-due-soon', 'text' => $daysLeft === 0 ? 'Matures today' : $daysLeft . ' day' . ($daysLeft > 1 ? 's' : '') . ' left'];
+        }
+
+        return null;
     }
 
     public function getLoanTypeLabelAttribute(): string

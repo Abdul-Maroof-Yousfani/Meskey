@@ -149,6 +149,18 @@ class LoanSettlementController extends Controller
         return response()->json(['success' => 'Receipt voucher ' . $rv->unique_no . ' created successfully.', 'data' => $rv], 201);
     }
 
+    // Payoff calculator: amount to close an open loan on a chosen date
+    public function payoff(Request $request, $id)
+    {
+        $settlement = LoanSettlement::with('bank', 'loanType', 'receiptVoucher', 'repayments')
+            ->where('company_id', $request->company_id)
+            ->findOrFail($id);
+
+        $schedule = $settlement->buildSchedule($settlement->repayments);
+
+        return view('management.finance.loan_settlement.payoff', compact('settlement', 'schedule'));
+    }
+
     public function edit(Request $request, $id)
     {
         $settlement = LoanSettlement::where('company_id', $request->company_id)->findOrFail($id);

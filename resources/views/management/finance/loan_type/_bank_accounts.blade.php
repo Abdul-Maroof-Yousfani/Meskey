@@ -1,5 +1,6 @@
 @php
     $bankRows = isset($loanType) ? $loanType->banks : collect();
+    $lockedBankIds = $lockedBankIds ?? [];
     $toOptions = fn($accounts) => $accounts->map(fn($a) => [
         'id' => $a->id,
         'bank' => $a->master_bank_id,
@@ -14,15 +15,24 @@
         </button>
     </div>
 
+    {{-- Shows the server error when a locked bank is missing --}}
+    <div class="form-group mb-0">
+        <input type="hidden" name="banks_locked" disabled />
+    </div>
+
     <div class="lt-banks">
         @foreach ($bankRows as $i => $row)
-            @include('management.finance.loan_type._bank_row', ['index' => $i, 'row' => $row])
+            @include('management.finance.loan_type._bank_row', [
+                'index' => $i,
+                'row' => $row,
+                'locked' => in_array((int) $row->master_bank_id, $lockedBankIds, true),
+            ])
         @endforeach
     </div>
 
     {{-- Template for new rows --}}
     <template class="lt-bank-template">
-        @include('management.finance.loan_type._bank_row', ['index' => '__INDEX__', 'row' => null])
+        @include('management.finance.loan_type._bank_row', ['index' => '__INDEX__', 'row' => null, 'locked' => false])
     </template>
 </div>
 

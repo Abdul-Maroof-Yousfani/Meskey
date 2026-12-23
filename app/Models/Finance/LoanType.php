@@ -50,6 +50,18 @@ class LoanType extends Model
         return $this->hasMany(LoanTypeBank::class, 'loan_type_id')->orderBy('id');
     }
 
+    // Banks with a loan of this type that is not closed yet: their row cannot be changed or removed
+    public function activeLoanBankIds(): array
+    {
+        return $this->disbursements()->with('repayments', 'loanType')->get()
+            ->filter(fn ($d) => $d->loanStatus($d->buildSchedule($d->repayments))['key'] !== 'closed')
+            ->pluck('master_bank_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     public function liabilityAccountFor($bankId): ?Account
     {
         return $this->accountFor($bankId, 'liabilityAccount');

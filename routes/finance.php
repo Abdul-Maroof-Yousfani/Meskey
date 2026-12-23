@@ -56,6 +56,7 @@ Route::post('get-loan-request', [\App\Http\Controllers\Finance\LoanRequestContro
 // Loan disbursements
 Route::resource('loan-disbursement', \App\Http\Controllers\Finance\LoanSettlementController::class);
 Route::post('loan-disbursement/{id}/receipt-voucher', [\App\Http\Controllers\Finance\LoanSettlementController::class, 'createReceiptVoucher'])->name('loan-disbursement.receipt-voucher');
+Route::get('loan-disbursement/{id}/payoff', [\App\Http\Controllers\Finance\LoanSettlementController::class, 'payoff'])->whereNumber('id')->name('loan-disbursement.payoff');
 Route::post('get-loan-disbursement', [\App\Http\Controllers\Finance\LoanSettlementController::class, 'getList'])->name('get.loan-disbursement');
 
 // Loan settlement payments (menu: Loan > Settlement)

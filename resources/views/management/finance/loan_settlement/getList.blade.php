@@ -17,6 +17,12 @@
     .ld-sub-table td{font-size:13px;padding:9px 14px;border-top:1px solid #f1f3f7;vertical-align:middle}
     .ld-sub-table tfoot td{font-weight:700;background:#f8fafc;border-top:1px solid #eef0f4}
     .ld-muted{font-size:11.5px;color:#94a3b8}
+    /* Maturity near / passed (open loans with RV) */
+    .ld-table tbody tr.ld-due-soon>td{background:#fff3cd}
+    .ld-table tbody tr.ld-overdue>td{background:#f8d7da}
+    .ld-due-note{display:block;font-size:11px;font-weight:700}
+    .ld-due-soon .ld-due-note{color:#856404}
+    .ld-overdue .ld-due-note{color:#721c24}
 </style>
 <table class="table m-0 ld-table">
     <thead>
@@ -45,8 +51,9 @@
                     $paidRows = $schedule['rows'];
                     // "Days after RV": from the RV date (disbursement date if no RV yet)
                     $rvDate = $row->receiptVoucher?->rv_date ?? $row->disbursement_date;
+                    $alert = $row->maturityAlert($status);
                 @endphp
-                <tr class="ld-row {{ count($paidRows) ? 'has-child' : '' }}" data-child="ld-child-{{ $row->id }}">
+                <tr class="ld-row {{ count($paidRows) ? 'has-child' : '' }} {{ $alert['class'] ?? '' }}" data-child="ld-child-{{ $row->id }}">
                     <td>{{ $settlements->firstItem() + $key }}</td>
                     <td>
                         {{ $row->loan_request_id ? '#' . $row->loan_request_id : '-' }}
@@ -58,7 +65,12 @@
                     <td>{{ $row->loan_type_short }}</td>
                     <td class="text-right">{{ number_format($row->loan_amount, 2) }}</td>
                     <td>{{ $row->disbursement_date->format('d-m-Y') }}</td>
-                    <td>{{ $row->maturity_date->format('d-m-Y') }}</td>
+                    <td>
+                        {{ $row->maturity_date->format('d-m-Y') }}
+                        @if ($alert)
+                            <span class="ld-due-note">{{ $alert['text'] }}</span>
+                        @endif
+                    </td>
                     <td class="text-right">{{ (float) $row->markup_rate }}</td>
                     <td class="text-right">{{ $row->days }}</td>
                     <td class="text-right">{{ number_format($row->interest_amount, 2) }}</td>
@@ -69,6 +81,12 @@
                             class="info p-1 text-center position-relative" style="cursor: pointer;">
                             <i class="ft-eye font-medium-3"></i>
                         </a>
+                        @if ($row->receiptVoucher && $status['key'] === 'open')
+                            <a onclick="openModal(this,'{{ route('loan-disbursement.payoff', $row->id) }}','Payoff Calculator')"
+                                class="info p-1 text-center position-relative" style="cursor: pointer;" title="Payoff Calculator">
+                                <i class="ft-percent font-medium-3"></i>
+                            </a>
+                        @endif
                         @if ($row->receiptVoucher)
                             {{-- RV already created: button disabled --}}
                             <button type="button" class="btn btn-sm btn-success py-0 px-1 mr-1" disabled
