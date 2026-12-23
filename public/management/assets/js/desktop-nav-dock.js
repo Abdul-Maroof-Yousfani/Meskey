@@ -1,6 +1,7 @@
 /* =====================================================================
    Desktop menu bar dock: right-click the menu bar to move it to the top / bottom /
-   left / right, or to lock / unlock it (no drag).
+   left / right, lock / unlock it, or minimize it into a black hole.
+   The hole can be dragged; dropped on the header it pulls the header in too.
    Saved per browser (localStorage). Only >= 1200px (theme keeps the menu horizontal there).
    CSS: mobile-ui.css section 28. Early class on page load: layouts/header.blade.php.
    Dropdown placement per side: desktop-nav.js (place / placeSub).
@@ -70,7 +71,8 @@
     function clamp01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
 
     // Slices of the bar along its long side; each slice travels from the lamp on a curve.
-    function slices(rect, lamp, n) {
+    function slices(rect, lamp, n, curl) {
+        curl = curl || 0.35;
         var horizontal = rect.width >= rect.height;
         var list = [], minD = Infinity, maxD = 0, i, u, c, d;
         for (i = 0; i < n; i++) {
@@ -91,7 +93,7 @@
             // curve control point: side-swept, like smoke from a spout
             var mx = (lamp.x + s.c.x) / 2, my = (lamp.y + s.c.y) / 2;
             var dx = s.c.x - lamp.x, dy = s.c.y - lamp.y;
-            s.k = { x: mx - dy * 0.35, y: my + dx * 0.35 };
+            s.k = { x: mx - dy * curl, y: my + dx * curl };
             s.half = half;
             s.axis = axis;
         }
@@ -122,26 +124,41 @@
         ctx.fill();
     }
 
-    function genieMove(from, to, el) {
-        if (!window.requestAnimationFrame) return;
-        if (genie) genie.stop();
-
+    // full-screen canvas with the bar colours
+    function makeCanvas() {
         var dpr = window.devicePixelRatio || 1;
         var W = window.innerWidth, H = window.innerHeight;
         var canvas = document.createElement('canvas');
         canvas.className = 'nd-genie';
         canvas.width = W * dpr;
         canvas.height = H * dpr;
+        var ctx = canvas.getContext && canvas.getContext('2d');
+        if (!ctx) return null;
         document.body.appendChild(canvas);
-        var ctx = canvas.getContext('2d');
-        if (!ctx) { canvas.remove(); return; }
         ctx.scale(dpr, dpr);
-
         var dark = document.body.classList.contains('layout-dark');
         var grad = ctx.createLinearGradient(0, 0, W, H);
-        grad.addColorStop(0, dark ? '#0f1c40' : '#233f88');
-        grad.addColorStop(0.5, dark ? '#152a5e' : '#27489a');
-        grad.addColorStop(1, dark ? '#1b3576' : '#2f5cc4');
+        var cs = document.body.classList.contains('nd-themed') ? getComputedStyle(document.body) : null;
+        var c1 = cs && cs.getPropertyValue('--nd-c1').trim();
+        if (c1) { // chosen bar colour
+            grad.addColorStop(0, c1);
+            grad.addColorStop(0.5, cs.getPropertyValue('--nd-c2').trim() || c1);
+            grad.addColorStop(1, cs.getPropertyValue('--nd-c3').trim() || c1);
+        } else {
+            grad.addColorStop(0, dark ? '#0f1c40' : '#233f88');
+            grad.addColorStop(0.5, dark ? '#152a5e' : '#27489a');
+            grad.addColorStop(1, dark ? '#1b3576' : '#2f5cc4');
+        }
+        return { canvas: canvas, ctx: ctx, grad: grad, dark: dark, W: W, H: H };
+    }
+
+    function genieMove(from, to, el) {
+        if (!window.requestAnimationFrame) return;
+        if (genie) genie.stop();
+
+        var cv = makeCanvas();
+        if (!cv) return;
+        var canvas = cv.canvas, ctx = cv.ctx, grad = cv.grad, dark = cv.dark, W = cv.W, H = cv.H;
 
         // the lamp: centre of the screen, a little low
         var lamp = { x: W / 2, y: H * 0.58 };
@@ -209,7 +226,8 @@
         if (DOCKS.indexOf(dock) < 0) dock = 'top';
         closeMenus();
         var b = bar();
-        var from = b && !REDUCED.matches ? rectOf(b) : null;
+        // minimized: just save the side, the bar comes out there on restore
+        var from = b && !REDUCED.matches && !isMinimized() ? rectOf(b) : null;
         var c = document.body.classList;
         c.remove('nd-bottom', 'nd-left', 'nd-right');
         if (dock !== 'top') c.add('nd-' + dock);
@@ -272,6 +290,305 @@
         store(KEY_LOCK, on ? '1' : null);
     }
 
+    // ---------- look: bar colour + text size (CSS: end of mobile-ui.css) ----------
+    var KEY_COLOR = 'meskey.navColor';
+    var KEY_SIZE = 'meskey.navSize';
+    var COLORS = {
+        blue: { label: 'Blue (default)', swatch: 'linear-gradient(135deg, #233f88, #2f5cc4)' },
+        indigo: { label: 'Indigo', swatch: 'linear-gradient(135deg, #312e81, #6366f1)' },
+        purple: { label: 'Purple', swatch: 'linear-gradient(135deg, #4c1d95, #9333ea)' },
+        teal: { label: 'Teal', swatch: 'linear-gradient(135deg, #134e4a, #0d9488)' },
+        green: { label: 'Green', swatch: 'linear-gradient(135deg, #14532d, #22a356)' },
+        crimson: { label: 'Red', swatch: 'linear-gradient(135deg, #7f1d1d, #e0453a)' },
+        orange: { label: 'Orange', swatch: 'linear-gradient(135deg, #9a3412, #ea7a1c)' },
+        slate: { label: 'Charcoal', swatch: 'linear-gradient(135deg, #111827, #374151)' }
+    };
+    var SIZES = {
+        sm: { label: 'Small text', preview: '11px' },
+        md: { label: 'Normal text (default)', preview: '13px' },
+        lg: { label: 'Large text', preview: '15px' },
+        xl: { label: 'Extra large text', preview: '17px' }
+    };
+
+    function getColor() {
+        for (var k in COLORS) if (document.body.classList.contains('nd-c-' + k)) return k;
+        return 'blue';
+    }
+    function getSize() {
+        for (var k in SIZES) if (document.body.classList.contains('nd-fs-' + k)) return k;
+        return 'md';
+    }
+
+    function applyColor(name) {
+        var c = document.body.classList;
+        for (var k in COLORS) c.remove('nd-c-' + k);
+        var on = !!COLORS[name] && name !== 'blue';
+        if (on) c.add('nd-c-' + name);
+        c.toggle('nd-themed', on);
+    }
+    function applySize(name) {
+        var c = document.body.classList;
+        for (var k in SIZES) c.remove('nd-fs-' + k);
+        if (SIZES[name] && name !== 'md') c.add('nd-fs-' + name);
+    }
+
+    function setColor(name) {
+        applyColor(name);
+        store(KEY_COLOR, name === 'blue' ? null : name);
+    }
+    function setSize(name) {
+        applySize(name);
+        store(KEY_SIZE, name === 'md' ? null : name);
+        measure(); // bar height changes
+        window.dispatchEvent(new CustomEvent('meskey:navdock', { detail: { dock: getDock() } }));
+    }
+
+    // ---------- minimize: the bar is pulled into a black hole; click the hole to bring it back ----------
+    var KEY_MIN = 'meskey.navMinimized';
+
+    function isMinimized() { return document.body.classList.contains('nd-minimized'); }
+
+    // header can be swallowed too: drag the hole onto it
+    var KEY_HEADER_GONE = 'meskey.navHeaderGone';
+    var KEY_HOLE_POS = 'meskey.navHolePos';
+    function isHeaderGone() { return document.body.classList.contains('nd-header-gone'); }
+
+    function ensureHole() {
+        var h = document.querySelector('body > .nd-hole');
+        if (h) return h;
+        h = document.createElement('button');
+        h.type = 'button';
+        h.className = 'nd-hole';
+        h.title = 'Click: open the menu bar. Drag: move (drop on the header to pull it in too)';
+        h.setAttribute('aria-label', 'Open the menu bar');
+        h.innerHTML = '<span class="nd-hole-glow"></span><span class="nd-hole-disk"><i></i></span>' +
+            '<span class="nd-hole-lens"></span><span class="nd-hole-core"></span>' +
+            '<span class="nd-hole-disk is-front"><i></i></span><span class="nd-hole-dust"></span>';
+        h.addEventListener('click', function (e) {
+            e.preventDefault();
+            if (dragMoved) { dragMoved = false; return; } // end of a drag, not a click
+            setMinimized(false);
+        });
+        h.addEventListener('pointerdown', holeDown);
+        document.body.appendChild(h);
+        placeHole(h);
+        return h;
+    }
+
+    // saved spot (centre, as a fraction of the screen); default: bottom-left corner
+    function placeHole(h) {
+        var v = (read(KEY_HOLE_POS) || '').split(',');
+        var fx = parseFloat(v[0]), fy = parseFloat(v[1]);
+        if (isNaN(fx) || isNaN(fy)) {
+            h.style.left = h.style.top = h.style.bottom = '';
+            return;
+        }
+        moveHole(h, fx * window.innerWidth, fy * window.innerHeight);
+    }
+
+    function moveHole(h, cx, cy) {
+        var r = (h.offsetWidth || 62) / 2, pad = 12;
+        cx = Math.max(r + pad, Math.min(window.innerWidth - r - pad, cx));
+        cy = Math.max(r + pad, Math.min(window.innerHeight - r - pad, cy));
+        h.style.left = (cx - r) + 'px';
+        h.style.top = (cy - r) + 'px';
+        h.style.bottom = 'auto';
+        return { x: cx, y: cy };
+    }
+
+    // ---------- drag the hole ----------
+    var drag = null, dragMoved = false;
+
+    function nearHeader(p) {
+        if (isHeaderGone()) return false;
+        var hd = header();
+        if (!hd) return false;
+        var r = hd.getBoundingClientRect();
+        return r.height > 0 && p.y < r.bottom + 46;
+    }
+
+    function holeDown(e) {
+        if (e.button !== 0 || !isMinimized()) return;
+        var h = e.currentTarget, r = h.getBoundingClientRect();
+        drag = { h: h, id: e.pointerId, sx: e.clientX, sy: e.clientY, dx: e.clientX - (r.left + r.width / 2), dy: e.clientY - (r.top + r.height / 2), on: false, p: null };
+        dragMoved = false;
+        try { h.setPointerCapture(e.pointerId); } catch (err) {}
+        h.addEventListener('pointermove', holeMove);
+        h.addEventListener('pointerup', holeUp);
+        h.addEventListener('pointercancel', holeUp);
+    }
+
+    function holeMove(e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        if (!drag.on) {
+            if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) < 6) return;
+            drag.on = true;
+            closeCtx();
+            drag.h.classList.add('is-dragging');
+        }
+        drag.p = moveHole(drag.h, e.clientX - drag.dx, e.clientY - drag.dy);
+        var hungry = nearHeader(drag.p);
+        drag.h.classList.toggle('is-hungry', hungry);
+        document.body.classList.toggle('nd-pull', hungry);
+        if (hungry) {
+            var root = document.documentElement.style;
+            root.setProperty('--nd-hole-x', Math.round(drag.p.x) + 'px');
+            // header leans towards the hole
+            root.setProperty('--nd-hole-skew', ((drag.p.x / window.innerWidth - 0.5) * -10).toFixed(1) + 'deg');
+        }
+    }
+
+    function holeUp(e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        var d = drag, h = d.h;
+        drag = null;
+        h.removeEventListener('pointermove', holeMove);
+        h.removeEventListener('pointerup', holeUp);
+        h.removeEventListener('pointercancel', holeUp);
+        try { h.releasePointerCapture(e.pointerId); } catch (err) {}
+        h.classList.remove('is-dragging', 'is-hungry');
+        document.body.classList.remove('nd-pull');
+        if (!d.on || !d.p) return;
+        dragMoved = true; // the click that follows is ignored
+        setTimeout(function () { dragMoved = false; }, 0);
+        store(KEY_HOLE_POS, (d.p.x / window.innerWidth).toFixed(4) + ',' + (d.p.y / window.innerHeight).toFixed(4));
+        if (e.type === 'pointerup' && nearHeader(d.p)) swallowHeader();
+    }
+
+    function headerFill(hd) {
+        var bg = getComputedStyle(hd).backgroundColor;
+        if (!bg || bg === 'transparent' || /rgba\(.*,\s*0\)$/.test(bg)) {
+            bg = document.body.classList.contains('layout-dark') ? '#1e1e2d' : '#ffffff';
+        }
+        return bg;
+    }
+
+    function swallowHeader() {
+        var hd = header(), h = ensureHole();
+        if (!hd || isHeaderGone()) return;
+        closeMenus();
+        var job = { rect: rectOf(hd), fill: headerFill(hd) };
+        document.body.classList.add('nd-header-gone');
+        store(KEY_HEADER_GONE, '1');
+        streamAnim([job], holeCenter(h), 'in', 600, function () {
+            h.classList.add('is-gulp');
+            setTimeout(function () { h.classList.remove('is-gulp'); }, 450);
+        });
+        measure();
+    }
+
+    // header only comes back out, the bar stays in the hole
+    function restoreHeader() {
+        var hd = header(), h = ensureHole();
+        if (!hd || !isHeaderGone()) return;
+        if (genie) genie.stop();
+        document.body.classList.remove('nd-header-gone');
+        store(KEY_HEADER_GONE, null);
+        measure();
+        if (REDUCED.matches) return;
+        hd.style.opacity = '0';
+        streamAnim([{ rect: rectOf(hd), fill: headerFill(hd) }], holeCenter(h), 'out', 600, function () {
+            hd.style.opacity = '';
+        });
+    }
+
+    function holeCenter(h) {
+        var r = h.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }
+
+    // stream(s) <-> point: dir 'in' = flows into the point, 'out' = comes out of it
+    // jobs: [{ rect, fill }] (fill empty = bar gradient)
+    function streamAnim(jobs, point, dir, duration, done) {
+        var finish = function () { if (done) done(); };
+        if (!window.requestAnimationFrame || REDUCED.matches) return finish();
+        if (genie) genie.stop();
+        var cv = makeCanvas();
+        if (!cv) return finish();
+
+        for (var j = 0; j < jobs.length; j++) jobs[j].list = slices(jobs[j].rect, point, 48, 0.6); // strong curl: spiral
+        var start = null, raf = 0, ended = false;
+
+        function step(ts) {
+            if (start === null) start = ts;
+            var q = Math.min(1, (ts - start) / duration);
+            cv.ctx.clearRect(0, 0, cv.W, cv.H);
+            cv.ctx.shadowColor = 'rgba(249, 115, 22, .4)';
+            cv.ctx.shadowBlur = 16;
+            for (var k = 0; k < jobs.length; k++) {
+                cv.ctx.fillStyle = jobs[k].fill || cv.grad;
+                drawStream(cv.ctx, jobs[k].list, point, dir === 'in' ? 1 - q : q);
+            }
+            if (q < 1) raf = requestAnimationFrame(step);
+            else stop();
+        }
+
+        function stop() {
+            if (ended) return;
+            ended = true;
+            cancelAnimationFrame(raf);
+            if (cv.canvas.parentNode) cv.canvas.parentNode.removeChild(cv.canvas);
+            genie = null;
+            finish();
+        }
+
+        genie = { stop: stop };
+        raf = requestAnimationFrame(step);
+    }
+
+    function setMinimized(on) {
+        on = !!on;
+        if (on === isMinimized()) return;
+        closeMenus();
+        closeCtx();
+        if (genie) genie.stop();
+        var b = bar(), h = ensureHole(), c = document.body.classList;
+
+        if (on) {
+            var from = b ? rectOf(b) : null;
+            c.add('nd-minimized');
+            store(KEY_MIN, '1');
+            h.classList.remove('is-leaving', 'is-gulp');
+            h.classList.add('is-arriving');
+            setTimeout(function () { h.classList.remove('is-arriving'); }, 500);
+            if (from) {
+                streamAnim([{ rect: from }], holeCenter(h), 'in', 650, function () {
+                    h.classList.add('is-gulp');
+                    setTimeout(function () { h.classList.remove('is-gulp'); }, 450);
+                });
+            }
+        } else {
+            var p = holeCenter(h), hd = header(), hadHeader = isHeaderGone();
+            c.remove('nd-minimized', 'nd-header-gone', 'nd-pull');
+            store(KEY_MIN, null);
+            store(KEY_HEADER_GONE, null);
+            measure();
+            h.classList.remove('is-arriving', 'is-gulp');
+            h.classList.add('is-leaving'); // hole stays while the bar (and header) come out
+            if (b && !REDUCED.matches) {
+                var shown = [b];
+                if (hadHeader && hd) shown.push(hd);
+                b.style.transition = 'none';
+                var jobs = [{ rect: rectOf(b) }];
+                if (hadHeader && hd) jobs.push({ rect: rectOf(hd), fill: headerFill(hd) });
+                void b.offsetWidth;
+                b.style.transition = '';
+                shown.forEach(function (el) { el.style.opacity = '0'; });
+                streamAnim(jobs, p, 'out', 650, function () {
+                    shown.forEach(function (el) {
+                        el.style.opacity = '';
+                        if (el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+                    });
+                    h.classList.remove('is-leaving');
+                });
+            } else {
+                h.classList.remove('is-leaving');
+            }
+        }
+        measure();
+        window.dispatchEvent(new CustomEvent('meskey:navdock', { detail: { dock: getDock() } }));
+    }
+
     // ---------- right-click menu ----------
     var ctx = null;
 
@@ -294,6 +611,63 @@
             opts.run();
         });
         return b;
+    }
+
+    function sepEl() {
+        var s = document.createElement('div');
+        s.className = 'nd-ctx-sep';
+        return s;
+    }
+    function labelEl(text) {
+        var l = document.createElement('div');
+        l.className = 'nd-ctx-label';
+        l.textContent = text;
+        return l;
+    }
+
+    // colour dots + text size buttons; the menu stays open so the user can try them
+    function styleSection(box) {
+        box.appendChild(labelEl('Colour'));
+        var sw = document.createElement('div');
+        sw.className = 'nd-ctx-swatches';
+        Object.keys(COLORS).forEach(function (k) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.title = COLORS[k].label;
+            b.setAttribute('aria-label', COLORS[k].label);
+            b.style.background = COLORS[k].swatch;
+            if (getColor() === k) b.classList.add('is-on');
+            b.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                setColor(k);
+                var all = sw.querySelectorAll('button');
+                for (var i = 0; i < all.length; i++) all[i].classList.toggle('is-on', all[i] === b);
+            });
+            sw.appendChild(b);
+        });
+        box.appendChild(sw);
+
+        box.appendChild(labelEl('Text size'));
+        var sz = document.createElement('div');
+        sz.className = 'nd-ctx-sizes';
+        Object.keys(SIZES).forEach(function (k) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = 'A';
+            b.title = SIZES[k].label;
+            b.style.fontSize = SIZES[k].preview;
+            if (getSize() === k) b.classList.add('is-on');
+            b.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                setSize(k);
+                var all = sz.querySelectorAll('button');
+                for (var i = 0; i < all.length; i++) all[i].classList.toggle('is-on', all[i] === b);
+            });
+            sz.appendChild(b);
+        });
+        box.appendChild(sz);
     }
 
     function openCtx(x, y) {
@@ -325,6 +699,21 @@
             }));
         });
 
+        ctx.appendChild(sepEl());
+        styleSection(ctx);
+
+        var sep2 = document.createElement('div');
+        sep2.className = 'nd-ctx-sep';
+        ctx.appendChild(sep2);
+
+        var minimized = isMinimized();
+        ctx.appendChild(item(minimized ? 'ft-maximize-2' : 'ft-minimize-2', minimized ? 'Restore the menu bar' : 'Minimize the menu bar', {
+            run: function () { setMinimized(!minimized); }
+        }));
+        if (minimized && isHeaderGone()) {
+            ctx.appendChild(item('ft-chevrons-down', 'Bring back the header only', { run: restoreHeader }));
+        }
+
         document.body.appendChild(ctx);
         // keep inside the screen
         var w = ctx.offsetWidth, h = ctx.offsetHeight;
@@ -334,7 +723,7 @@
 
     document.addEventListener('contextmenu', function (e) {
         if (!DESKTOP.matches || !e.target.closest) return;
-        if (!e.target.closest('body.horizontal-menu .header-navbar.navbar-horizontal')) return;
+        if (!e.target.closest('body.horizontal-menu .header-navbar.navbar-horizontal, .nd-hole')) return;
         // keep the browser menu on real links (open in new tab etc.)
         var a = e.target.closest('a[href]');
         if (a && !/^\s*(javascript:|#)/i.test(a.getAttribute('href') || '')) return;
@@ -349,7 +738,13 @@
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') closeCtx();
     });
-    window.addEventListener('resize', function () { closeCtx(); if (genie) genie.stop(); measure(); });
+    window.addEventListener('resize', function () {
+        closeCtx();
+        if (genie) genie.stop();
+        var h = document.querySelector('body > .nd-hole');
+        if (h && !drag) placeHole(h);
+        measure();
+    });
     window.addEventListener('scroll', closeCtx, { passive: true });
 
     // ---------- start ----------
@@ -360,7 +755,12 @@
         if (saved === 'bottom' || saved === 'left' || saved === 'right') c.add('nd-' + saved);
         c.toggle('nd-locked', read(KEY_LOCK) === '1');
         c.toggle('nd-collapsed', read(KEY_COLLAPSED) === '1');
+        c.toggle('nd-minimized', read(KEY_MIN) === '1');
+        c.toggle('nd-header-gone', read(KEY_MIN) === '1' && read(KEY_HEADER_GONE) === '1');
+        applyColor(read(KEY_COLOR) || 'blue');
+        applySize(read(KEY_SIZE) || 'md');
         ensureToggle();
+        ensureHole();
         measure();
     }
 
@@ -372,5 +772,5 @@
     if (DESKTOP.addEventListener) DESKTOP.addEventListener('change', onLayoutChange);
     else if (DESKTOP.addListener) DESKTOP.addListener(onLayoutChange);
 
-    window.meskeyNavDock = { get: getDock, set: setDock, lock: setLocked, isLocked: isLocked, collapse: setCollapsed };
+    window.meskeyNavDock = { get: getDock, set: setDock, lock: setLocked, isLocked: isLocked, collapse: setCollapsed, minimize: setMinimized };
 })();
