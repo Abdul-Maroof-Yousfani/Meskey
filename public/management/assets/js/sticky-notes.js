@@ -312,8 +312,11 @@
     }
 
     // ---------- stuck note ----------
+    var DEF_W = 280, DEF_H = 250;
     function noteSize(d) {
-        var w = d.width || 230, h = d.height || 210;
+        // 160 x 120 (the smallest size) was saved by mistake when a note was taken off the screen: use the default
+        var tiny = d.width === 160 && d.height === 120;
+        var w = (!tiny && d.width) || DEF_W, h = (!tiny && d.height) || DEF_H;
         return { w: Math.min(w, window.innerWidth - 24), h: Math.min(h, window.innerHeight - 24) };
     }
 
@@ -380,14 +383,18 @@
         // remember a size the user drags with the corner
         if (window.ResizeObserver) {
             var first = true;
-            new ResizeObserver(function () {
+            var ro = new ResizeObserver(function () {
                 if (first) { first = false; return; }
                 clearTimeout(e._rs);
                 e._rs = setTimeout(function () {
+                    // taken off / deleted: the size reads 0, it is not a user resize
+                    if (n.el !== e || !e.isConnected || e.classList.contains('is-leaving')) { ro.disconnect(); return; }
                     var w = Math.round(e.offsetWidth), h = Math.round(e.offsetHeight);
+                    if (!w || !h) return;
                     if (w !== d.width || h !== d.height) save(n.k, { width: clamp(w, 160, 640), height: clamp(h, 120, 640) });
                 }, 400);
-            }).observe(e);
+            });
+            ro.observe(e);
         }
 
         if (flyFrom) flyIn(e, flyFrom, function () { ta.focus(); });

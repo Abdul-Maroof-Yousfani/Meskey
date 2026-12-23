@@ -7128,8 +7128,7 @@ body.layout-dark .kyc-card .kyc-value.is-na {
     body.horizontal-menu.nd-left nav.header-navbar.navbar-fixed,
     body.horizontal-menu.nd-right nav.header-navbar.navbar-fixed { transition: padding .2s ease, left .2s ease, right .2s ease; }
 
-    /* hamburger: open / close the side bar (only in left / right).
-       3 lines; open bar = arrow pointing to where it closes, closed bar = plain lines */
+    /* open / close button of the side bar (only in left / right), sidebar-panel icon */
     .nd-toggle { display: none; }
     body.horizontal-menu.nd-left .navbar-horizontal .nd-toggle,
     body.horizontal-menu.nd-right .navbar-horizontal .nd-toggle {
@@ -7143,43 +7142,51 @@ body.layout-dark .kyc-card .kyc-value.is-na {
         margin: 4px 4px 12px;
         padding: 0;
         border: 0;
-        border-radius: 12px;
-        background: rgba(255, 255, 255, .12);
-        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), 0 4px 12px rgba(10, 20, 60, .18);
+        background: transparent;
+        box-shadow: none;
+        opacity: .85;
         cursor: pointer;
-        transition: background-color .2s, transform .15s, box-shadow .2s;
+        transition: opacity .2s, transform .15s;
     }
-    body.horizontal-menu.nd-right .navbar-horizontal .nd-toggle { align-self: flex-end; }
+    /* open: at the inner end of the bar (left dock -> right end, right dock -> left end); closed: centre */
+    body.horizontal-menu.nd-left .navbar-horizontal .nd-toggle { align-self: flex-end; }
+    body.horizontal-menu.nd-right .navbar-horizontal .nd-toggle { align-self: flex-start; }
     body.horizontal-menu.nd-collapsed .navbar-horizontal .nd-toggle { align-self: center; }
-    body.horizontal-menu .navbar-horizontal .nd-toggle:hover {
-        background: rgba(255, 255, 255, .22);
-        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28), 0 6px 16px rgba(10, 20, 60, .25);
-    }
+    body.horizontal-menu .navbar-horizontal .nd-toggle:hover { opacity: 1; }
     body.horizontal-menu .navbar-horizontal .nd-toggle:active { transform: scale(.92); }
     .nd-toggle:focus { outline: none; }
 
-    .nd-burger { position: relative; display: block; width: 18px; height: 14px; }
-    .nd-burger i {
-        position: absolute;
-        left: 0;
-        width: 100%;
-        height: 2px;
-        border-radius: 2px;
-        background: #fff;
-        transform-origin: left center;
-        transition: transform .3s cubic-bezier(.65, 0, .35, 1), width .3s cubic-bezier(.65, 0, .35, 1);
+    /* sidebar icon: rounded frame + side panel (panel on the docked side) */
+    .nd-burger {
+        position: relative;
+        display: block;
+        width: 20px;
+        height: 16px;
+        border: 1.8px solid #fff;
+        border-radius: 4px;
     }
-    .nd-burger i:nth-child(1) { top: 0; }
-    .nd-burger i:nth-child(2) { top: 6px; }
-    .nd-burger i:nth-child(3) { top: 12px; }
-
-    /* open, left side: arrow pointing left */
-    body.nd-left:not(.nd-collapsed) .nd-burger i:nth-child(1) { width: 10px; transform: translate(0, 6px) rotate(-42deg); }
-    body.nd-left:not(.nd-collapsed) .nd-burger i:nth-child(3) { width: 10px; transform: translate(0, -6px) rotate(42deg); }
-    /* open, right side: arrow pointing right */
-    body.nd-right .nd-burger i { left: auto; right: 0; transform-origin: right center; }
-    body.nd-right:not(.nd-collapsed) .nd-burger i:nth-child(1) { width: 10px; transform: translate(0, 6px) rotate(42deg); }
-    body.nd-right:not(.nd-collapsed) .nd-burger i:nth-child(3) { width: 10px; transform: translate(0, -6px) rotate(-42deg); }
+    .nd-burger i { display: none; }
+    .nd-burger i:nth-child(1) {
+        display: block;
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 6px;
+        border-right: 1.8px solid #fff;
+        border-radius: 2px 0 0 2px;
+        background: rgba(255, 255, 255, .45);
+        transition: width .3s cubic-bezier(.65, 0, .35, 1), background-color .3s;
+    }
+    body.nd-right .nd-burger i:nth-child(1) {
+        left: auto;
+        right: 0;
+        border-right: 0;
+        border-left: 1.8px solid #fff;
+        border-radius: 0 2px 2px 0;
+    }
+    /* closed: thin empty panel */
+    body.nd-collapsed .nd-burger i:nth-child(1) { width: 4px; background: transparent; }
 
     /* closed: icons only */
     body.horizontal-menu.nd-collapsed.nd-left .navbar-horizontal .main-menu-content > ul > li > .nav-link,
