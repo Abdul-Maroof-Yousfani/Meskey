@@ -351,6 +351,13 @@ Route::group(['middleware' => ['auth']], function () {
 
 
     Route::get('/generate-unique-no', [\App\Http\Controllers\Common\UniversalNumberController::class, 'generate']);
+
+    // Personal sticky notes (header button, notes can be stuck anywhere on the screen)
+    Route::prefix('sticky-notes')->name('sticky-notes.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\StickyNoteController::class, 'index'])->name('index');
+        // all changes (new / changed / deleted) together in one request
+        Route::post('/sync', [\App\Http\Controllers\StickyNoteController::class, 'sync'])->name('sync');
+    });
 });
 
 

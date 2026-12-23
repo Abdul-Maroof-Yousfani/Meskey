@@ -316,6 +316,12 @@
                             </script>
                         </li>
 
+                        {{-- Sticky notes: public/management/assets/js/sticky-notes.js --}}
+                        <li class="nav-item d-flex align-items-center mr-2">
+                            <a class="nav-link header-icon-btn sn-open-btn" href="javascript:;" id="stickyNotesBtn"
+                                title="Sticky notes" aria-label="Sticky notes"
+                                data-url="{{ url('sticky-notes') }}"><i class="ft-file-text"></i></a>
+                        </li>
                         <li class="nav-item d-flex align-items-center mr-2">
                             <input type="checkbox" class="d-none" id="color-switch-1"
                                 {{ Cookie::get('layout') === 'dark' ? 'checked' : '' }}>
