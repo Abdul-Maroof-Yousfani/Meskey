@@ -109,7 +109,7 @@
     class="horizontal-layout horizontal-menu horizontal-menu-padding 2-columns  navbar-sticky {{ Cookie::get('layout') === 'dark' ? 'layout-dark' : '' }}"
     data-open="hover" data-menu="horizontal-menu" data-col="2-columns">
     {{-- Saved menu bar side (desktop-nav-dock.js), set early so the page does not jump --}}
-    <script>(function(){try{var d=localStorage.getItem('meskey.navDock');if(d==='bottom'||d==='left'||d==='right')document.body.classList.add('nd-'+d);if(localStorage.getItem('meskey.navLocked')==='1')document.body.classList.add('nd-locked');}catch(e){}})();</script>
+    <script>(function(){try{var d=localStorage.getItem('meskey.navDock');if(d==='bottom'||d==='left'||d==='right')document.body.classList.add('nd-'+d);if(localStorage.getItem('meskey.navLocked')==='1')document.body.classList.add('nd-locked');if(localStorage.getItem('meskey.navCollapsed')==='1')document.body.classList.add('nd-collapsed');}catch(e){}})();</script>
     {{-- Full-screen lock loader (theme switch, notifications) --}}
     {{-- "show" se shuru: page load hone tak loader dikhe, window load par JS isy hata deta hai --}}
     <div id="appLockLoader" class="app-lock-loader show" role="status" aria-live="polite" aria-hidden="false">
