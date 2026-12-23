@@ -12,6 +12,15 @@
     var GAP = 6;      // menu item aur dropdown ke beech
     var EDGE = 8;     // screen ke kinare se kam se kam faasla
 
+    // Menu bar side (desktop-nav-dock.js): top / bottom / left / right
+    function dock() {
+        var c = document.body.classList;
+        if (c.contains('nd-bottom')) return 'bottom';
+        if (c.contains('nd-left')) return 'left';
+        if (c.contains('nd-right')) return 'right';
+        return 'top';
+    }
+
     function place(li) {
         if (!li) return;
         var menu = null;
@@ -22,12 +31,38 @@
 
         var r = li.getBoundingClientRect();
         var width = menu.offsetWidth || 240;
+        var side = dock();
+
+        // side bar: dropdown next to the item, kept inside the screen height
+        if (side === 'left' || side === 'right') {
+            var sl = side === 'left' ? r.right + GAP : r.left - GAP - width;
+            sl = Math.max(EDGE, Math.min(sl, window.innerWidth - width - EDGE));
+            var avail = window.innerHeight - EDGE * 2;
+            var sh = Math.min(menu.scrollHeight || 0, avail);
+            var st = r.top;
+            if (st + sh > window.innerHeight - EDGE) st = window.innerHeight - EDGE - sh;
+            st = Math.max(EDGE, st);
+            menu.style.top = st + 'px';
+            menu.style.left = sl + 'px';
+            menu.style.maxHeight = avail + 'px';
+            return;
+        }
+
         var left = r.left;
         if (left + width > window.innerWidth - EDGE) {
             left = window.innerWidth - width - EDGE;
         }
         // item scroll ho kar aadha baayen chhupa ho to dropdown screen se bahar na jaye
         left = Math.max(EDGE, left);
+        // bottom bar: dropdown opens upwards
+        if (side === 'bottom') {
+            var maxUp = Math.max(160, r.top - GAP - EDGE);
+            var hUp = Math.min(menu.scrollHeight || 0, maxUp);
+            menu.style.top = Math.max(EDGE, r.top - GAP - hUp) + 'px';
+            menu.style.left = left + 'px';
+            menu.style.maxHeight = maxUp + 'px';
+            return;
+        }
         var top = r.bottom + GAP;
         menu.style.top = top + 'px';
         menu.style.left = left + 'px';
@@ -49,7 +84,8 @@
         var r = li.getBoundingClientRect();
         var w = menu.offsetWidth || 240;
         var left = r.right + 4;
-        var openLeft = left + w > window.innerWidth - EDGE;
+        // right side bar: open to the left first (else it covers the bar)
+        var openLeft = dock() === 'right' ? (r.left - w - 4 >= EDGE) : (left + w > window.innerWidth - EDGE);
         if (openLeft) left = Math.max(EDGE, r.left - w - 4);
         li.classList.toggle('openLeft', openLeft);
 
@@ -421,7 +457,14 @@
             }
             // active menu scroll me chhupa ho to nazar me le aao (sirf desktop bar)
             var ul = nav;
-            if (!mobile && ul.scrollWidth > ul.clientWidth) {
+            var vertical = dock() === 'left' || dock() === 'right';
+            if (!mobile && vertical) {
+                if (ul.scrollHeight > ul.clientHeight) {
+                    var offY = top.getBoundingClientRect().top - ul.getBoundingClientRect().top + ul.scrollTop -
+                        (ul.clientHeight - top.offsetHeight) / 2;
+                    ul.scrollTop = Math.max(0, offY);
+                }
+            } else if (!mobile && ul.scrollWidth > ul.clientWidth) {
                 var off = top.offsetLeft - (ul.clientWidth - top.offsetWidth) / 2;
                 ul.scrollLeft = Math.max(0, off);
             }
@@ -459,6 +502,12 @@
     }
     if (DESKTOP.addEventListener) DESKTOP.addEventListener('change', onLayoutChange);
     else if (DESKTOP.addListener) DESKTOP.addListener(onLayoutChange);
+    // menu bar moved to another side (desktop-nav-dock.js)
+    window.addEventListener('meskey:navdock', function () {
+        unpinAll();
+        scheduleArrows();
+        setTimeout(markActive, 50);
+    });
     // theme mobile side nav load par banata hai -> us ke baad bhi
     setTimeout(markActive, 900);
 })();
