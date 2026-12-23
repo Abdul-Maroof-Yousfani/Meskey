@@ -251,7 +251,7 @@
             var t = document.createElement('button');
             t.type = 'button';
             t.className = 'nd-toggle';
-            t.innerHTML = '<i class="ft-menu"></i>';
+            t.innerHTML = '<span class="nd-burger" aria-hidden="true"><i></i><i></i><i></i></span>';
             t.addEventListener('click', function (e) {
                 e.preventDefault();
                 e.stopPropagation();
