@@ -93,7 +93,7 @@
                      (neeche ka script), is liye form ka apna submit band. Desktop layout same. --}}
                 <form id="filterForm" class="form dashboard-filter-form" onsubmit="return false;">
                 <div class="dashboard-filters">
-                    <div class="filter-group {{ canAccess('sales-stats') ? '' : 'd-none' }}">
+                    <div class="filter-group {{ count($modules) > 1 ? '' : 'd-none' }}">
                         <label>SELECT MODULE</label>
                         <select id="module_select" class="filter-input">
                             @foreach ($modules as $moduleKey => $moduleLabel)
@@ -109,7 +109,7 @@
                         <label>TO DATE</label>
                         <input type="date" id="to_date" class="filter-input" value="{{ $toDate }}">
                     </div>
-                    <div class="filter-group">
+                    <div class="filter-group {{ $module === 'finance' ? 'd-none' : '' }}">
                         <label>LOCATION</label>
                         <select name="location_id" id="location_id" class="filter-input select2">
                             <option value="">All</option>
@@ -692,6 +692,11 @@
             @elseif (in_array($module, ['sales', 'sales_trucks']))
             @canAccess('sales-stats')
                 @include('management.dashboard.sales')
+            @endcanAccess
+
+            @elseif ($module === 'finance')
+            @canAccess('finance-stats')
+                @include('management.dashboard.finance')
             @endcanAccess
 
             @else

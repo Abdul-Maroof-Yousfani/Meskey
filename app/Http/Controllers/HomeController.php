@@ -825,6 +825,7 @@ class HomeController extends Controller
             'arrival' => canAccess('arrival-stats') ? 'Arrival' : null,
             'sales' => canAccess('sales-stats') ? 'Sales' : null,
             'sales_trucks' => canAccess('sales-stats') ? 'Dispatch' : null,
+            'finance' => canAccess('finance-stats') ? 'Finance' : null,
         ]);
         $module = $request->get('module');
         if (!is_string($module) || !isset($modules[$module])) {
@@ -858,7 +859,12 @@ class HomeController extends Controller
             $salesBoxes = $salesService->boxes($salesGroups);
         }
 
-        return view('management.dashboard.index', compact('data', 'module', 'modules', 'fromDate', 'toDate', 'companylocations', 'location_id', 'purchasers', 'arrivallocations', 'salesBoxes'));
+        // Loan figures only for users who can see the Loans section
+        $financeLoans = $module === 'finance' && canAccess('finance-stats-loan')
+            ? app(\App\Services\Finance\LoanDashboardService::class)->getData($request->company_id)
+            : null;
+
+        return view('management.dashboard.index', compact('data', 'module', 'modules', 'fromDate', 'toDate', 'companylocations', 'location_id', 'purchasers', 'arrivallocations', 'salesBoxes', 'financeLoans'));
     }
 
     public function getCitiesByState(Request $request)
