@@ -138,17 +138,10 @@
         ctx.scale(dpr, dpr);
         var dark = document.body.classList.contains('layout-dark');
         var grad = ctx.createLinearGradient(0, 0, W, H);
-        var cs = document.body.classList.contains('nd-themed') ? getComputedStyle(document.body) : null;
-        var c1 = cs && cs.getPropertyValue('--nd-c1').trim();
-        if (c1) { // chosen bar colour
-            grad.addColorStop(0, c1);
-            grad.addColorStop(0.5, cs.getPropertyValue('--nd-c2').trim() || c1);
-            grad.addColorStop(1, cs.getPropertyValue('--nd-c3').trim() || c1);
-        } else {
-            grad.addColorStop(0, dark ? '#0f1c40' : '#233f88');
-            grad.addColorStop(0.5, dark ? '#152a5e' : '#27489a');
-            grad.addColorStop(1, dark ? '#1b3576' : '#2f5cc4');
-        }
+        var tint = function (c) { return window.meskeyTheme ? window.meskeyTheme.map(c) : c; }; // chosen theme colour
+        grad.addColorStop(0, tint(dark ? '#0f1c40' : '#233f88'));
+        grad.addColorStop(0.5, tint(dark ? '#152a5e' : '#27489a'));
+        grad.addColorStop(1, tint(dark ? '#1b3576' : '#2f5cc4'));
         return { canvas: canvas, ctx: ctx, grad: grad, dark: dark, W: W, H: H };
     }
 
@@ -290,55 +283,25 @@
         store(KEY_LOCK, on ? '1' : null);
     }
 
-    // ---------- look: bar colour + text size (CSS: end of mobile-ui.css) ----------
-    var KEY_COLOR = 'meskey.navColor';
-    var KEY_SIZE = 'meskey.navSize';
-    var COLORS = {
-        blue: { label: 'Blue (default)', swatch: 'linear-gradient(135deg, #233f88, #2f5cc4)' },
-        indigo: { label: 'Indigo', swatch: 'linear-gradient(135deg, #312e81, #6366f1)' },
-        purple: { label: 'Purple', swatch: 'linear-gradient(135deg, #4c1d95, #9333ea)' },
-        teal: { label: 'Teal', swatch: 'linear-gradient(135deg, #134e4a, #0d9488)' },
-        green: { label: 'Green', swatch: 'linear-gradient(135deg, #14532d, #22a356)' },
-        crimson: { label: 'Red', swatch: 'linear-gradient(135deg, #7f1d1d, #e0453a)' },
-        orange: { label: 'Orange', swatch: 'linear-gradient(135deg, #9a3412, #ea7a1c)' },
-        slate: { label: 'Charcoal', swatch: 'linear-gradient(135deg, #111827, #374151)' }
+    // ---------- look: whole-app colour + text size (engine: theme-tint.js) ----------
+    var SWATCH = {
+        blue: 'linear-gradient(135deg, #233f88, #2f5cc4)',
+        indigo: 'linear-gradient(135deg, #312e81, #6366f1)',
+        purple: 'linear-gradient(135deg, #4c1d95, #9333ea)',
+        pink: 'linear-gradient(135deg, #831843, #db2777)',
+        crimson: 'linear-gradient(135deg, #7f1d1d, #e0453a)',
+        orange: 'linear-gradient(135deg, #9a3412, #ea7a1c)',
+        green: 'linear-gradient(135deg, #14532d, #22a356)',
+        teal: 'linear-gradient(135deg, #134e4a, #0d9488)',
+        slate: 'linear-gradient(135deg, #111827, #4b5563)'
     };
-    var SIZES = {
-        sm: { label: 'Small text', preview: '11px' },
-        md: { label: 'Normal text (default)', preview: '13px' },
-        lg: { label: 'Large text', preview: '15px' },
-        xl: { label: 'Extra large text', preview: '17px' }
-    };
+    var PREVIEW = { sm: '11px', md: '13px', lg: '15px', xl: '17px' };
+    function theme() { return window.meskeyTheme || null; }
 
-    function getColor() {
-        for (var k in COLORS) if (document.body.classList.contains('nd-c-' + k)) return k;
-        return 'blue';
-    }
-    function getSize() {
-        for (var k in SIZES) if (document.body.classList.contains('nd-fs-' + k)) return k;
-        return 'md';
-    }
-
-    function applyColor(name) {
-        var c = document.body.classList;
-        for (var k in COLORS) c.remove('nd-c-' + k);
-        var on = !!COLORS[name] && name !== 'blue';
-        if (on) c.add('nd-c-' + name);
-        c.toggle('nd-themed', on);
-    }
-    function applySize(name) {
-        var c = document.body.classList;
-        for (var k in SIZES) c.remove('nd-fs-' + k);
-        if (SIZES[name] && name !== 'md') c.add('nd-fs-' + name);
-    }
-
-    function setColor(name) {
-        applyColor(name);
-        store(KEY_COLOR, name === 'blue' ? null : name);
-    }
+    function setColor(name) { if (theme()) theme().setColor(name); }
     function setSize(name) {
-        applySize(name);
-        store(KEY_SIZE, name === 'md' ? null : name);
+        if (!theme()) return;
+        theme().setSize(name);
         measure(); // bar height changes
         window.dispatchEvent(new CustomEvent('meskey:navdock', { detail: { dock: getDock() } }));
     }
@@ -627,16 +590,18 @@
 
     // colour dots + text size buttons; the menu stays open so the user can try them
     function styleSection(box) {
-        box.appendChild(labelEl('Colour'));
+        var t = theme();
+        if (!t) return;
+        box.appendChild(labelEl('Theme colour'));
         var sw = document.createElement('div');
         sw.className = 'nd-ctx-swatches';
-        Object.keys(COLORS).forEach(function (k) {
+        Object.keys(t.colors).forEach(function (k) {
             var b = document.createElement('button');
             b.type = 'button';
-            b.title = COLORS[k].label;
-            b.setAttribute('aria-label', COLORS[k].label);
-            b.style.background = COLORS[k].swatch;
-            if (getColor() === k) b.classList.add('is-on');
+            b.title = t.colors[k].label;
+            b.setAttribute('aria-label', t.colors[k].label);
+            b.style.background = SWATCH[k] || t.colors[k].hex;
+            if (t.getColor() === k) b.classList.add('is-on');
             b.addEventListener('click', function (e) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -648,16 +613,16 @@
         });
         box.appendChild(sw);
 
-        box.appendChild(labelEl('Text size'));
+        box.appendChild(labelEl('Text size (whole app)'));
         var sz = document.createElement('div');
         sz.className = 'nd-ctx-sizes';
-        Object.keys(SIZES).forEach(function (k) {
+        Object.keys(t.sizes).forEach(function (k) {
             var b = document.createElement('button');
             b.type = 'button';
             b.textContent = 'A';
-            b.title = SIZES[k].label;
-            b.style.fontSize = SIZES[k].preview;
-            if (getSize() === k) b.classList.add('is-on');
+            b.title = t.sizes[k].label;
+            b.style.fontSize = PREVIEW[k] || '13px';
+            if (t.getSize() === k) b.classList.add('is-on');
             b.addEventListener('click', function (e) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -757,8 +722,6 @@
         c.toggle('nd-collapsed', read(KEY_COLLAPSED) === '1');
         c.toggle('nd-minimized', read(KEY_MIN) === '1');
         c.toggle('nd-header-gone', read(KEY_MIN) === '1' && read(KEY_HEADER_GONE) === '1');
-        applyColor(read(KEY_COLOR) || 'blue');
-        applySize(read(KEY_SIZE) || 'md');
         ensureToggle();
         ensureHole();
         measure();

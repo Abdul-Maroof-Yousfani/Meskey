@@ -7423,63 +7423,9 @@ body.layout-dark .kyc-card .kyc-value.is-na {
     }
 }
 
-/* Menu bar look (right-click the bar): colour + text size. JS: desktop-nav-dock.js */
+/* Theme colour + text size picker in the menu bar right-click menu. Engine: theme-tint.js */
 .nd-ctx-swatches, .nd-ctx-sizes { display: none; }
 @media (min-width: 1200px) {
-    /* colour sets: c1 / c2 / c3 = gradient, ink = active text */
-    body.nd-c-indigo { --nd-c1: #312e81; --nd-c2: #4338ca; --nd-c3: #6366f1; --nd-ink: #3730a3; }
-    body.nd-c-purple { --nd-c1: #4c1d95; --nd-c2: #6d28d9; --nd-c3: #9333ea; --nd-ink: #5b21b6; }
-    body.nd-c-teal { --nd-c1: #134e4a; --nd-c2: #0f766e; --nd-c3: #0d9488; --nd-ink: #115e59; }
-    body.nd-c-green { --nd-c1: #14532d; --nd-c2: #15803d; --nd-c3: #22a356; --nd-ink: #166534; }
-    body.nd-c-crimson { --nd-c1: #7f1d1d; --nd-c2: #b91c1c; --nd-c3: #e0453a; --nd-ink: #991b1b; }
-    body.nd-c-orange { --nd-c1: #9a3412; --nd-c2: #c2410c; --nd-c3: #ea7a1c; --nd-ink: #9a3412; }
-    body.nd-c-slate { --nd-c1: #111827; --nd-c2: #1f2937; --nd-c3: #374151; --nd-ink: #1f2937; }
-    body.layout-dark.nd-themed { --nd-c3: var(--nd-c2); } /* calmer in dark mode */
-
-    html body.horizontal-menu.nd-themed .header-navbar.navbar-horizontal {
-        background: linear-gradient(90deg, var(--nd-c1) 0%, var(--nd-c2) 50%, var(--nd-c3) 100%) !important;
-        box-shadow: 0 6px 18px rgba(0, 0, 0, .22) !important;
-    }
-    html body.horizontal-menu.nd-themed.nd-left .header-navbar.navbar-horizontal,
-    html body.horizontal-menu.nd-themed.nd-right .header-navbar.navbar-horizontal {
-        background: linear-gradient(180deg, var(--nd-c1) 0%, var(--nd-c2) 50%, var(--nd-c3) 100%) !important;
-    }
-    html body.horizontal-menu.nd-themed .navbar-horizontal .main-menu-content.has-nav-scroll::before {
-        background: linear-gradient(90deg, var(--nd-c1) 35%, transparent);
-    }
-    html body.horizontal-menu.nd-themed .navbar-horizontal .main-menu-content.has-nav-scroll::after {
-        background: linear-gradient(270deg, var(--nd-c3) 35%, transparent);
-    }
-    html body.horizontal-menu.nd-themed .navbar-horizontal .main-menu-content > ul > li.active > .nav-link,
-    html body.horizontal-menu.nd-themed .navbar-horizontal .main-menu-content > ul > li.active:hover > .nav-link {
-        color: var(--nd-ink) !important;
-        background: #fff;
-    }
-    html body.horizontal-menu.nd-themed .navbar-horizontal .main-menu-content > ul > li.active > .nav-link > i,
-    html body.horizontal-menu.nd-themed .navbar-horizontal .main-menu-content > ul > li.active > .nav-link::after {
-        color: var(--nd-ink);
-    }
-    html body.horizontal-menu.nd-themed .navbar-horizontal .main-menu-content > ul > li.active > .nav-link > i {
-        background: rgba(0, 0, 0, .07);
-    }
-
-    /* text size */
-    html body.horizontal-menu.nd-fs-sm .navbar-horizontal .main-menu-content > ul > li > .nav-link { font-size: 12.5px; }
-    html body.horizontal-menu.nd-fs-sm .navbar-horizontal .main-menu-content > ul > li > .nav-link > i {
-        width: 26px; height: 26px; font-size: 13px !important;
-    }
-    html body.horizontal-menu.nd-fs-sm .navbar-horizontal .dropdown .dropdown-menu .dropdown-item { font-size: 12px; }
-    html body.horizontal-menu.nd-fs-lg .navbar-horizontal .main-menu-content > ul > li > .nav-link { font-size: 15px; }
-    html body.horizontal-menu.nd-fs-lg .navbar-horizontal .main-menu-content > ul > li > .nav-link > i {
-        width: 34px; height: 34px; font-size: 17px !important;
-    }
-    html body.horizontal-menu.nd-fs-lg .navbar-horizontal .dropdown .dropdown-menu .dropdown-item { font-size: 14.5px; }
-    html body.horizontal-menu.nd-fs-xl .navbar-horizontal .main-menu-content > ul > li > .nav-link { font-size: 16.5px; }
-    html body.horizontal-menu.nd-fs-xl .navbar-horizontal .main-menu-content > ul > li > .nav-link > i {
-        width: 38px; height: 38px; font-size: 19px !important;
-    }
-    html body.horizontal-menu.nd-fs-xl .navbar-horizontal .dropdown .dropdown-menu .dropdown-item { font-size: 15.5px; }
-
     /* right-click menu: colour dots + size buttons */
     .nd-ctx .nd-ctx-swatches { display: flex; flex-wrap: wrap; gap: 7px; padding: 6px 10px 8px; }
     .nd-ctx .nd-ctx-swatches button {
