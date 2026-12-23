@@ -1215,6 +1215,66 @@ body.layout-dark .header-navbar .header-icon-btn:hover {
 }
 body.layout-dark .header-navbar .header-icon-btn .notification { border-color: #2a2a2e; }
 
+/* ===== Header button tooltips (li.hdr-tip[data-tip]) =====
+   On the li: the buttons already use their own ::before / ::after. Hover devices and keyboard focus only. */
+.hdr-tip { position: relative; }
+.hdr-tip::after,
+.hdr-tip::before {
+    position: absolute;
+    left: 50%;
+    z-index: 1060;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, -4px);
+    transition: opacity .15s ease, transform .15s ease, visibility .15s;
+}
+.hdr-tip::after {
+    content: attr(data-tip);
+    top: calc(100% + 9px);
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: #1f2d4d;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: .2px;
+    white-space: nowrap;
+    box-shadow: 0 6px 16px rgba(20, 30, 70, .22);
+}
+/* arrow */
+.hdr-tip::before {
+    content: '';
+    top: calc(100% + 4px);
+    border: 5px solid transparent;
+    border-top-width: 0;
+    border-bottom-color: #1f2d4d;
+}
+@media (hover: hover) {
+    .hdr-tip:hover::after,
+    .hdr-tip:hover::before {
+        opacity: 1;
+        visibility: visible;
+        transform: translate(-50%, 0);
+        transition-delay: .25s;
+    }
+}
+/* Keyboard focus only: a mouse click must not leave the tooltip showing */
+.hdr-tip:has(:focus-visible)::after,
+.hdr-tip:has(:focus-visible)::before {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+}
+/* Text for the current mode */
+body.layout-dark .hdr-tip[data-tip-dark]::after { content: attr(data-tip-dark); }
+/* No tooltip over an open dropdown (notifications) */
+.hdr-tip:has(.dropdown-menu.show)::after,
+.hdr-tip:has(.dropdown-menu.show)::before { display: none; }
+body.layout-dark .hdr-tip::after { background: #e8ecf7; color: #1f2d4d; box-shadow: 0 6px 16px rgba(0, 0, 0, .45); }
+body.layout-dark .hdr-tip::before { border-bottom-color: #e8ecf7; }
+
 /* back button sirf mobile full-screen me */
 .profile-menu .pm-back { display: none; }
 

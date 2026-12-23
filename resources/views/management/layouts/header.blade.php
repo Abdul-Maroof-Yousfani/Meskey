@@ -317,25 +317,27 @@
                         </li>
 
                         {{-- Sticky notes: public/management/assets/js/sticky-notes.js --}}
-                        <li class="nav-item d-flex align-items-center mr-2">
+                        {{-- hdr-tip: styled tooltip from data-tip (mobile-ui.css) --}}
+                        <li class="nav-item d-flex align-items-center mr-2 hdr-tip" data-tip="Sticky notes">
                             <a class="nav-link header-icon-btn sn-open-btn" href="javascript:;" id="stickyNotesBtn"
-                                title="Sticky notes" aria-label="Sticky notes"
+                                aria-label="Sticky notes"
                                 data-url="{{ url('sticky-notes') }}"><i class="ft-file-text"></i></a>
                         </li>
-                        <li class="nav-item d-flex align-items-center mr-2">
+                        <li class="nav-item d-flex align-items-center mr-2 hdr-tip" data-tip="Switch to dark mode"
+                            data-tip-dark="Switch to light mode">
                             <input type="checkbox" class="d-none" id="color-switch-1"
                                 {{ Cookie::get('layout') === 'dark' ? 'checked' : '' }}>
                             <label class="theme-toggle-btn color-mode-switch" for="color-switch-1"
-                                title="Dark / Light mode">
+                                aria-label="Dark / Light mode">
                                 <i class="ft-moon icon-moon"></i>
                                 <i class="ft-sun icon-sun"></i>
                             </label>
                         </li>
 
                         @if (getCurrentCompany())
-                            <li class="nav-item mr-2 position-relative d-flex align-items-center"><a
+                            <li class="nav-item mr-2 position-relative d-flex align-items-center hdr-tip" data-tip="Notifications"><a
                                     class="nav-link dropdown-toggle dropdown-notification header-icon-btn"
-                                    id="dropdownBasic1" href="javascript:;" title="Notifications"><i
+                                    id="dropdownBasic1" href="javascript:;" aria-label="Notifications"><i
                                         class="ft-bell"></i><span
                                         class="notification badge badge-pill badge-danger" id="notification-badge-count" style="display: none;">0</span></a>
                                 <ul
