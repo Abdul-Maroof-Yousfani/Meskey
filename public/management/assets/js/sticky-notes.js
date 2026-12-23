@@ -188,6 +188,18 @@
         inflight = req;
     }
 
+    // Ctrl+S / Cmd+S inside a note or the notes panel: save now (not the browser "Save page")
+    document.addEventListener('keydown', function (e) {
+        if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.key || '').toLowerCase() !== 's') return;
+        var t = e.target && e.target.closest ? e.target.closest('.sn-note, .sn-panel') : null;
+        if (!t) return;
+        e.preventDefault();
+        var k = t.getAttribute('data-k');
+        if (!hasWork()) { if (k) setStatus(k, 'Saved'); return; }
+        if (inflight) inflight.then(function () { sync(false); });
+        else sync(false);
+    }, true);
+
     // leaving the page or the tab: send what is left right away
     window.addEventListener('pagehide', function () { sync(true); });
     document.addEventListener('visibilitychange', function () {
@@ -342,7 +354,7 @@
                 '<button type="button" class="sn-act sn-unpin" title="Take off the screen (keeps it in your notes)"><i class="ft-minus"></i></button>' +
                 '<button type="button" class="sn-act sn-del" title="Delete note"><i class="ft-trash-2"></i></button>' +
             '</div>' +
-            '<textarea class="sn-body" placeholder="Write a note..." spellcheck="false"></textarea>' +
+            '<textarea class="sn-body" placeholder="Write a note... (Ctrl+S to save)" spellcheck="false"></textarea>' +
             '<span class="sn-curl" aria-hidden="true"></span>';
         var ta = e.querySelector('.sn-body');
         ta.value = d.body || '';
@@ -580,7 +592,7 @@
                 '<button type="button" class="sn-new"><i class="ft-plus"></i> New note</button>' +
             '</div>' +
             '<div class="sn-list"><div class="sn-empty"><span class="sn-spin"></span></div></div>' +
-            '<div class="sn-foot">Drag a note by its top bar to stick it anywhere. Notes are saved to your account.</div>';
+            '<div class="sn-foot">Drag a note by its top bar to stick it anywhere. Saves by itself; Ctrl+S saves right away.</div>';
         document.body.appendChild(panel);
         var b = btn();
         if (b) b.classList.add('is-open');
