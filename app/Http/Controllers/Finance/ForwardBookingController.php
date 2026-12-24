@@ -346,7 +346,7 @@ class ForwardBookingController extends Controller
             'booking_date' => ['required', 'date'],
             'currency' => ['required', Rule::in($booking ? array_merge($currencyCodes, [$booking->currency]) : $currencyCodes)],
             'amount' => ['required', 'numeric', 'gt:0'],
-            'option_date' => ['required', 'date', 'after_or_equal:booking_date'],
+            'option_date' => ['required', 'date'],
             'expiry_date' => ['required', 'date', 'after_or_equal:option_date'],
             'rate' => ['required', 'numeric', 'gt:0'],
             'remarks' => ['nullable', 'string', 'max:500'],

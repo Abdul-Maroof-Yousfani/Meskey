@@ -121,16 +121,12 @@
     (function () {
         var $currency = $('#fb-booking-currency');
 
-        // Booking date <= option date <= expiry date
+        // Back dates allowed; only option date <= expiry date
         function syncDateLimits() {
-            var bookingDate = $('#fb-booking-date').val();
-            var optionDate = $('#fb-option-date').val();
-
-            $('#fb-option-date').attr('min', bookingDate || null);
-            $('#fb-expiry-date').attr('min', optionDate || bookingDate || null);
+            $('#fb-expiry-date').attr('min', $('#fb-option-date').val() || null);
         }
 
-        $('#fb-booking-date, #fb-option-date').on('change', syncDateLimits);
+        $('#fb-option-date').on('change', syncDateLimits);
         syncDateLimits();
 
         // Booking no. is date-wise (FB-m-d-Y-000001); only generated while creating.
