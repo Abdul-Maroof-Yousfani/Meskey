@@ -26,9 +26,9 @@ class InsuranceCompanyRequest extends FormRequest
             ] : ['exclude'],
             'expense_account_id' => [
                 'required',
-                // Only accounts under the insurance expense head
+                // Only child accounts under the insurance expense head, not the head itself
                 Rule::exists('accounts', 'id')->where('company_id', $companyId)
-                    ->where(fn ($q) => $q->where('hierarchy_path', $head)->orWhere('hierarchy_path', 'like', $head . '-%')),
+                    ->where('hierarchy_path', 'like', $head . '-%'),
             ],
         ];
     }

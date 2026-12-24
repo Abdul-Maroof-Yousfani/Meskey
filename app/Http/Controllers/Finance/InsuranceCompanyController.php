@@ -130,13 +130,12 @@ class InsuranceCompanyController extends Controller
             ->findOrFail($id);
     }
 
-    // Active accounts under the insurance expense head (plus the saved one on edit)
+    // Active child accounts under the insurance expense head, not the head itself (plus the saved one on edit)
     private function accountOptions($companyId, $includeId = null)
     {
         return Account::where('company_id', $companyId)
             ->where(fn ($q) => $q->where(fn ($aq) => $aq->where('status', 'active')
-                    ->where(fn ($pq) => $pq->where('hierarchy_path', InsurancePolicy::EXPENSE_HEAD_PATH)
-                        ->orWhere('hierarchy_path', 'like', InsurancePolicy::EXPENSE_HEAD_PATH . '-%')))
+                    ->where('hierarchy_path', 'like', InsurancePolicy::EXPENSE_HEAD_PATH . '-%'))
                 ->orWhere('id', $includeId ?? 0))
             ->orderBy('name')
             ->get(['id', 'name', 'unique_no', 'hierarchy_path']);
