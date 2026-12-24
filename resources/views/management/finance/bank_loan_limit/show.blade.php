@@ -20,6 +20,7 @@
             <thead>
                 <tr>
                     <th>#</th>
+                    <th>Insured Asset</th>
                     <th>Security</th>
                     <th class="text-right">Value</th>
                     <th>Attachment</th>
@@ -29,6 +30,18 @@
                 @forelse ($limit->securities as $i => $sec)
                     <tr>
                         <td>{{ $i + 1 }}</td>
+                        <td>
+                            @if ($sec->asset)
+                                {{ $sec->asset->asset_code }} - {{ $sec->asset->name }}
+                                @if ($sec->asset->activeCover->isEmpty())
+                                    <span class="badge badge-danger">Not insured</span>
+                                @else
+                                    <br><small class="text-muted">Policy # {{ $sec->asset->activeCover->pluck('policy.policy_no')->implode(', ') }}</small>
+                                @endif
+                            @else
+                                -
+                            @endif
+                        </td>
                         <td>{{ $sec->description }}</td>
                         <td class="text-right">{{ number_format($sec->value, 2) }}</td>
                         <td>
@@ -40,12 +53,12 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="4" class="text-center text-muted">No securities</td></tr>
+                    <tr><td colspan="5" class="text-center text-muted">No securities</td></tr>
                 @endforelse
             </tbody>
             <tfoot>
                 <tr>
-                    <th colspan="2">Total</th>
+                    <th colspan="3">Total</th>
                     <th class="text-right">{{ number_format($limit->securities->sum('value'), 2) }}</th>
                     <th></th>
                 </tr>

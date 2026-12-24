@@ -817,6 +817,64 @@
                         </ul>
                     </li>
                     @endcanAccess
+                    @canAccess('finance-insurance')
+                    <li class="dropdown dropdown-submenu" data-menu="dropdown-submenu"><a
+                            class="dropdown-item d-flex align-items-center dropdown-toggle" href="javascript:;"
+                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                data-i18n="Insurance">Insurance</span></a>
+                        <ul class="dropdown-menu">
+                            <li class="dropdown dropdown-submenu" data-menu="dropdown-submenu"><a
+                                    class="dropdown-item d-flex align-items-center dropdown-toggle" href="javascript:;"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i><span
+                                        data-i18n="Setup">Setup</span></a>
+                                <ul class="dropdown-menu">
+                                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                            href="{{ route('insurance-type.index') }}"
+                                            onclick="loadPageContent('{{ route('insurance-type.index') }}')"
+                                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                            <span data-i18n="Insurance Types">Insurance Types</span>
+                                        </a>
+                                    </li>
+                                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                            href="{{ route('insurance-company.index') }}"
+                                            onclick="loadPageContent('{{ route('insurance-company.index') }}')"
+                                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                            <span data-i18n="Insurance Companies">Insurance Companies</span>
+                                        </a>
+                                    </li>
+                                    <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                            href="{{ route('insurance-asset.index') }}"
+                                            onclick="loadPageContent('{{ route('insurance-asset.index') }}')"
+                                            data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                            <span data-i18n="Asset Setup">Asset Setup</span>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </li>
+                            <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('insurance-request.index') }}"
+                                    onclick="loadPageContent('{{ route('insurance-request.index') }}')"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Requests">Requests</span>
+                                </a>
+                            </li>
+                            <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('insurance-policy.index') }}"
+                                    onclick="loadPageContent('{{ route('insurance-policy.index') }}')"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Policies">Policies</span>
+                                </a>
+                            </li>
+                            <li data-menu=""><a class="dropdown-item d-flex align-items-center"
+                                    href="{{ route('insurance-claim.index') }}"
+                                    onclick="loadPageContent('{{ route('insurance-claim.index') }}')"
+                                    data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>
+                                    <span data-i18n="Claims">Claims</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+                    @endcanAccess
                     {{-- <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('menu.index') }}" onclick="loadPageContent('{{ route('menu.index') }}')"
                             data-toggle="dropdown"><i class="ft-arrow-right submenu-icon"></i>

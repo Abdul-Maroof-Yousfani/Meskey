@@ -10,6 +10,7 @@ class BankLoanLimitSecurity extends Model
 
     protected $fillable = [
         'bank_loan_limit_id',
+        'insurance_asset_id',
         'description',
         'value',
         'attachment',
@@ -23,6 +24,11 @@ class BankLoanLimitSecurity extends Model
     public function limit()
     {
         return $this->belongsTo(BankLoanLimit::class, 'bank_loan_limit_id');
+    }
+
+    public function asset()
+    {
+        return $this->belongsTo(InsuranceAsset::class, 'insurance_asset_id');
     }
 
     public function getAttachmentUrlAttribute(): ?string

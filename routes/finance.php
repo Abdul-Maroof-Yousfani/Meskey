@@ -72,6 +72,25 @@ Route::post('loan-document/{disbursement}', [\App\Http\Controllers\Finance\LoanD
 Route::post('loan-document/{disbursement}/close', [\App\Http\Controllers\Finance\LoanDocumentController::class, 'close'])->whereNumber('disbursement')->name('loan-document.close');
 Route::delete('loan-document/file/{document}', [\App\Http\Controllers\Finance\LoanDocumentController::class, 'destroy'])->whereNumber('document')->name('loan-document.destroy');
 
+// Insurance setup: insurance types, insurance companies, asset setup (market values)
+Route::resource('insurance-type', \App\Http\Controllers\Finance\InsuranceTypeController::class);
+Route::post('get-insurance-type', [\App\Http\Controllers\Finance\InsuranceTypeController::class, 'getList'])->name('get.insurance-type');
+Route::resource('insurance-company', \App\Http\Controllers\Finance\InsuranceCompanyController::class);
+Route::post('get-insurance-company', [\App\Http\Controllers\Finance\InsuranceCompanyController::class, 'getList'])->name('get.insurance-company');
+Route::resource('insurance-asset', \App\Http\Controllers\Finance\InsuranceAssetController::class);
+Route::post('get-insurance-asset', [\App\Http\Controllers\Finance\InsuranceAssetController::class, 'getList'])->name('get.insurance-asset');
+
+// Insurance requests (a policy is created from a request); renewal makes a new request
+Route::get('insurance-request/renew/{policy}', [\App\Http\Controllers\Finance\InsuranceRequestController::class, 'renew'])->whereNumber('policy')->name('insurance-request.renew');
+Route::resource('insurance-request', \App\Http\Controllers\Finance\InsuranceRequestController::class);
+Route::post('get-insurance-request', [\App\Http\Controllers\Finance\InsuranceRequestController::class, 'getList'])->name('get.insurance-request');
+
+// Insurance policies and claims
+Route::resource('insurance-policy', \App\Http\Controllers\Finance\InsurancePolicyController::class);
+Route::post('get-insurance-policy', [\App\Http\Controllers\Finance\InsurancePolicyController::class, 'getList'])->name('get.insurance-policy');
+Route::resource('insurance-claim', \App\Http\Controllers\Finance\InsuranceClaimController::class);
+Route::post('get-insurance-claim', [\App\Http\Controllers\Finance\InsuranceClaimController::class, 'getList'])->name('get.insurance-claim');
+
 Route::prefix('payment-voucher')->group(function () {
     Route::get('approvals/{id}', [PaymentVoucherController::class, 'manageApprovals'])->name('payment-voucher.approvals');
     Route::post('generate-pv-number', [PaymentVoucherController::class, 'generatePvNumber'])->name('payment-voucher.generate-pv-number');

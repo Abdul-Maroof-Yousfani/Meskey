@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Finance;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Finance\BankLoanLimitRequest;
 use App\Models\Finance\BankLoanLimit;
+use App\Models\Finance\InsuranceAsset;
 use App\Models\Master\MasterBank;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,7 +43,8 @@ class BankLoanLimitController extends Controller
     public function create(Request $request)
     {
         $banks = $this->bankOptions($request->company_id);
-        return view('management.finance.bank_loan_limit.create', compact('banks'));
+        $assets = $this->assetOptions($request->company_id);
+        return view('management.finance.bank_loan_limit.create', compact('banks', 'assets'));
     }
 
     public function store(BankLoanLimitRequest $request)
@@ -64,7 +66,7 @@ class BankLoanLimitController extends Controller
 
     public function show(Request $request, $id)
     {
-        $limit = BankLoanLimit::with('bank', 'securities')->where('company_id', $request->company_id)->findOrFail($id);
+        $limit = BankLoanLimit::with('bank', 'securities.asset.activeCover.policy')->where('company_id', $request->company_id)->findOrFail($id);
         return view('management.finance.bank_loan_limit.show', compact('limit'));
     }
 
@@ -72,8 +74,9 @@ class BankLoanLimitController extends Controller
     {
         $limit = BankLoanLimit::with('securities')->where('company_id', $request->company_id)->findOrFail($id);
         $banks = $this->bankOptions($request->company_id, $limit->master_bank_id);
+        $assets = $this->assetOptions($request->company_id, $limit->securities->pluck('insurance_asset_id')->filter()->all());
 
-        return view('management.finance.bank_loan_limit.edit', compact('limit', 'banks'));
+        return view('management.finance.bank_loan_limit.edit', compact('limit', 'banks', 'assets'));
     }
 
     public function update(BankLoanLimitRequest $request, $id)
@@ -114,6 +117,7 @@ class BankLoanLimitController extends Controller
 
         foreach ($request->input('securities', []) as $key => $row) {
             $data = [
+                'insurance_asset_id' => $row['insurance_asset_id'],
                 'description' => $row['description'],
                 'value' => $row['value'],
             ];
@@ -147,6 +151,17 @@ class BankLoanLimitController extends Controller
 
         // Delete files only after the DB changes are committed
         DB::afterCommit(fn () => Storage::disk('public')->delete($oldFiles));
+    }
+
+    // Assets insured today; saved ones are listed too so an expired cover shows on edit
+    private function assetOptions($companyId, array $includeIds = [])
+    {
+        return InsuranceAsset::with('activeCover.policy')
+            ->where('company_id', $companyId)
+            ->where(fn ($q) => $q->where(fn ($aq) => $aq->where('status', 'active')->whereHas('activeCover'))
+                ->orWhereIn('id', $includeIds))
+            ->orderBy('asset_code')
+            ->get();
     }
 
     // Active banks without a limit yet (plus the current one on edit)

@@ -37,6 +37,8 @@ class Vendor extends Model
         'stn',
         'attachment',
         'status',
+        'is_insurance_company',
+        'expense_account_id',
         'company_location_ids',
         'arrival_location_ids'
     ];
@@ -45,6 +47,7 @@ class Vendor extends Model
         // 'rate' => 'decimal:2',
         'company_location_ids' => 'array',
         'arrival_location_ids' => 'array',
+        'is_insurance_company' => 'boolean',
     ];
 
     public function scopeVendors($query)
@@ -55,6 +58,21 @@ class Vendor extends Model
     public function scopeClearingAgents($query)
     {
         return $query->where('type', 'clearing_agent');
+    }
+
+    public function expenseAccount()
+    {
+        return $this->belongsTo(\App\Models\Master\Account\Account::class, 'expense_account_id');
+    }
+
+    public function insurancePolicies()
+    {
+        return $this->hasMany(\App\Models\Finance\InsurancePolicy::class, 'vendor_id');
+    }
+
+    public function insuranceRequests()
+    {
+        return $this->hasMany(\App\Models\Finance\InsuranceRequest::class, 'vendor_id');
     }
 
     public function company()

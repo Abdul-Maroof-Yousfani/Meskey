@@ -88,8 +88,21 @@
 
         function addRow() {
             $list.append(template.replace(/__INDEX__/g, nextIndex++));
+            $list.find('.bl-security-row').last().find('.bl-sec-asset').select2();
             renumber();
         }
+
+        $list.find('.bl-sec-asset').select2();
+
+        // Fill empty description and value from the picked asset
+        $wrap.on('change', '.bl-sec-asset', function() {
+            const $opt = $(this).find(':selected');
+            const $row = $(this).closest('.bl-security-row');
+            if (!$opt.val()) return;
+            if (!$row.find('.bl-sec-desc').val()) $row.find('.bl-sec-desc').val($opt.data('name'));
+            if (!$row.find('.bl-sec-value').val()) $row.find('.bl-sec-value').val($opt.data('value'));
+            updateTotal();
+        });
 
         $wrap.on('click', '.bl-add-security', addRow);
         $wrap.on('click', '.bl-remove-security', function() {

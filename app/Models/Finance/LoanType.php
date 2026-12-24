@@ -21,8 +21,8 @@ class LoanType extends Model
     ];
 
     // Chart of accounts heads (hierarchy codes) the loan type accounts are picked from
-    public const LIABILITY_HEAD_PATH = '2-12';
-    public const MARKUP_HEAD_PATH = '5-9';
+    public const LIABILITY_HEAD_PATH = '2-13';
+    public const MARKUP_HEAD_PATH = '5-14';
 
     protected $fillable = [
         'company_id',
