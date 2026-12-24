@@ -82,13 +82,15 @@ class DeliveryOrderController extends Controller
             ->get();
             
         $rv_withhold_exists = $delivery_order->receipt_vouchers->where('pivot.withhold_amount', '>', 0)->count() > 0;
+        $jv_withhold_saved = $this->jvWithholdSaved($linked_jvs);
 
         $journal_vouchers = [];
         foreach ($linked_jvs as $jv_adj) {
             $jv = DB::table('journal_vouchers')->where('id', $jv_adj->reference_id)->first();
             if ($jv) {
-                $is_withheld = false;
-                if (!$rv_withhold_exists && $delivery_order->withhold_amount > 0) {
+                $is_withheld = (float) ($jv_adj->withhold_amount ?? 0) > 0;
+                // Old DOs: JV withhold was not saved per JV, so match it from the balances
+                if (!$jv_withhold_saved && !$rv_withhold_exists && $delivery_order->withhold_amount > 0) {
                     $cust_credit = DB::table('journal_voucher_details')
                         ->where('journal_voucher_id', $jv->id)
                         ->where('acc_id', function($q) use ($delivery_order) {
@@ -111,6 +113,7 @@ class DeliveryOrderController extends Controller
                     'text' => $jv->jv_no . ' (Consumed: ' . $jv_adj->amount . ')',
                     'amount' => $jv_adj->amount,
                     'is_withheld' => $is_withheld,
+                    'withheld_amount' => (float) ($jv_adj->withhold_amount ?? 0),
                 ];
             }
         }
@@ -260,10 +263,10 @@ class DeliveryOrderController extends Controller
         abort_if(!canAccess('sales-delivery-order-create') && !auth()->user()->can('sales-delivery-order-create'), 403);
         DB::beginTransaction();
 
-        $withhold_rv_id = null;
-        if ($request->withhold_for_rv && str_starts_with($request->withhold_for_rv, 'rv_')) {
-            $withhold_rv_id = str_replace('rv_', '', $request->withhold_for_rv);
-        }
+        $withholdVouchers = $this->withholdVouchers($request);
+        $withholdLeft = round((float) ($request->withhold_amount ?? 0), 2);
+        $withholdRvId = null;
+        $withhold_rv_id = $this->firstWithholdRvId($withholdVouchers);
 
         $salesOrder = SalesOrder::find($request->sale_order_id);
         if ($salesOrder && $salesOrder->isClosed()) {
@@ -335,12 +338,7 @@ class DeliveryOrderController extends Controller
                                 
                             $remaining = doubleval($adv->net_amount) - doubleval($spent);
 
-                            if ($rv_val == $request->withhold_for_rv && doubleval($request->withhold_amount ?? 0) > $remaining) {
-                                DB::rollBack();
-                                return response()->json("Withhold amount cannot be greater than the selected voucher balance ($remaining).", 422);
-                            }
-
-                            $withhold_amount = ($rv_val == $request->withhold_for_rv) ? ($request->withhold_amount ?? 0) : 0;
+                            $withhold_amount = $this->takeWithhold($rv_val, (float) $remaining, $withholdVouchers, $withholdLeft, $withholdRvId);
 
                             DB::table('delivery_order_receipt_voucher')->insert([
                                 'delivery_order_id' => $delivery_order->id,
@@ -360,12 +358,7 @@ class DeliveryOrderController extends Controller
                             $remaining = min($this->saleBalances()->rvAvailableForDo($rv->id, (int) $request->sale_order_id), max(0, $poolLeft));
                             $poolLeft -= $remaining;
 
-                            if ($rv_val == $request->withhold_for_rv && doubleval($request->withhold_amount ?? 0) > $remaining) {
-                                DB::rollBack();
-                                return response()->json("Withhold amount cannot be greater than the selected voucher balance ($remaining).", 422);
-                            }
-
-                            $withhold_amount = ($rv_val == $request->withhold_for_rv) ? ($request->withhold_amount ?? 0) : 0;
+                            $withhold_amount = $this->takeWithhold($rv_val, (float) $remaining, $withholdVouchers, $withholdLeft, $withholdRvId);
 
                             DB::table('delivery_order_receipt_voucher')->insert([
                                 'delivery_order_id' => $delivery_order->id,
@@ -419,12 +412,7 @@ class DeliveryOrderController extends Controller
 
                         if ($remaining > 0) {
                             $poolLeft -= $remaining;
-                            if ($jv_val == $request->withhold_for_rv && doubleval($request->withhold_amount ?? 0) > $remaining) {
-                                DB::rollBack();
-                                return response()->json("Withhold amount cannot be greater than the selected voucher balance ($remaining).", 422);
-                            }
-
-                            $withhold_amount = ($jv_val == $request->withhold_for_rv) ? doubleval($request->withhold_amount ?? 0) : 0;
+                            $withhold_amount = $this->takeWithhold($jv_val, (float) $remaining, $withholdVouchers, $withholdLeft, $withholdRvId);
                             $adjusted_amount = max(0, $remaining - $withhold_amount);
 
                             if ($adjusted_amount > 0 || $withhold_amount > 0) {
@@ -433,6 +421,7 @@ class DeliveryOrderController extends Controller
                                     'reference_id' => $jv_id,
                                     'voucher_no' => $delivery_order->reference_no,
                                     'amount' => $adjusted_amount,
+                                    'withhold_amount' => $withhold_amount,
                                     'created_at' => now(),
                                     'updated_at' => now(),
                                 ]);
@@ -442,6 +431,10 @@ class DeliveryOrderController extends Controller
                 }
             }
 
+            if ($error = $this->finishWithhold($delivery_order, $salesOrder, $request, $withholdLeft, $withholdRvId)) {
+                DB::rollBack();
+                return response()->json($error, 422);
+            }
 
             $firstSoData = $salesOrder?->sales_order_data?->first();
             $spent_qty = $firstSoData ? delivery_order_qty_used($firstSoData->id) : 0;
@@ -890,6 +883,69 @@ class DeliveryOrderController extends Controller
         return app(\App\Services\SaleAdvanceBalanceService::class);
     }
 
+    /** Vouchers picked to carry the withhold (rv_ / adv_ / jv_ values). Old forms send a single value. */
+    private function withholdVouchers(Request $request): array
+    {
+        $values = array_map('strval', (array) $request->input('withhold_for_rv', []));
+
+        return array_values(array_unique(array_filter($values, fn ($v) => $v !== '')));
+    }
+
+    /** First picked RV, saved in withhold_for_rv_id until the real split is known */
+    private function firstWithholdRvId(array $withholdVouchers): ?int
+    {
+        foreach ($withholdVouchers as $val) {
+            if (str_starts_with($val, 'rv_')) {
+                return (int) str_replace('rv_', '', $val);
+            }
+        }
+
+        return null;
+    }
+
+    /** Part of the withhold this voucher takes: vouchers are filled one by one until the withhold is covered */
+    private function takeWithhold(string $val, float $remaining, array $withholdVouchers, float &$withholdLeft, ?int &$withholdRvId): float
+    {
+        if ($withholdLeft <= 0.009 || $remaining <= 0 || !in_array($val, $withholdVouchers, true)) {
+            return 0.0;
+        }
+
+        $share = round(min($remaining, $withholdLeft), 2);
+        $withholdLeft = round($withholdLeft - $share, 2);
+
+        if ($withholdRvId === null && str_starts_with($val, 'rv_')) {
+            $withholdRvId = (int) str_replace('rv_', '', $val);
+        }
+
+        return $share;
+    }
+
+    /** The whole withhold must be covered by the picked vouchers; withhold_for_rv_id keeps the first RV that took a part */
+    private function finishWithhold(DeliveryOrder $deliveryOrder, ?SalesOrder $salesOrder, Request $request, float $withholdLeft, ?int $withholdRvId): ?string
+    {
+        $total = round((float) ($request->withhold_amount ?? 0), 2);
+        if (!$salesOrder || $salesOrder->pay_type_id != 10 || $total <= 0.009) {
+            return null;
+        }
+
+        if ($withholdLeft > 0.009) {
+            return 'Selected withhold vouchers cover only ' . number_format($total - $withholdLeft, 2)
+                . ' of the withhold amount ' . number_format($total, 2) . '. Please select more vouchers.';
+        }
+
+        if ((int) $deliveryOrder->withhold_for_rv_id !== (int) $withholdRvId) {
+            DB::table('delivery_order')->where('id', $deliveryOrder->id)->update(['withhold_for_rv_id' => $withholdRvId]);
+        }
+
+        return null;
+    }
+
+    /** Did this DO save its JV withhold per JV (new DOs), or only as the DO total (old DOs)? */
+    private function jvWithholdSaved($linkedJvs): bool
+    {
+        return collect($linkedJvs)->contains(fn ($row) => (float) ($row->withhold_amount ?? 0) > 0);
+    }
+
     public function get_journal_vouchers(Request $request)
     {
         abort_if(!canAccess('sales-delivery-order-list') && !auth()->user()->can('sales-delivery-order-list') && !canAccess('sales-delivery-order-create') && !auth()->user()->can('sales-delivery-order-create'), 403);
@@ -1124,6 +1180,7 @@ class DeliveryOrderController extends Controller
 
             $linked_jv_map = $linked_jvs->keyBy('reference_id');
             $rv_withhold_exists = $delivery_order->receipt_vouchers->where('pivot.withhold_amount', '>', 0)->count() > 0;
+            $jv_withhold_saved = $this->jvWithholdSaved($linked_jvs);
 
             $grouped_details = $jv_details->groupBy('jv_id');
 
@@ -1138,8 +1195,9 @@ class DeliveryOrderController extends Controller
                 $remaining = doubleval($total_credit) - doubleval($spent);
                 $is_linked = $linked_jv_map->has($jv_id);
                 
-                $is_withheld = false;
-                if ($is_linked && !$rv_withhold_exists && $delivery_order->withhold_amount > 0) {
+                $is_withheld = $is_linked && (float) ($linked_jv_map[$jv_id]->withhold_amount ?? 0) > 0;
+                // Old DOs: JV withhold was not saved per JV, so match it from the balances
+                if ($is_linked && !$jv_withhold_saved && !$rv_withhold_exists && $delivery_order->withhold_amount > 0) {
                     $adj_amount = $linked_jv_map[$jv_id]->amount;
                     if (abs(($remaining - $adj_amount) - $delivery_order->withhold_amount) < 0.01) {
                         $is_withheld = true;
@@ -1205,9 +1263,10 @@ class DeliveryOrderController extends Controller
             return response()->json("This Delivery Order is closed and its status cannot be changed.", 400);
         }
 
-        if ($request->withhold_for_rv && str_starts_with($request->withhold_for_rv, 'rv_')) {
-            $withhold_rv_id = str_replace('rv_', '', $request->withhold_for_rv);
-        }
+        $withholdVouchers = $this->withholdVouchers($request);
+        $withholdLeft = round((float) ($request->withhold_amount ?? 0), 2);
+        $withholdRvId = null;
+        $withhold_rv_id = $this->firstWithholdRvId($withholdVouchers);
 
         // Edited after a revert: approvers are told again
         $wasReverted = \App\Services\ApprovalNotificationService::isReverted($delivery_order);
@@ -1264,12 +1323,7 @@ class DeliveryOrderController extends Controller
                                 ->sum('delivery_order_receipt_voucher.amount');
                             $remaining = doubleval($adv->net_amount) - doubleval($spent);
 
-                            if ($rv_val == $request->withhold_for_rv && doubleval($request->withhold_amount ?? 0) > $remaining) {
-                                DB::rollBack();
-                                return response()->json("Withhold amount cannot be greater than the selected voucher balance ($remaining).", 422);
-                            }
-
-                            $withhold_amount = ($rv_val == $request->withhold_for_rv) ? ($request->withhold_amount ?? 0) : 0;
+                            $withhold_amount = $this->takeWithhold($rv_val, (float) $remaining, $withholdVouchers, $withholdLeft, $withholdRvId);
 
                             DB::table('delivery_order_receipt_voucher')->insert([
                                 'delivery_order_id' => $delivery_order->id,
@@ -1289,12 +1343,7 @@ class DeliveryOrderController extends Controller
                             $remaining = min($this->saleBalances()->rvAvailableForDo($rv->id, (int) $request->sale_order_id, $delivery_order->id), max(0, $poolLeft));
                             $poolLeft -= $remaining;
 
-                            if ($rv_val == $request->withhold_for_rv && doubleval($request->withhold_amount ?? 0) > $remaining) {
-                                DB::rollBack();
-                                return response()->json("Withhold amount cannot be greater than the selected voucher balance ($remaining).", 422);
-                            }
-
-                            $withhold_amount = ($rv_val == $request->withhold_for_rv) ? ($request->withhold_amount ?? 0) : 0;
+                            $withhold_amount = $this->takeWithhold($rv_val, (float) $remaining, $withholdVouchers, $withholdLeft, $withholdRvId);
 
                             DB::table('delivery_order_receipt_voucher')->insert([
                                 'delivery_order_id' => $delivery_order->id,
@@ -1353,12 +1402,7 @@ class DeliveryOrderController extends Controller
 
                         if ($remaining > 0) {
                             $poolLeft -= $remaining;
-                            if ($jv_val == $request->withhold_for_rv && doubleval($request->withhold_amount ?? 0) > $remaining) {
-                                DB::rollBack();
-                                return response()->json("Withhold amount cannot be greater than the selected voucher balance ($remaining).", 422);
-                            }
-
-                            $withhold_amount = ($jv_val == $request->withhold_for_rv) ? doubleval($request->withhold_amount ?? 0) : 0;
+                            $withhold_amount = $this->takeWithhold($jv_val, (float) $remaining, $withholdVouchers, $withholdLeft, $withholdRvId);
                             $adjusted_amount = max(0, $remaining - $withhold_amount);
 
                             if ($adjusted_amount > 0 || $withhold_amount > 0) {
@@ -1367,6 +1411,7 @@ class DeliveryOrderController extends Controller
                                     'reference_id' => $jv_id,
                                     'voucher_no' => $delivery_order->reference_no,
                                     'amount' => $adjusted_amount,
+                                    'withhold_amount' => $withhold_amount,
                                     'created_at' => now(),
                                     'updated_at' => now(),
                                 ]);
@@ -1374,6 +1419,11 @@ class DeliveryOrderController extends Controller
                         }
                     }
                 }
+            }
+
+            if ($error = $this->finishWithhold($delivery_order, $salesOrder, $request, $withholdLeft, $withholdRvId)) {
+                DB::rollBack();
+                return response()->json($error, 422);
             }
 
             $salesOrder = SalesOrder::with('sales_order_data')->find($request->sale_order_id);

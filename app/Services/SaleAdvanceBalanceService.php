@@ -539,10 +539,15 @@ class SaleAdvanceBalanceService
                     'withhold_amount' => round(max(0, (float) $do->withhold_amount + $deltaWithhold), 2),
                     'updated_at' => now(),
                 ];
-                // Withhold was on this RV and nothing of it is left
+                // Withhold was on this RV and nothing of it is left: move it to the next RV still carrying withhold
                 if ((int) $do->withhold_for_rv_id === $rvId && !DB::table('delivery_order_receipt_voucher')
                         ->where('delivery_order_id', $doId)->where('receipt_voucher_id', $rvId)->where('withhold_amount', '>', 0)->exists()) {
-                    $update['withhold_for_rv_id'] = null;
+                    $update['withhold_for_rv_id'] = DB::table('delivery_order_receipt_voucher')
+                        ->where('delivery_order_id', $doId)
+                        ->whereNull('receipt_voucher_advance_id')
+                        ->where('withhold_amount', '>', 0)
+                        ->orderBy('id')
+                        ->value('receipt_voucher_id');
                 }
                 DB::table('delivery_order')->where('id', $doId)->update($update);
                 $changed[] = $doRows->first()->reference_no;

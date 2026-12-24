@@ -230,16 +230,15 @@
                     </div>
                     <div class="col-md-3 advanced">
                         <div class="form-group">
-                            <label class="form-label">Withhold Voucher (RV / JV):</label>
-                            <select name="withhold_for_rv" id="withhold_for_rv" class="form-control select2" disabled>
-                                <option value="">Select Withhold Voucher</option>
+                            <label class="form-label">Withhold Vouchers (RV / JV):</label>
+                            <select name="withhold_for_rv[]" id="withhold_for_rv" class="form-control select2" multiple disabled>
                                 @foreach ($receipt_vouchers as $item)
                                     <option value="{{ $item->unified_id }}" @selected($item->pivot->withhold_amount > 0)>
-                                        RV: {{ $item->unified_text }}</option>
+                                        RV: {{ $item->unified_text }}@if ($item->pivot->withhold_amount > 0) - Withheld: {{ number_format((float) $item->pivot->withhold_amount, 2) }}@endif</option>
                                 @endforeach
                                 @foreach ($journal_vouchers as $item)
                                     <option value="jv_{{ $item['id'] }}" @selected(!empty($item['is_withheld']))>
-                                        JV: {{ $item['text'] }}</option>
+                                        JV: {{ $item['text'] }}@if (!empty($item['withheld_amount'])) - Withheld: {{ number_format((float) $item['withheld_amount'], 2) }}@endif</option>
                                 @endforeach
                             </select>
                         </div>

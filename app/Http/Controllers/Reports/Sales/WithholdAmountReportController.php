@@ -41,7 +41,7 @@ class WithholdAmountReportController extends Controller
             ->when($request->filled('customer_id'), fn ($q) => $q->whereIn('customer_id', (array) $request->customer_id))
             ->when($request->filled('sale_order_id'), fn ($q) => $q->whereIn('so_id', (array) $request->sale_order_id))
             ->with(['customer:id,name', 'salesOrder:id,reference_no'])
-            ->get(['id', 'customer_id', 'so_id', 'withhold_amount', 'location_id', 'dispatch_date']);
+            ->get(['id', 'customer_id', 'so_id', 'reference_no', 'withhold_amount', 'location_id', 'dispatch_date']);
 
         // Location and date pick DOs inside a sale order, so they are applied after its balance is spread over its DOs
         $locationIds = array_filter((array) $request->company_location_id);
@@ -139,8 +139,21 @@ class WithholdAmountReportController extends Controller
             $fromRvs += min((float) $rows->sum('withhold_amount'), $ledger[$rvId]['available'] ?? 0);
         }
 
-        // Withheld from a JV: such a DO has no RV row carrying the withhold
-        $jvWithheld = (float) $dos->whereNotIn('id', $links->pluck('delivery_order_id')->all())->sum('withhold_amount');
+        // Withheld from a JV: saved per JV on new DOs; an old DO with no RV row carrying the withhold took it all from a JV
+        $jvSaved = DB::table('settlement_adjustments')
+            ->where('reference_type', 'journal_voucher')
+            ->whereIn('voucher_no', $dos->pluck('reference_no')->filter()->all())
+            ->where('withhold_amount', '>', 0)
+            ->groupBy('voucher_no')
+            ->select('voucher_no', DB::raw('SUM(withhold_amount) as total'))
+            ->pluck('total', 'voucher_no');
+        $rvLinkedDoIds = $links->pluck('delivery_order_id')->all();
+        $jvWithheld = (float) $dos->sum(function ($do) use ($jvSaved, $rvLinkedDoIds) {
+            if (isset($jvSaved[$do->reference_no])) {
+                return (float) $jvSaved[$do->reference_no];
+            }
+            return in_array($do->id, $rvLinkedDoIds) ? 0.0 : (float) $do->withhold_amount;
+        });
         $freeOutsideRvs = max(0, $free - array_sum(array_column($ledger, 'available')));
         $fromJvs = min($jvWithheld, $freeOutsideRvs);
 

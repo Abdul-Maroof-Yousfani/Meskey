@@ -234,10 +234,9 @@
                 </div>
                 <div class="col-md-3 advanced" style="display: {{ $sale_order_of_delivery_order->pay_type_id == 10 ? 'block' : 'none' }}">
                     <div class="form-group">
-                        <label class="form-label">Withhold Voucher (RV / JV):</label>
-                        <select name="withhold_for_rv" id="withhold_for_rv" onchange="validate_withhold_voucher()" class="form-control select2"
+                        <label class="form-label">Withhold Vouchers (RV / JV):</label>
+                        <select name="withhold_for_rv[]" id="withhold_for_rv" onchange="if (!this.disabled && !withholdRebuilding) { withholdPicked = $(this).val() || []; } validate_withhold_voucher()" class="form-control select2" multiple
                             @disabled($delivery_order->withhold_amount <= 0)>
-                                <option value="">Select Withhold Voucher</option>
                                 @foreach ($receipt_vouchers as $item)
                                     @php
                                         $pivotRow = null;
@@ -268,6 +267,7 @@
                                     @endforeach
                                 @endif
                             </select>
+                            <small id="withhold_cover_hint" class="form-text"></small>
                         </div>
                     </div>
 
@@ -619,6 +619,9 @@ var isAdvancedPayment = false; // Track if current SO has advance payment
 var qtyEditable = @json(!in_array($delivery_order->am_approval_status, ['approved', 'rejected']));
 // While the page opens, keep the saved qty (only cut it down if the advance no longer covers it)
 var keepSavedQty = qtyEditable;
+// Withhold vouchers picked by the user, kept while the voucher lists reload
+var withholdPicked = $("#withhold_for_rv").val() || [];
+var withholdRebuilding = false;
 
 $(document).ready(function() {
     $('.select2').select2();
@@ -655,7 +658,6 @@ function check_so_type() {
         // Reset withhold_for_rv
         let withholdSelect = $("#withhold_for_rv");
         withholdSelect.empty();
-        withholdSelect.append(`<option value='' data-amount="0">Select Receipt Voucher</option>`);
         withholdSelect.prop("disabled", true);
         withholdSelect.trigger('change.select2');
     }
@@ -1045,9 +1047,9 @@ function update_withhold_for_rv() {
     if (!isAdvancedPayment) {
         let withholdSelect = $("#withhold_for_rv");
         withholdSelect.empty();
-        withholdSelect.append(`<option value='' data-amount="0">Select Withhold Voucher</option>`);
         withholdSelect.prop("disabled", true);
         withholdSelect.trigger('change.select2');
+        validate_withhold_voucher();
         return;
     }
 
@@ -1055,11 +1057,9 @@ function update_withhold_for_rv() {
     const receipt_vouchers = $("#receipt_vouchers");
     const journal_vouchers = $("#journal_vouchers");
     let withholdSelect = $("#withhold_for_rv");
-    let currentWithholdVal = withholdSelect.val();
-    
+
     withholdSelect.empty();
-    withholdSelect.append(`<option value='' data-amount="0">Select Withhold Voucher</option>`);
-    
+
     // Get selected receipt vouchers and add them to withhold_for_rv
     $("#receipt_vouchers option:selected").each(function() {
         const val = $(this).val();
@@ -1086,42 +1086,48 @@ function update_withhold_for_rv() {
         }
     });
 
-    // Re-select previous value if still exists
-    if (currentWithholdVal && withholdSelect.find(`option[value="${currentWithholdVal}"]`).length > 0) {
-        withholdSelect.val(currentWithholdVal);
-    }
-
     const hasSelectedVouchers = (receipt_vouchers.val() && receipt_vouchers.val().length > 0) ||
                                 (journal_vouchers.val() && journal_vouchers.val().length > 0);
 
     if (withhold > 0 && hasSelectedVouchers) {
+        // Pick again what the user had picked, if those vouchers are still in the list
+        withholdSelect.val(withholdPicked.filter(v => withholdSelect.find(`option[value="${v}"]`).length > 0));
         withholdSelect.prop("disabled", false);
     } else {
+        withholdSelect.val(null);
         withholdSelect.prop("disabled", true);
-        withholdSelect.val("").trigger("change");
     }
-    
+
+    withholdRebuilding = true;
     withholdSelect.trigger('change.select2');
+    withholdRebuilding = false;
     validate_withhold_voucher();
 }
 
-function validate_withhold_voucher() {
+// Withhold is split over the picked vouchers in list order: each one gives up to its balance
+function withhold_cover() {
     const withhold = parseFloat($("#withhold_amount").val()) || 0;
-    const selectedOption = $("#withhold_for_rv option:selected");
-    const voucherVal = $("#withhold_for_rv").val();
-    
-    if (voucherVal && withhold > 0) {
-        const voucherAmount = parseFloat(selectedOption.data("amount")) || 0;
-        if (withhold > voucherAmount) {
-            Swal.fire({
-                icon: 'error',
-                title: 'Invalid Withhold Voucher',
-                text: 'Selected voucher balance (' + voucherAmount.toLocaleString() + ') is less than withhold amount (' + withhold.toLocaleString() + '). Please select a voucher with sufficient balance.',
-                confirmButtonText: 'OK'
-            });
-            $("#withhold_for_rv").val("").trigger("change.select2");
-        }
+    let covered = 0;
+    $("#withhold_for_rv option:selected").each(function () {
+        covered += parseFloat($(this).data("amount")) || 0;
+    });
+    return { withhold: withhold, covered: Math.min(covered, withhold) };
+}
+
+function validate_withhold_voucher() {
+    const hint = $("#withhold_cover_hint");
+    const { withhold, covered } = withhold_cover();
+
+    if ($("#withhold_for_rv").prop("disabled") || withhold <= 0) {
+        hint.text("").removeClass("text-danger text-success");
+        return true;
     }
+
+    const ok = covered + 0.01 >= withhold;
+    hint.text("Covered: " + covered.toLocaleString() + " / " + withhold.toLocaleString() + (ok ? "" : " (select more vouchers)"))
+        .toggleClass("text-danger", !ok)
+        .toggleClass("text-success", ok);
+    return ok;
 }
 
 function update_delivery_date_min() {
@@ -1310,6 +1316,18 @@ $("#ajaxSubmit").on("submit", function(e) {
     if (!validateBagsBeforeSubmit()) {
         e.preventDefault();
     }
+    // Approved / rejected DO only changes its status, the withhold is not saved again
+    if (qtyEditable && !validate_withhold_voucher()) {
+        e.preventDefault();
+        e.stopPropagation();
+        const { withhold, covered } = withhold_cover();
+        Swal.fire({
+            icon: 'error',
+            title: 'Withhold Not Covered',
+            text: 'Selected withhold vouchers cover only ' + covered.toLocaleString() + ' of ' + withhold.toLocaleString() + '. Please select more vouchers.',
+            confirmButtonText: 'OK'
+        });
+    }
 });
 
 function get_sale_orders() {
@@ -1414,7 +1432,6 @@ function get_so_detail() {
                 $("#receipt_vouchers").val(null).trigger('change.select2');
                 let withholdSelect = $("#withhold_for_rv");
                 withholdSelect.empty();
-                withholdSelect.append(`<option value='' data-amount="0">Select Receipt Voucher</option>`);
                 withholdSelect.prop("disabled", true);
                 withholdSelect.trigger('change.select2');
             }
@@ -1506,13 +1523,7 @@ function get_receipt_vouchers() {
             select.val(selectedValues).trigger('change.select2');
             add_advance_amount();
 
-            let withholdSelect = $("#withhold_for_rv");
-            let selectedWithhold = withholdSelect.val();
-            withholdSelect.empty();
-            withholdSelect.append(
-                `<option value='' data-amount="0">Select Receipt Voucher</option>`
-            );
-            
+            // Rebuilt from the selected RV / JV; the user's picks are kept in withholdPicked
             update_withhold_for_rv();
         },
         error: function(error) {
