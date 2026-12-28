@@ -507,45 +507,61 @@ Route::get('/migrate-specific/{id?}', function ($id = null) {
         ? \Illuminate\Support\Facades\DB::table('migrations')->pluck('batch', 'migration')->toArray()
         : [];
 
-    $result = null;
-
-    if ($id !== null) {
-        $name = preg_replace('/\.php$/', '', basename($id));
+    $runMigration = function (string $name) use ($migrationsDir, &$ran) {
+        $name = preg_replace('/\.php$/', '', basename($name));
         $file = $migrationsDir . DIRECTORY_SEPARATOR . $name . '.php';
 
         if (!file_exists($file)) {
-            $result = ['status' => 'failed', 'name' => $name, 'message' => 'Migration file not found.', 'output' => ''];
-        } elseif (isset($ran[$name])) {
-            $result = ['status' => 'already', 'name' => $name, 'message' => 'This migration has already been run (batch ' . $ran[$name] . ').', 'output' => ''];
-        } else {
-            try {
-                $exitCode = Artisan::call('migrate', [
-                    '--path' => 'database/migrations/' . $name . '.php',
-                    '--force' => true,
-                ]);
-                $output = Artisan::output();
+            return ['status' => 'failed', 'name' => $name, 'message' => 'Migration file not found.', 'output' => ''];
+        }
+        if (isset($ran[$name])) {
+            return ['status' => 'already', 'name' => $name, 'message' => 'This migration has already been run (batch ' . $ran[$name] . ').', 'output' => ''];
+        }
 
-                $batch = \Illuminate\Support\Facades\DB::table('migrations')->where('migration', $name)->value('batch');
+        try {
+            $exitCode = Artisan::call('migrate', [
+                '--path' => 'database/migrations/' . $name . '.php',
+                '--force' => true,
+            ]);
+            $output = Artisan::output();
 
-                if ($exitCode === 0 && $batch !== null) {
-                    $ran[$name] = $batch;
-                    $result = ['status' => 'success', 'name' => $name, 'message' => 'Migration executed successfully (batch ' . $batch . ').', 'output' => $output];
-                } else {
-                    $result = ['status' => 'failed', 'name' => $name, 'message' => 'Migration did not run.', 'output' => $output];
-                }
-            } catch (\Throwable $e) {
-                $result = ['status' => 'failed', 'name' => $name, 'message' => $e->getMessage(), 'output' => Artisan::output()];
+            $batch = \Illuminate\Support\Facades\DB::table('migrations')->where('migration', $name)->value('batch');
+
+            if ($exitCode === 0 && $batch !== null) {
+                $ran[$name] = $batch;
+                return ['status' => 'success', 'name' => $name, 'message' => 'Migration executed successfully (batch ' . $batch . ').', 'output' => $output];
             }
+
+            return ['status' => 'failed', 'name' => $name, 'message' => 'Migration did not run.', 'output' => $output];
+        } catch (\Throwable $e) {
+            return ['status' => 'failed', 'name' => $name, 'message' => $e->getMessage(), 'output' => Artisan::output()];
+        }
+    };
+
+    // One migration from the URL, or several from the "Run Selected" form
+    $names = $id !== null ? [$id] : array_values(array_filter((array) request('names', []), 'is_string'));
+    $names = array_values(array_unique(array_map(fn ($n) => preg_replace('/\.php$/', '', basename($n)), $names)));
+    sort($names); // oldest first, the order Laravel runs them in
+
+    $results = [];
+    foreach ($names as $name) {
+        $res = $runMigration($name);
+        $results[] = $res;
+        if ($res['status'] === 'failed') {
+            // Later migrations may depend on this one: stop here
+            foreach (array_slice($names, count($results)) as $skipped) {
+                $results[] = ['status' => 'skipped', 'name' => $skipped, 'message' => 'Not run because an earlier migration failed.', 'output' => ''];
+            }
+            break;
         }
     }
-
     $migrations = collect(glob($migrationsDir . DIRECTORY_SEPARATOR . '*.php'))
         ->map(fn ($path) => basename($path, '.php'))
         ->sortDesc()
         ->map(fn ($name) => ['name' => $name, 'batch' => $ran[$name] ?? null])
         ->values();
 
-    return view('migrate-specific', compact('migrations', 'result'));
+    return view('migrate-specific', compact('migrations', 'results'));
 })->name('migrate.specific');
 
 Route::get('/seeder-specific/{id}', function ($id) {

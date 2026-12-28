@@ -14,6 +14,11 @@
         .alert.success { border-color: #16a34a; background: #f0fdf4; }
         .alert.already { border-color: #2563eb; background: #eff6ff; }
         .alert.failed  { border-color: #dc2626; background: #fef2f2; }
+        .alert.skipped { border-color: #9ca3af; background: #f9fafb; }
+        .btn-run { padding: 8px 14px; border: 0; border-radius: 6px; background: #16a34a; color: #fff; font-size: 14px; cursor: pointer; }
+        .btn-run:hover { background: #15803d; }
+        .btn-run:disabled { background: #9ca3af; cursor: not-allowed; }
+        td.chk, th.chk { width: 32px; }
         .alert h2 { font-size: 16px; margin: 0 0 6px; }
         .alert .name { font-family: Consolas, monospace; font-size: 13px; color: #4b5563; word-break: break-all; }
         pre { background: #111827; color: #e5e7eb; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 12px; white-space: pre-wrap; margin: 10px 0 0; }
@@ -38,10 +43,11 @@
 <div class="wrap">
     <h1>Migrations</h1>
 
-    @if ($result)
-        @php
-            $titles = ['success' => 'Success', 'already' => 'Already run', 'failed' => 'Failed'];
-        @endphp
+    @php
+        $titles = ['success' => 'Success', 'already' => 'Already run', 'failed' => 'Failed', 'skipped' => 'Skipped'];
+        $resultNames = collect($results)->pluck('name')->all();
+    @endphp
+    @foreach ($results as $result)
         <div class="card alert {{ $result['status'] }}">
             <h2>{{ $titles[$result['status']] }}</h2>
             <div class="name">{{ $result['name'] }}</div>
@@ -50,9 +56,9 @@
                 <pre>{{ trim($result['output']) }}</pre>
             @endif
         </div>
-    @endif
+    @endforeach
 
-    <div class="card">
+    <form class="card" method="GET" action="{{ url('migrate-specific') }}" id="runForm">
         @php
             $ranCount = $migrations->whereNotNull('batch')->count();
             $pendingCount = $migrations->count() - $ranCount;
@@ -64,12 +70,14 @@
                 <option value="pending">Pending</option>
                 <option value="ran">Ran</option>
             </select>
+            <button type="submit" class="btn-run" id="runSelected" disabled>Run Selected (0)</button>
             <span class="counts">Total: {{ $migrations->count() }} &middot; Ran: {{ $ranCount }} &middot; Pending: {{ $pendingCount }}</span>
         </div>
 
         <table>
             <thead>
             <tr>
+                <th class="chk"><input type="checkbox" id="checkAll" title="Select all visible pending"></th>
                 <th>Migration</th>
                 <th>Status</th>
                 <th>Batch</th>
@@ -80,7 +88,12 @@
             @foreach ($migrations as $m)
                 @php $isRan = $m['batch'] !== null; @endphp
                 <tr data-name="{{ strtolower($m['name']) }}" data-status="{{ $isRan ? 'ran' : 'pending' }}"
-                    class="{{ $result && $result['name'] === $m['name'] ? 'current' : '' }}">
+                    class="{{ in_array($m['name'], $resultNames) ? 'current' : '' }}">
+                    <td class="chk">
+                        @unless ($isRan)
+                            <input type="checkbox" class="row-check" name="names[]" value="{{ $m['name'] }}">
+                        @endunless
+                    </td>
                     <td class="mig">{{ $m['name'] }}</td>
                     <td>
                         @if ($isRan)
@@ -102,7 +115,7 @@
             @endforeach
             </tbody>
         </table>
-    </div>
+    </form>
 </div>
 
 <script>
@@ -121,8 +134,39 @@
             });
         }
 
-        search.addEventListener('input', apply);
-        filter.addEventListener('change', apply);
+        var checkAll = document.getElementById('checkAll');
+        var runBtn = document.getElementById('runSelected');
+        var checks = document.querySelectorAll('.row-check');
+
+        function visibleChecks() {
+            return Array.prototype.filter.call(checks, function (c) { return c.closest('tr').style.display !== 'none'; });
+        }
+
+        function refresh() {
+            var n = document.querySelectorAll('.row-check:checked').length;
+            runBtn.textContent = 'Run Selected (' + n + ')';
+            runBtn.disabled = n === 0;
+            var vis = visibleChecks();
+            var on = vis.filter(function (c) { return c.checked; }).length;
+            checkAll.checked = vis.length > 0 && on === vis.length;
+            checkAll.indeterminate = on > 0 && on < vis.length;
+        }
+
+        checkAll.addEventListener('change', function () {
+            visibleChecks().forEach(function (c) { c.checked = checkAll.checked; });
+            refresh();
+        });
+        checks.forEach(function (c) { c.addEventListener('change', refresh); });
+
+        document.getElementById('runForm').addEventListener('submit', function (e) {
+            var n = document.querySelectorAll('.row-check:checked').length;
+            if (!n || !confirm('Run ' + n + ' selected migration(s)?')) { e.preventDefault(); return; }
+            runBtn.disabled = true;
+            runBtn.textContent = 'Running...';
+        });
+
+        search.addEventListener('input', function () { apply(); refresh(); });
+        filter.addEventListener('change', function () { apply(); refresh(); });
     })();
 </script>
 </body>

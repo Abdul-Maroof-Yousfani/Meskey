@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('master_banks', function (Blueprint $table) {
             $table->id();
             $table->foreignId('company_id')->constrained('companies')->cascadeOnDelete();
-            $table->string('name');
+            $table->string('name', 50);
             $table->string('short_name', 50)->nullable();
             $table->text('description')->nullable();
             $table->enum('status', ['active', 'inactive'])->default('active');
