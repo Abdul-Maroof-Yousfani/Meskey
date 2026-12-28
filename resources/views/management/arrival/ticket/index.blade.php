@@ -10,13 +10,13 @@
             <div class="row w-100 mx-auto align-items-center mph-head">
                 <div class="col-xs-6 col-sm-6 col-md-6 col-lg-6 col-6 mph-title-col">
                     <div class="mph-sub">Arrival</div>
-                    <h2 class="page-title mb-0"> Ticket List</h2>
+                    <h2 class="page-title mb-0"> Ticket Listddd</h2>
                 </div>
                 <div class="col-xs-6 col-sm-6 col-md-6 col-lg-6 col-6 text-right mph-actions">
                     <!-- <button onclick="openModal(this,'{{ route('ticket.create') }}?quick=1','Add Ticket')" type="button"
-                                    class="btn btn-primary position-relative ">
-                                    Quick Create Ticket
-                                </button> -->
+                                        class="btn btn-primary position-relative ">
+                                        Quick Create Ticket
+                                    </button> -->
                     <a href="{{ route('ticket.create') }}" class="btn btn-primary position-relative mph-create"
                         aria-label="Create Ticket" title="Create Ticket">
                         <i class="ft-plus mph-create-icon"></i><span class="mph-create-text">Create Ticket</span>
@@ -28,8 +28,9 @@
                 <div class="col-12">
                     <div class="card">
                         <div class="card-header">
-                            {{-- data-filter-apply: filter sirf "Search" (desktop) / "Show results" (mobile sheet) par lagta hai,
-                                 field badalne par nahi. JS: filterationCommon_withbtn (scripts.js) --}}
+                            {{-- data-filter-apply: filter sirf "Search" (desktop) / "Show results" (mobile sheet) par lagta
+                            hai,
+                            field badalne par nahi. JS: filterationCommon_withbtn (scripts.js) --}}
                             <form id="filterForm" class="form" data-filter-apply>
                                 @php
                                     $today = \Carbon\Carbon::today()->format('Y-m-d');
