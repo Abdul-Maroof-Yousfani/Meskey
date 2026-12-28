@@ -1,7 +1,7 @@
 @extends('management.layouts.master')
 
 @section('title')
-    Forward Booking
+    -- Forward Booking
 @endsection
 
 @section('content')
