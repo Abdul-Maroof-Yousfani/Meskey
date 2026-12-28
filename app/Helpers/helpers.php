@@ -449,9 +449,16 @@ if (!function_exists("getSaleOrderBalanceAgainstDC")) {
 }
 
 if (!function_exists("getLoadingProgramBalance")) {
+    /**
+     * Balance a DO has left for loading programs. Items consume their linked DOs in FIFO order (by item id),
+     * so a DO's balance depends only on the items and DOs linked to it, directly or through other items.
+     * Only that group is worked out, and the result is kept for the rest of the request.
+     */
     function getLoadingProgramBalance($delivery_order_id, $excludeItemIds = null)
     {
         static $balanceCache = [];
+        // Per exclude set: the items with their linked DOs, and each DO's group
+        static $itemSets = [];
         $excludeKey = is_array($excludeItemIds) ? implode(',', $excludeItemIds) : $excludeItemIds;
         $cacheKey = $delivery_order_id . ($excludeKey ? "_ex_$excludeKey" : "");
         if (isset($balanceCache[$cacheKey])) {
@@ -462,88 +469,129 @@ if (!function_exists("getLoadingProgramBalance")) {
         if (!$delivery_order)
             return 0;
 
-        // Get all items and their linked DOs to perform global FIFO allocation
-        // We order by ID to ensure a consistent FIFO sequence for items
-        $allItems = LoadingProgramItem::with(['deliveryOrders', 'secondWeighbridge'])
-            ->when($excludeItemIds, function ($q) use ($excludeItemIds) {
-                if (is_array($excludeItemIds)) {
-                    return $q->whereNotIn('id', $excludeItemIds);
+        $setKey = (string) $excludeKey;
+        if (!isset($itemSets[$setKey])) {
+            // Get all items and their linked DOs to perform FIFO allocation
+            // We order by ID to ensure a consistent FIFO sequence for items
+            $allItems = LoadingProgramItem::with(['deliveryOrders', 'secondWeighbridge'])
+                ->when($excludeItemIds, function ($q) use ($excludeItemIds) {
+                    if (is_array($excludeItemIds)) {
+                        return $q->whereNotIn('id', $excludeItemIds);
+                    }
+                    return $q->where('id', '!=', $excludeItemIds);
+                })
+                ->orderBy('id')
+                ->get();
+
+            $itemDos = [];
+            $parent = [];
+            $find = function ($x) use (&$parent) {
+                while ($parent[$x] !== $x) {
+                    $x = $parent[$x] = $parent[$parent[$x]];
                 }
-                return $q->where('id', '!=', $excludeItemIds);
-            })
-            ->orderBy('id')
-            ->get();
+                return $x;
+            };
 
-        $allDoIds = $allItems->flatMap(function ($item) {
-            $ids = $item->deliveryOrders->pluck('id')->toArray();
-            if (empty($ids) && $item->delivery_order_id)
-                $ids = [$item->delivery_order_id];
-            return $ids;
-        })->unique()->toArray();
-
-        if (!in_array($delivery_order_id, $allDoIds)) {
-            $allDoIds[] = $delivery_order_id;
-        }
-
-        $doCapacities = [];
-        $doUsed = [];
-        $dos = DeliveryOrder::withoutGlobalScopes()->whereIn('id', $allDoIds)
-            ->with(['exportPackingItems', 'delivery_order_data'])
-            ->get();
-
-        foreach ($dos as $d) {
-            $baseCapacity = ($d->type == 'export_order')
-                ? (float) $d->exportPackingItems->sum("metric_tons")
-                : (float) $d->delivery_order_data->sum("qty");
-
-            $refundStats = get_delivery_order_refund_stats($d->id);
-            $doCapacities[$d->id] = min($baseCapacity, (float) $refundStats['remaining_allowed_qty']);
-            $doUsed[$d->id] = 0;
-        }
-
-        $dosDict = $dos->keyBy('id');
-
-        foreach ($allItems as $item) {
-            $linkedDos = $item->deliveryOrders->sortBy('id')->pluck('id')->toArray();
-            if (empty($linkedDos) && $item->delivery_order_id) {
-                $linkedDos = [$item->delivery_order_id];
-            }
-
-            $remainingQty = $item->qty;
-            if ($item->secondWeighbridge) {
-                $isExport = false;
-                if (!empty($linkedDos) && isset($dosDict[$linkedDos[0]])) {
-                    $isExport = $dosDict[$linkedDos[0]]->type == 'export_order';
+            foreach ($allItems as $item) {
+                $linkedDos = $item->deliveryOrders->sortBy('id')->pluck('id')->toArray();
+                if (empty($linkedDos) && $item->delivery_order_id) {
+                    $linkedDos = [$item->delivery_order_id];
                 }
+                $itemDos[$item->id] = $linkedDos;
 
-                $remainingQty = $isExport
-                    ? ($item->secondWeighbridge->net_weight / 1000)
-                    : $item->secondWeighbridge->net_weight;
+                foreach ($linkedDos as $d_id) {
+                    $parent[$d_id] = $parent[$d_id] ?? $d_id;
+                }
+                foreach (array_slice($linkedDos, 1) as $d_id) {
+                    $parent[$find($d_id)] = $find($linkedDos[0]);
+                }
             }
 
-            foreach ($linkedDos as $d_id) {
-                if (!isset($doCapacities[$d_id]))
-                    continue;
-
-                // A truck not yet weighed can't load against a closed DO
-                if (!$item->secondWeighbridge && delivery_order_is_closed_sale($dosDict[$d_id] ?? null))
-                    continue;
-
-                $available = max(0, $doCapacities[$d_id] - $doUsed[$d_id]);
-                $consumed = min($remainingQty, $available);
-
-                $doUsed[$d_id] += $consumed;
-                $remainingQty -= $consumed;
-
-                if ($remainingQty <= 0)
-                    break;
+            $groups = [];
+            foreach (array_keys($parent) as $d_id) {
+                $groups[$d_id] = $find($d_id);
             }
+
+            $itemSets[$setKey] = ['items' => $allItems, 'itemDos' => $itemDos, 'groups' => $groups, 'done' => []];
         }
 
-        // Update cache for the specific request
-        $balanceCache[$cacheKey] = delivery_order_is_closed_sale($dosDict[$delivery_order_id] ?? null)
+        $set = &$itemSets[$setKey];
+        $group = $set['groups'][$delivery_order_id] ?? null;
+
+        if ($group !== null && isset($set['done'][$group])) {
+            $result = $set['done'][$group];
+        } else {
+            $groupDoIds = $group === null
+                ? [$delivery_order_id]
+                : array_keys(array_filter($set['groups'], fn ($g) => $g === $group));
+
+            $doCapacities = [];
+            $doUsed = [];
+            $dos = DeliveryOrder::withoutGlobalScopes()->whereIn('id', $groupDoIds)
+                ->with(['exportPackingItems', 'delivery_order_data'])
+                ->get();
+
+            foreach ($dos as $d) {
+                $baseCapacity = ($d->type == 'export_order')
+                    ? (float) $d->exportPackingItems->sum("metric_tons")
+                    : (float) $d->delivery_order_data->sum("qty");
+
+                $refundStats = get_delivery_order_refund_stats($d->id);
+                $doCapacities[$d->id] = min($baseCapacity, (float) $refundStats['remaining_allowed_qty']);
+                $doUsed[$d->id] = 0;
+            }
+
+            $dosDict = $dos->keyBy('id');
+
+            if ($group !== null) {
+                foreach ($set['items'] as $item) {
+                    $linkedDos = $set['itemDos'][$item->id];
+                    if (empty($linkedDos) || ($set['groups'][$linkedDos[0]] ?? null) !== $group) {
+                        continue;
+                    }
+
+                    $remainingQty = $item->qty;
+                    if ($item->secondWeighbridge) {
+                        $isExport = false;
+                        if (isset($dosDict[$linkedDos[0]])) {
+                            $isExport = $dosDict[$linkedDos[0]]->type == 'export_order';
+                        }
+
+                        $remainingQty = $isExport
+                            ? ($item->secondWeighbridge->net_weight / 1000)
+                            : $item->secondWeighbridge->net_weight;
+                    }
+
+                    foreach ($linkedDos as $d_id) {
+                        if (!isset($doCapacities[$d_id]))
+                            continue;
+
+                        // A truck not yet weighed can't load against a closed DO
+                        if (!$item->secondWeighbridge && delivery_order_is_closed_sale($dosDict[$d_id] ?? null))
+                            continue;
+
+                        $available = max(0, $doCapacities[$d_id] - $doUsed[$d_id]);
+                        $consumed = min($remainingQty, $available);
+
+                        $doUsed[$d_id] += $consumed;
+                        $remainingQty -= $consumed;
+
+                        if ($remainingQty <= 0)
+                            break;
+                    }
+                }
+            }
+
+            $result = ['capacities' => $doCapacities, 'used' => $doUsed, 'dos' => $dosDict];
+            if ($group !== null) {
+                $set['done'][$group] = $result;
+            }
+        }
+        unset($set);
+
+        $balanceCache[$cacheKey] = delivery_order_is_closed_sale($result['dos'][$delivery_order_id] ?? null)
             ? 0
-            : max(0, $doCapacities[$delivery_order_id] - $doUsed[$delivery_order_id]);
+            : max(0, $result['capacities'][$delivery_order_id] - $result['used'][$delivery_order_id]);
 
         return $balanceCache[$cacheKey];
     }
