@@ -78,7 +78,7 @@
                     {{-- Date & Status - Show only on first row --}}
                     @if($isFirstRow)
                         <td rowspan="{{ $group['rowspan'] }}" class="text-center align-middle">
-                            {{ \Carbon\Carbon::parse($group['delivery_date'])->format('d M Y') }}
+                            {{ $group['delivery_date'] ? \Carbon\Carbon::parse($group['delivery_date'])->format('d M Y') : '-' }}
                             <br>
                             <small class="text-muted">{{ \Carbon\Carbon::parse($group['created_at'])->format('h:i A') }}</small>
                         </td>

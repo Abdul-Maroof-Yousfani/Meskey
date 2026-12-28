@@ -1041,7 +1041,7 @@ class DeliveryChallanController extends Controller
                 'sale_order' => $delivery_challan,
                 'so_no' => $so_no,
                 'created_by_id' => $delivery_challan->created_by_id,
-                'delivery_date' => $delivery_challan->delivery_date,
+                'delivery_date' => $delivery_challan->dispatch_date,
                 'id' => $delivery_challan->id,
                 'customer_id' => $delivery_challan->customer_id,
                 'factory_name' => $factoryName,
