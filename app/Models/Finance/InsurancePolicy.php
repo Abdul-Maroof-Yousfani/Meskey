@@ -99,6 +99,13 @@ class InsurancePolicy extends Model
         'net_premium' => 'decimal:2',
     ];
 
+    // Insurance type list shows a cached policies count: refresh it when policies change
+    protected static function booted(): void
+    {
+        static::saved(fn () => InsuranceType::flushModelCache());
+        static::deleted(fn () => InsuranceType::flushModelCache());
+    }
+
     public function type()
     {
         return $this->belongsTo(InsuranceType::class, 'insurance_type_id');

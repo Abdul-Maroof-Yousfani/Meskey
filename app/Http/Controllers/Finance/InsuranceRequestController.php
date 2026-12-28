@@ -202,7 +202,8 @@ class InsuranceRequestController extends Controller
                 ->where(fn ($q) => $q->where('status', 'active')->orWhere('id', $insRequest->insurance_type_id ?? 0))
                 ->orderBy('name')->get(['id', 'name']),
             'insurers' => Vendor::where('company_id', $companyId)
-                ->where(fn ($q) => $q->where('status', 'active')->orWhere('id', $insRequest->vendor_id ?? 0))
+                ->where(fn ($q) => $q->where(fn ($iq) => $iq->where('status', 'active')->where('is_insurance_company', 1))
+                    ->orWhere('id', $insRequest->vendor_id ?? 0))
                 ->orderBy('name')->get(['id', 'name']),
             'banks' => MasterBank::where('company_id', $companyId)
                 ->where(fn ($q) => $q->where('status', 'active')->orWhere('id', $insRequest->master_bank_id ?? 0))

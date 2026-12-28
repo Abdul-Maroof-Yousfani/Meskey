@@ -27,8 +27,10 @@ class InsuranceCompanyRequest extends FormRequest
             'expense_account_id' => [
                 'required',
                 // Only child accounts under the insurance expense head, not the head itself
-                Rule::exists('accounts', 'id')->where('company_id', $companyId)
-                    ->where('hierarchy_path', 'like', $head . '-%'),
+                // Closure needed: Rule::exists()->where() takes no operator, so 'like' would be read as the value
+                Rule::exists('accounts', 'id')->where(fn ($q) => $q
+                    ->where('company_id', $companyId)
+                    ->where('hierarchy_path', 'like', $head . '-%')),
             ],
         ];
     }

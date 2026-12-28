@@ -3,12 +3,15 @@
 namespace App\Models\Finance;
 
 use App\Models\Master\Account\Account;
+use App\Traits\Cacheable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
 
 // Loan types (EFS, LTFF, Running Finance, ...) used on loan requests and disbursements
 class LoanType extends Model
 {
+    use Cacheable; // master data: queries cache (app/Traits/Cacheable.php)
+
     protected $table = 'loan_types';
 
     // Where a loan of this type is closed

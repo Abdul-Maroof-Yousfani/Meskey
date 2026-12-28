@@ -6,10 +6,13 @@ use App\Models\Master\ArrivalLocation;
 use App\Models\Master\CompanyLocation;
 use App\Models\Master\Plant;
 use App\Models\Master\ProductionMachine;
+use App\Traits\Cacheable;
 use Illuminate\Database\Eloquent\Model;
 
 class InsuranceAsset extends Model
 {
+    use Cacheable; // master data: queries cache (app/Traits/Cacheable.php)
+
     protected $table = 'insurance_assets';
 
     public const CATEGORIES = [

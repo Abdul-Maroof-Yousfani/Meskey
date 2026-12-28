@@ -3,10 +3,13 @@
 namespace App\Models\Finance;
 
 use App\Models\Master\MasterBank;
+use App\Traits\Cacheable;
 use Illuminate\Database\Eloquent\Model;
 
 class BankLoanLimit extends Model
 {
+    use Cacheable; // master data: queries cache (app/Traits/Cacheable.php)
+
     protected $table = 'bank_loan_limits';
 
     protected $fillable = [
