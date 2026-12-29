@@ -5,7 +5,7 @@
     $charts = [];   // [title, subtitle, type (donut|polar|columns|hbar), series [[name, colorVar]], items [[label, [values], [urls], tone?]], unit?, wide?]
     $kpis = [];     // [title, value, note, icon, url, tone?]
     // JS for an onclick attribute: values as JSON strings, the attribute escaping is left to {{ }}
-    $modalCall = fn($url, $title) => $url ? 'openModal(this, ' . json_encode($url, JSON_UNESCAPED_SLASHES) . ', ' . json_encode($title, JSON_UNESCAPED_UNICODE) . ", true, '85%')" : null;
+    $modalCall = fn($url, $title) => $url ? 'dcOpenList(this, ' . json_encode($url, JSON_UNESCAPED_SLASHES) . ', ' . json_encode($title, JSON_UNESCAPED_UNICODE) . ")" : null;
 
     if ($module === 'arrival') {
         $arr = fn($type, $extra = []) => route('dashboard.list-data') . '?' . http_build_query(array_merge([
@@ -456,9 +456,46 @@
         .dc-card { padding: 14px 14px 10px; }
         .dc-chart-columns { height: 300px; }
     }
+    /* ---- Loader while a list opens ---- */
+    .dc-busy { position: relative; pointer-events: none; }
+    .dc-loader { position: absolute; inset: 0; z-index: 5; border-radius: inherit; display: flex; align-items: center; justify-content: center;
+        gap: 10px; font-size: 12px; font-weight: 600; color: var(--dc-text-2);
+        background: color-mix(in srgb, var(--dc-surface) 78%, transparent); backdrop-filter: blur(1.5px); animation: dc-fade .15s ease-out; }
+    .dc-loader i { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--dc-border); border-top-color: var(--dc-series-1);
+        animation: dc-spin .7s linear infinite; }
+    .dc-kpi .dc-loader i, .dc-tkc .dc-loader i { width: 22px; height: 22px; }
+    @keyframes dc-spin { to { transform: rotate(360deg); } }
+    @keyframes dc-fade { from { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .dc-loader i { animation-duration: 2s; } }
 </style>
 
 <script>
+    // Open a dashboard list in the side drawer, with a loader on the card until the list arrives.
+    // openModal() writes a spinner into its button and later resets that button's HTML; on a chart
+    // box this swapped the live chart for a frozen copy, so it gets a throwaway element instead.
+    window.dcOpenList = function(el, url, title) {
+        const target = el.closest('.dc-kpi, .dc-tkc, .dc-card') || el;
+        if (target.classList.contains('dc-busy')) return;
+        target.classList.add('dc-busy');
+        target.setAttribute('aria-busy', 'true');
+        const loader = document.createElement('span');
+        loader.className = 'dc-loader';
+        loader.setAttribute('role', 'status');
+        loader.innerHTML = '<i aria-hidden="true"></i>' + (target.classList.contains('dc-card') ? 'Loading list…' : '');
+        target.appendChild(loader);
+        const done = () => {
+            loader.remove();
+            target.classList.remove('dc-busy');
+            target.removeAttribute('aria-busy');
+            $(document).off('ajaxComplete', onComplete);
+            clearTimeout(timer);
+        };
+        const onComplete = (e, xhr, settings) => { if (settings && settings.url === url) done(); };
+        const timer = setTimeout(done, 30000);
+        $(document).on('ajaxComplete', onComplete);
+        openModal(document.createElement('span'), url, title, true, '85%');
+    };
+
     $(function() {
         const root = document.querySelector('.dc-root');
         if (!root || !window.echarts) return;
@@ -691,8 +728,8 @@
                     const url = item && item.urls[k];
                     if (!url) return;
                     const title = cfg.title + ' - ' + item.label + (cfg.series.length > 1 ? ' (' + cfg.series[k].name + ')' : '');
+                    dcOpenList(box, url, title);
                     // The drawer covers the chart, so ECharts never sees the mouse leave: clear hover once it opens
-                    openModal(box, url, title, true, '85%');
                     setTimeout(() => clearHover(chart), 0);
                     setTimeout(() => clearHover(chart), 300);
                 });
@@ -738,10 +775,14 @@
         }
 
         // Light / dark switch changes the colours
+        // and the list drawer opening or closing leaves a hover behind: clear it
         let lastDark = document.body.classList.contains('layout-dark');
+        let lastDrawer = document.body.classList.contains('drawer-opened');
         new MutationObserver(() => {
             const dark = document.body.classList.contains('layout-dark');
             if (dark !== lastDark) { lastDark = dark; renderAll(false); }
+            const drawer = document.body.classList.contains('drawer-opened');
+            if (drawer !== lastDrawer) { lastDrawer = drawer; charts.forEach(c => clearHover(c)); }
         }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
         // Cards and cells that open a list work from the keyboard too
