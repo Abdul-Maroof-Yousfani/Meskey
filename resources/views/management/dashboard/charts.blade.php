@@ -1,5 +1,5 @@
 {{-- Chart view of the dashboard: the same numbers as the count cards, drawn with Apache ECharts
-     (public/management/vendor/echarts, Apache-2.0). Each chart is a spec built below; the script at the
+     (public/management/assets/js/echarts, Apache-2.0). Each chart is a spec built below; the script at the
      bottom draws it. A bar, slice or column opens the same list as its count card. --}}
 @php
     $charts = [];   // [title, subtitle, type (donut|polar|columns|hbar), series [[name, colorVar]], items [[label, [values], [urls], tone?]], unit?, wide?]
@@ -662,6 +662,15 @@
             return Math.max(160, cfg.items.length * per + (cfg.series.length > 1 ? 50 : 16));
         }
 
+        // Hide the tooltip and undo the hover highlight / blur on every series
+        function clearHover(chart) {
+            if (!chart || chart.isDisposed()) return;
+            chart.dispatchAction({ type: 'hideTip' });
+            const n = (chart.getOption().series || []).length;
+            for (let i = 0; i < n; i++) chart.dispatchAction({ type: 'downplay', seriesIndex: i });
+            chart.getZr().trigger('globalout');
+        }
+
         function render(box, replay) {
             const cfg = JSON.parse(box.dataset.chart);
             if (!box.clientWidth) return;
@@ -680,8 +689,12 @@
                     const url = item && item.urls[k];
                     if (!url) return;
                     const title = cfg.title + ' - ' + item.label + (cfg.series.length > 1 ? ' (' + cfg.series[k].name + ')' : '');
+                    // The drawer covers the chart, so ECharts never sees the mouse leave: clear hover first
+                    clearHover(chart);
                     openModal(box, url, title, true, '85%');
+                    setTimeout(() => clearHover(chart), 50);
                 });
+                box.addEventListener('mouseleave', () => clearHover(chart));
             }
 
             if (!cfg.items.length) {
