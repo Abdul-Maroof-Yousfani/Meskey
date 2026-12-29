@@ -7,6 +7,9 @@ use App\Models\Sales\FirstWeighbridge;
 use App\Models\Sales\DeliveryOrder;
 use App\Models\Sales\LoadingProgramItem;
 use App\Models\Master\ArrivalTruckType;
+use App\Models\Master\ArrivalLocation;
+use App\Models\Master\CompanyLocation;
+use Illuminate\Support\Facades\DB;
 use App\Models\Master\WeighbridgeAmount;
 use App\Models\Sales\SalesOrder;
 use Illuminate\Http\Request;
@@ -435,46 +438,49 @@ class FirstWeighBridgeController extends Controller
         ->with('deliveryOrders')->findOrFail($request->loading_program_item_id);
         $deliveryOrders = $loadingProgramItem->deliveryOrders;
 
-        // Get company location from delivery order or loading program
-        $companyLocationId = null;
+        // Company locations to look in, in order:
+        // 1) where the truck is loaded (item's arrival location -> its company location)
+        // 2) the delivery orders' company locations  3) the loading program's company locations
+        $candidateIds = collect([ArrivalLocation::whereKey($loadingProgramItem->arrival_location_id)->value('company_location_id')])
+            ->merge($deliveryOrders->pluck('location_id'))
+            ->merge((array) ($loadingProgramItem->loadingProgram->company_locations ?? []))
+            ->flatMap(fn($id) => explode(',', (string) $id))
+            ->map(fn($id) => (int) trim($id))
+            ->filter()
+            ->unique()
+            ->values();
 
-        if ($deliveryOrders->isNotEmpty()) {
-            $companyLocationId = $deliveryOrders->first()->location_id;
-        } else {
-            // Get company location from loading program when no delivery order
-            $companyLocationIds = $loadingProgramItem->loadingProgram->company_locations ?? [];
-            $companyLocationId = is_array($companyLocationIds) ? ($companyLocationIds[0] ?? null) : $companyLocationIds;
-        }
-
-
-        if (!$companyLocationId) {
+        if ($candidateIds->isEmpty()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Company location not found to fetch weighbridge amount.'
             ]);
         }
 
+        $truckType = ArrivalTruckType::findOrFail($request->truck_type_id);
 
-        $trucktype = ArrivalTruckType::with('locationAmounts')->findOrFail($request->truck_type_id);
-        $weighbridgeAmount = $trucktype->locationAmounts
-            ->where('id', $companyLocationId)
-            ->first();
-        // dd($weighbridgeAmount, $companyLocationId, $trucktype);
-        // $weighbridgeAmount = WeighbridgeAmount::where('truck_type_id', $request->truck_type_id)
-        //     ->where('company_location_id', $companyLocationId)
-        //     ->first();
+        // Read the pivot directly (always fresh from the database)
+        $amounts = DB::table('truck_type_weighbridge_amounts')
+            ->where('truck_type_id', $truckType->id)
+            ->whereIn('company_location_id', $candidateIds)
+            ->pluck('amount', 'company_location_id');
 
-        if ($weighbridgeAmount) {
+        $locationId = $candidateIds->first(fn($id) => isset($amounts[$id]));
+
+        if ($locationId) {
             return response()->json([
                 'success' => true,
-                'weighbridge_amount' => $weighbridgeAmount->pivot->amount
-            ]);
-        } else {
-            return response()->json([
-                'success' => false,
-                'message' => 'Weighbridge amount not found for selected truck type and arrival location.'
+                'weighbridge_amount' => $amounts[$locationId]
             ]);
         }
+
+        $locationNames = CompanyLocation::whereIn('id', $candidateIds)->pluck('name')->implode(', ');
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Weighbridge amount not found for truck type "' . $truckType->name . '" at location: '
+                . ($locationNames ?: $candidateIds->implode(', ')) . '. Please add it in Truck Type master.'
+        ]);
     }
 
     public function getDeliveryOrdersBySaleOrder(Request $request)
