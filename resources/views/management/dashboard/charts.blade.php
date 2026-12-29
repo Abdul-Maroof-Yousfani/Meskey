@@ -665,10 +665,12 @@
         // Hide the tooltip and undo the hover highlight / blur on every series
         function clearHover(chart) {
             if (!chart || chart.isDisposed()) return;
-            chart.dispatchAction({ type: 'hideTip' });
-            const n = (chart.getOption().series || []).length;
-            for (let i = 0; i < n; i++) chart.dispatchAction({ type: 'downplay', seriesIndex: i });
-            chart.getZr().trigger('globalout');
+            // Never let this stop the click from opening the list
+            try {
+                chart.dispatchAction({ type: 'hideTip' });
+                const n = (chart.getOption().series || []).length;
+                for (let i = 0; i < n; i++) chart.dispatchAction({ type: 'downplay', seriesIndex: i });
+            } catch (err) {}
         }
 
         function render(box, replay) {
@@ -689,10 +691,10 @@
                     const url = item && item.urls[k];
                     if (!url) return;
                     const title = cfg.title + ' - ' + item.label + (cfg.series.length > 1 ? ' (' + cfg.series[k].name + ')' : '');
-                    // The drawer covers the chart, so ECharts never sees the mouse leave: clear hover first
-                    clearHover(chart);
+                    // The drawer covers the chart, so ECharts never sees the mouse leave: clear hover once it opens
                     openModal(box, url, title, true, '85%');
-                    setTimeout(() => clearHover(chart), 50);
+                    setTimeout(() => clearHover(chart), 0);
+                    setTimeout(() => clearHover(chart), 300);
                 });
                 box.addEventListener('mouseleave', () => clearHover(chart));
             }
