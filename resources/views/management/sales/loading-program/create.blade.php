@@ -198,7 +198,16 @@
                 url: '{{ route('sales.fetchSaleOrdersByLocation') }}',
                 type: 'GET',
                 data: { location_id: locationId },
+                beforeSend: function() {
+                    Swal.fire({
+                        title: "Processing...",
+                        text: "Please wait while fetching sale orders.",
+                        allowOutsideClick: false,
+                        didOpen: () => { Swal.showLoading(); }
+                    });
+                },
                 success: function(response) {
+                    Swal.close();
                     if (response.success) {
                         window.isUpdatingUI = true;
                         // $soSelect.append('<option value="">Select Sale Order</option>');
@@ -218,6 +227,10 @@
 
                         window.isUpdatingUI = false;
                     }
+                },
+                error: function() {
+                    Swal.close();
+                    Swal.fire("Error", "Something went wrong while fetching sale orders.", "error");
                 }
             });
         }
