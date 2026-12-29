@@ -957,7 +957,7 @@ class DeliveryChallanController extends Controller
             ->when($request->filled('date_range_for_filter'), function ($q) use ($request) {
                 $dates = explode(' - ', $request->date_range_for_filter);
                 if (count($dates) == 2) {
-                    $q->whereBetween('dispatch_date', [trim($dates[0]), trim($dates[1])]);
+                    $q->whereBetween('created_at', [trim($dates[0]), trim($dates[1])]);
                 }
             })
             // Filter by Status
