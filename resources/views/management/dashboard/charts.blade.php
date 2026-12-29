@@ -135,11 +135,6 @@
     ])->all();
 @endphp
 
-
-@once
-    <script src="{{ versioned_asset('management/assets/js/echarts/6.1.0/echarts.min.js') }}"></script>
-@endonce
-
 <div class="col-12 dc-root dash-charts">
     @if ($kpis)
         @php $accents = ['blue', 'aqua', 'violet', 'orange']; @endphp
@@ -456,6 +451,12 @@
         .dc-card { padding: 14px 14px 10px; }
         .dc-chart-columns { height: 300px; }
     }
+    /* ---- While the chart library downloads, or if it fails ---- */
+    .dc-lib-loading .dc-chart::after, .dc-lib-failed .dc-chart::after { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        font-size: 12px; color: var(--dc-text-2); }
+    .dc-lib-loading .dc-chart::after { content: "Loading chart…"; animation: dc-pulse 1.2s ease-in-out infinite alternate; }
+    .dc-lib-failed .dc-chart::after { content: "Chart could not load. Switch to Counts and back, or refresh."; }
+    @keyframes dc-pulse { from { opacity: .45; } }
     /* ---- Loader while a list opens ---- */
     .dc-busy { position: relative; pointer-events: none; }
     .dc-loader { position: absolute; inset: 0; z-index: 5; border-radius: inherit; display: flex; align-items: center; justify-content: center;
@@ -498,297 +499,324 @@
 
     $(function() {
         const root = document.querySelector('.dc-root');
-        if (!root || !window.echarts) return;
+        if (!root) return;
 
-        const fmt = (v) => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
-        const charts = new Map();
-
-        function palette() {
-            const style = getComputedStyle(root);
-            const css = (n) => style.getPropertyValue(n).trim();
-            return {
-                surface: css('--dc-surface'), text: css('--dc-text'), text2: css('--dc-text-2'), grid: css('--dc-grid'),
-                axis: css('--dc-axis'), track: css('--dc-track'), border: css('--dc-border'),
-                series: [[css('--dc-series-1'), css('--dc-series-1-soft')], [css('--dc-series-2'), css('--dc-series-2-soft')]],
-                tone: (t) => css('--dc-' + t),
-            };
+        // ECharts is about 1 MB: fetch it only when the chart view is shown, so the count view
+        // (and the rest of the page) never waits for it
+        const libSrc = @json(versioned_asset('management/assets/js/echarts/6.1.0/echarts.min.js'));
+        let libState = 'idle';
+        function boot() {
+            if (libState !== 'idle') return;
+            if (window.echarts) { libState = 'ready'; init(); return; }
+            libState = 'loading';
+            root.classList.remove('dc-lib-failed');
+            root.classList.add('dc-lib-loading');
+            const s = document.createElement('script');
+            s.src = libSrc;
+            s.async = true;
+            s.onload = () => { libState = 'ready'; root.classList.remove('dc-lib-loading'); init(); };
+            s.onerror = () => { libState = 'idle'; s.remove(); root.classList.remove('dc-lib-loading'); root.classList.add('dc-lib-failed'); };
+            document.head.appendChild(s);
         }
+        // The Counts / Charts switch calls this; init() replaces it with the redraw
+        window.dashboardChartsDraw = boot;
+        // Start the download as soon as the pointer heads for the Charts button
+        const chartsBtn = document.querySelector('.dash-view-btn[data-view="charts"]');
+        if (chartsBtn) ['pointerenter', 'focus'].forEach(ev => chartsBtn.addEventListener(ev, boot, { once: true }));
+        if ((document.getElementById('dashboardViews') || {}).getAttribute?.('data-dash-view') === 'charts') boot();
 
-        // Soft top-to-bottom (or left-to-right) gradient from the strong to the soft step of one hue
-        const gradient = (from, to, horizontal) => new echarts.graphic.LinearGradient(0, 0, horizontal ? 1 : 0, horizontal ? 0 : 1,
-            [{ offset: 0, color: horizontal ? to : from }, { offset: 1, color: horizontal ? from : to }]);
+        function init() {
 
-        function colorOf(cfg, item, k, p, horizontal) {
-            if (item.tone && cfg.series.length === 1) return p.tone(item.tone);
-            const [strong, soft] = p.series[k] || p.series[0];
-            return gradient(strong, soft, horizontal);
-        }
+            const fmt = (v) => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+            const charts = new Map();
 
-        function tooltip(p, trigger) {
-            return {
-                trigger,
-                confine: true,
-                backgroundColor: p.surface,
-                borderColor: p.border,
-                borderWidth: 1,
-                padding: [8, 12],
-                textStyle: { color: p.text, fontSize: 12 },
-                extraCssText: 'border-radius:10px;box-shadow:0 8px 24px rgba(16,24,40,.16);',
-                axisPointer: { type: 'shadow', shadowStyle: { color: p.grid, opacity: .55 } },
-            };
-        }
+            function palette() {
+                const style = getComputedStyle(root);
+                const css = (n) => style.getPropertyValue(n).trim();
+                return {
+                    surface: css('--dc-surface'), text: css('--dc-text'), text2: css('--dc-text-2'), grid: css('--dc-grid'),
+                    axis: css('--dc-axis'), track: css('--dc-track'), border: css('--dc-border'),
+                    series: [[css('--dc-series-1'), css('--dc-series-1-soft')], [css('--dc-series-2'), css('--dc-series-2-soft')]],
+                    tone: (t) => css('--dc-' + t),
+                };
+            }
 
-        function legend(cfg, p, top) {
-            return cfg.series.length > 1 ? {
-                top: top || 0, right: 6, icon: 'roundRect', itemWidth: 12, itemHeight: 12, itemGap: 16,
-                textStyle: { color: p.text2, fontSize: 12 },
-            } : undefined;
-        }
+            // Soft top-to-bottom (or left-to-right) gradient from the strong to the soft step of one hue
+            const gradient = (from, to, horizontal) => new echarts.graphic.LinearGradient(0, 0, horizontal ? 1 : 0, horizontal ? 0 : 1,
+                [{ offset: 0, color: horizontal ? to : from }, { offset: 1, color: horizontal ? from : to }]);
 
-        const base = (p) => ({
-            backgroundColor: 'transparent',
-            textStyle: { fontFamily: 'inherit' },
-            animationDuration: 900,
-            animationEasing: 'cubicOut',
-            animationDurationUpdate: 500,
-        });
+            function colorOf(cfg, item, k, p, horizontal) {
+                if (item.tone && cfg.series.length === 1) return p.tone(item.tone);
+                const [strong, soft] = p.series[k] || p.series[0];
+                return gradient(strong, soft, horizontal);
+            }
 
-        function donut(cfg, p, w, h) {
-            const narrow = w < 460;
-            const total = cfg.items.reduce((s, i) => s + i.values[0], 0);
-            const center = narrow ? ['50%', '42%'] : ['34%', '52%'];
-            const cx = w * parseFloat(center[0]) / 100, cy = h * parseFloat(center[1]) / 100;
-            return {
-                ...base(p),
-                tooltip: { ...tooltip(p, 'item'), formatter: (x) => `${x.marker} ${x.name}<br><b>${fmt(x.value)}</b> &nbsp;(${x.percent}%)` },
-                graphic: [
-                    { type: 'text', x: cx, y: cy - 10, silent: true, style: { text: fmt(total), fill: p.text, fontSize: 26, fontWeight: 700, align: 'center', verticalAlign: 'middle' } },
-                    { type: 'text', x: cx, y: cy + 16, silent: true, style: { text: cfg.series[0].name, fill: p.text2, fontSize: 12, align: 'center', verticalAlign: 'middle' } },
-                ],
-                legend: {
-                    orient: narrow ? 'horizontal' : 'vertical', ...(narrow ? { bottom: 0, left: 'center' } : { right: '4%', top: 'middle' }),
-                    icon: 'circle', itemWidth: 10, itemHeight: 10, itemGap: narrow ? 14 : 18,
-                    formatter: (name) => {
-                        const it = cfg.items.find(i => i.label === name);
-                        const v = it ? it.values[0] : 0;
-                        const pct = total ? Math.round(v / total * 100) : 0;
-                        // Narrow: one short line per item, spaces keep the parts apart
-                        return narrow ? `{n|${name}} {v|${fmt(v)}} {p|(${pct}%)}` : `{n|${name}}{v|${fmt(v)}}{p|${pct}%}`;
-                    },
-                    textStyle: { rich: {
-                        n: { color: p.text2, fontSize: 12, width: narrow ? undefined : 90, padding: [0, 6, 0, 0] },
-                        v: { color: p.text, fontSize: 13, fontWeight: 700, width: narrow ? undefined : 52, align: narrow ? 'left' : 'right', padding: [0, 4, 0, narrow ? 0 : 4] },
-                        p: { color: p.text2, fontSize: 11 },
-                    } },
-                },
-                series: [{
-                    type: 'pie', radius: ['58%', '80%'], center, padAngle: 2, minAngle: 3, avoidLabelOverlap: true,
-                    itemStyle: { borderRadius: 8, borderColor: p.surface, borderWidth: 2 },
-                    label: { show: false },
-                    emphasis: { scaleSize: 6, itemStyle: { shadowBlur: 16, shadowColor: 'rgba(0,0,0,.18)' } },
-                    animationType: 'scale', animationEasing: 'cubicOut',
-                    data: cfg.items.map(i => ({ name: i.label, value: i.values[0], itemStyle: { color: i.tone ? p.tone(i.tone) : p.series[0][0] } })),
-                }],
-            };
-        }
+            function tooltip(p, trigger) {
+                return {
+                    trigger,
+                    confine: true,
+                    backgroundColor: p.surface,
+                    borderColor: p.border,
+                    borderWidth: 1,
+                    padding: [8, 12],
+                    textStyle: { color: p.text, fontSize: 12 },
+                    extraCssText: 'border-radius:10px;box-shadow:0 8px 24px rgba(16,24,40,.16);',
+                    axisPointer: { type: 'shadow', shadowStyle: { color: p.grid, opacity: .55 } },
+                };
+            }
 
-        // Radial bars: one ring per item over a 270° track, names in the open quarter
-        function polar(cfg, p, w, h) {
-            const max = Math.max(1, ...cfg.items.map(i => i.values[0]));
-            const trackMax = max * 1.15;
-            return {
-                ...base(p),
-                tooltip: { ...tooltip(p, 'item'), formatter: (x) => x.seriesIndex === 0 ? '' : `${x.marker} ${x.name}<br><b>${fmt(x.value)}</b>` },
-                polar: { radius: ['22%', '86%'], center: ['50%', '54%'] },
-                angleAxis: { max: trackMax / 0.75, startAngle: 90, show: false },
-                radiusAxis: {
-                    type: 'category', data: cfg.items.map(i => i.label), inverse: true, z: 10,
-                    axisLine: { show: false }, axisTick: { show: false },
-                    axisLabel: {
-                        interval: 0, align: 'right', margin: 8,
-                        formatter: (name, idx) => {
-                            const room = Math.floor((w / 2 - 50) / 6.5);
-                            const n = name.length > room ? name.slice(0, Math.max(4, room - 1)).trimEnd() + '…' : name;
-                            return `{n|${n}}  {v|${fmt(cfg.items[idx].values[0])}}`;
+            function legend(cfg, p, top) {
+                return cfg.series.length > 1 ? {
+                    top: top || 0, right: 6, icon: 'roundRect', itemWidth: 12, itemHeight: 12, itemGap: 16,
+                    textStyle: { color: p.text2, fontSize: 12 },
+                } : undefined;
+            }
+
+            const base = (p) => ({
+                backgroundColor: 'transparent',
+                textStyle: { fontFamily: 'inherit' },
+                animationDuration: 900,
+                animationEasing: 'cubicOut',
+                animationDurationUpdate: 500,
+            });
+
+            function donut(cfg, p, w, h) {
+                const narrow = w < 460;
+                const total = cfg.items.reduce((s, i) => s + i.values[0], 0);
+                const center = narrow ? ['50%', '42%'] : ['34%', '52%'];
+                const cx = w * parseFloat(center[0]) / 100, cy = h * parseFloat(center[1]) / 100;
+                return {
+                    ...base(p),
+                    tooltip: { ...tooltip(p, 'item'), formatter: (x) => `${x.marker} ${x.name}<br><b>${fmt(x.value)}</b> &nbsp;(${x.percent}%)` },
+                    graphic: [
+                        { type: 'text', x: cx, y: cy - 10, silent: true, style: { text: fmt(total), fill: p.text, fontSize: 26, fontWeight: 700, align: 'center', verticalAlign: 'middle' } },
+                        { type: 'text', x: cx, y: cy + 16, silent: true, style: { text: cfg.series[0].name, fill: p.text2, fontSize: 12, align: 'center', verticalAlign: 'middle' } },
+                    ],
+                    legend: {
+                        orient: narrow ? 'horizontal' : 'vertical', ...(narrow ? { bottom: 0, left: 'center' } : { right: '4%', top: 'middle' }),
+                        icon: 'circle', itemWidth: 10, itemHeight: 10, itemGap: narrow ? 14 : 18,
+                        formatter: (name) => {
+                            const it = cfg.items.find(i => i.label === name);
+                            const v = it ? it.values[0] : 0;
+                            const pct = total ? Math.round(v / total * 100) : 0;
+                            // Narrow: one short line per item, spaces keep the parts apart
+                            return narrow ? `{n|${name}} {v|${fmt(v)}} {p|(${pct}%)}` : `{n|${name}}{v|${fmt(v)}}{p|${pct}%}`;
                         },
-                        rich: { n: { color: p.text2, fontSize: 12 }, v: { color: p.text, fontWeight: 700, fontSize: 12 } },
+                        textStyle: { rich: {
+                            n: { color: p.text2, fontSize: 12, width: narrow ? undefined : 90, padding: [0, 6, 0, 0] },
+                            v: { color: p.text, fontSize: 13, fontWeight: 700, width: narrow ? undefined : 52, align: narrow ? 'left' : 'right', padding: [0, 4, 0, narrow ? 0 : 4] },
+                            p: { color: p.text2, fontSize: 11 },
+                        } },
                     },
-                },
-                series: [
-                    { type: 'bar', coordinateSystem: 'polar', silent: true, barWidth: '62%', roundCap: true, z: 1, animation: false,
-                        itemStyle: { color: p.track }, data: cfg.items.map(() => trackMax), tooltip: { show: false } },
-                    { type: 'bar', coordinateSystem: 'polar', barWidth: '62%', barGap: '-100%', roundCap: true, z: 2,
-                        name: cfg.series[0].name, animationDelay: (i) => i * 90,
-                        emphasis: { focus: 'self', itemStyle: { shadowBlur: 12, shadowColor: 'rgba(0,0,0,.18)' } },
-                        data: cfg.items.map((i) => ({ value: i.values[0], name: i.label,
-                            itemStyle: { color: i.tone ? p.tone(i.tone) : p.series[0][0] } })) },
-                ],
-            };
-        }
-
-        function columns(cfg, p, w) {
-            const n = cfg.items.length;
-            const multi = cfg.series.length > 1;
-            const band = (w - 60) / Math.max(1, n);
-            const rotate = band < 74 ? 35 : 0;
-            return {
-                ...base(p),
-                tooltip: { ...tooltip(p, 'axis'), formatter: (xs) => `<div style="color:${p.text2};margin-bottom:4px">${xs[0].name}</div>` +
-                    xs.map(x => `${x.marker} <b>${fmt(x.value)}</b> &nbsp;${x.seriesName}`).join('<br>') },
-                legend: legend(cfg, p),
-                grid: { left: 4, right: 8, top: multi ? 40 : 26, bottom: 4, containLabel: true },
-                xAxis: {
-                    type: 'category', data: cfg.items.map(i => i.label),
-                    axisLine: { lineStyle: { color: p.axis } }, axisTick: { show: false },
-                    axisLabel: { color: p.text2, fontSize: 12, interval: 0, rotate, hideOverlap: false,
-                        width: rotate ? 110 : Math.max(50, band - 8), overflow: 'break', lineHeight: 15 },
-                },
-                yAxis: {
-                    type: 'value', minInterval: 1, splitNumber: 4,
-                    axisLabel: { color: p.text2, fontSize: 11 },
-                    splitLine: { lineStyle: { color: p.grid, type: [4, 4] } },
-                },
-                series: cfg.series.map((s, k) => ({
-                    type: 'bar', name: s.name, barMaxWidth: multi ? 26 : 44, barGap: '25%',
-                    showBackground: !multi, backgroundStyle: { color: p.track, borderRadius: [10, 10, 0, 0] },
-                    itemStyle: { borderRadius: [10, 10, 0, 0], color: p.series[k][0] },
-                    label: { show: true, position: 'top', distance: 6, color: p.text, fontSize: 12, fontWeight: 700,
-                        formatter: (x) => (multi && !x.value) ? '' : fmt(x.value) },
-                    emphasis: { focus: multi ? 'series' : 'none', itemStyle: { shadowBlur: 14, shadowColor: 'rgba(37,125,224,.35)' } },
-                    animationDelay: (i) => i * 70 + k * 120,
-                    data: cfg.items.map(i => ({ value: i.values[k], itemStyle: { color: colorOf(cfg, i, k, p, false) } })),
-                })),
-            };
-        }
-
-        function hbars(cfg, p, w) {
-            const multi = cfg.series.length > 1;
-            return {
-                ...base(p),
-                tooltip: { ...tooltip(p, 'axis'), formatter: (xs) => `<div style="color:${p.text2};margin-bottom:4px">${xs[0].name}</div>` +
-                    xs.map(x => `${x.marker} <b>${fmt(x.value)}</b> &nbsp;${x.seriesName}`).join('<br>') },
-                legend: legend(cfg, p),
-                grid: { left: 4, right: 46, top: multi ? 36 : 6, bottom: 4, containLabel: true },
-                xAxis: { type: 'value', show: false, max: (v) => Math.max(1, v.max) },
-                yAxis: {
-                    type: 'category', inverse: true, data: cfg.items.map(i => i.label),
-                    axisLine: { show: false }, axisTick: { show: false },
-                    axisLabel: { color: p.text, fontSize: 12, width: Math.min(170, w * 0.34), overflow: 'truncate', margin: 12 },
-                },
-                series: cfg.series.map((s, k) => ({
-                    type: 'bar', name: s.name, barMaxWidth: multi ? 12 : 16, barGap: '40%',
-                    showBackground: true, backgroundStyle: { color: p.track, borderRadius: 10 },
-                    itemStyle: { borderRadius: 10, color: p.series[k][0] },
-                    label: { show: true, position: 'right', distance: 8, color: p.text, fontSize: 12, fontWeight: 700,
-                        formatter: (x) => (multi && !x.value) ? '' : fmt(x.value) },
-                    emphasis: { focus: multi ? 'series' : 'none' },
-                    animationDelay: (i) => i * 60 + k * 100,
-                    data: cfg.items.map(i => ({ value: i.values[k], itemStyle: { color: colorOf(cfg, i, k, p, true) } })),
-                })),
-            };
-        }
-
-        const builders = { donut, polar, columns, hbar: hbars };
-
-        // Columns too narrow for their names (mobile) read better as horizontal bars
-        const kindOf = (cfg, w) => cfg.type === 'columns' && (w - 60) / Math.max(1, cfg.items.length) < 64 ? 'hbar' : cfg.type;
-
-        function heightFor(cfg, kind) {
-            if (kind !== 'hbar') return null;
-            const per = cfg.series.length > 1 ? 52 : 40;
-            return Math.max(160, cfg.items.length * per + (cfg.series.length > 1 ? 50 : 16));
-        }
-
-        // Hide the tooltip and undo the hover highlight / blur on every series
-        function clearHover(chart) {
-            if (!chart || chart.isDisposed()) return;
-            // Never let this stop the click from opening the list
-            try {
-                chart.dispatchAction({ type: 'hideTip' });
-                const n = (chart.getOption().series || []).length;
-                for (let i = 0; i < n; i++) chart.dispatchAction({ type: 'downplay', seriesIndex: i });
-            } catch (err) {}
-        }
-
-        function render(box, replay) {
-            const cfg = JSON.parse(box.dataset.chart);
-            if (!box.clientWidth) return;
-            const kind = kindOf(cfg, box.clientWidth);
-            const h = heightFor(cfg, kind);
-            box.style.height = h ? h + 'px' : '';
-
-            let chart = charts.get(box);
-            if (!chart) {
-                chart = echarts.init(box, null, { renderer: 'svg' });
-                charts.set(box, chart);
-                chart.on('click', (e) => {
-                    if (cfg.type === 'polar' && e.seriesIndex === 0) return;
-                    const k = cfg.type === 'polar' ? 0 : (e.seriesIndex || 0);
-                    const item = cfg.items[e.dataIndex];
-                    const url = item && item.urls[k];
-                    if (!url) return;
-                    const title = cfg.title + ' - ' + item.label + (cfg.series.length > 1 ? ' (' + cfg.series[k].name + ')' : '');
-                    dcOpenList(box, url, title);
-                    // The drawer covers the chart, so ECharts never sees the mouse leave: clear hover once it opens
-                    setTimeout(() => clearHover(chart), 0);
-                    setTimeout(() => clearHover(chart), 300);
-                });
-                box.addEventListener('mouseleave', () => clearHover(chart));
+                    series: [{
+                        type: 'pie', radius: ['58%', '80%'], center, padAngle: 2, minAngle: 3, avoidLabelOverlap: true,
+                        itemStyle: { borderRadius: 8, borderColor: p.surface, borderWidth: 2 },
+                        label: { show: false },
+                        emphasis: { scaleSize: 6, itemStyle: { shadowBlur: 16, shadowColor: 'rgba(0,0,0,.18)' } },
+                        animationType: 'scale', animationEasing: 'cubicOut',
+                        data: cfg.items.map(i => ({ name: i.label, value: i.values[0], itemStyle: { color: i.tone ? p.tone(i.tone) : p.series[0][0] } })),
+                    }],
+                };
             }
 
-            if (!cfg.items.length) {
-                chart.clear();
-                chart.setOption({ title: { text: 'Nothing waiting right now', left: 'center', top: 'middle',
-                    textStyle: { color: palette().text2, fontSize: 13, fontWeight: 400 } } });
-                return;
+            // Radial bars: one ring per item over a 270° track, names in the open quarter
+            function polar(cfg, p, w, h) {
+                const max = Math.max(1, ...cfg.items.map(i => i.values[0]));
+                const trackMax = max * 1.15;
+                return {
+                    ...base(p),
+                    tooltip: { ...tooltip(p, 'item'), formatter: (x) => x.seriesIndex === 0 ? '' : `${x.marker} ${x.name}<br><b>${fmt(x.value)}</b>` },
+                    polar: { radius: ['22%', '86%'], center: ['50%', '54%'] },
+                    angleAxis: { max: trackMax / 0.75, startAngle: 90, show: false },
+                    radiusAxis: {
+                        type: 'category', data: cfg.items.map(i => i.label), inverse: true, z: 10,
+                        axisLine: { show: false }, axisTick: { show: false },
+                        axisLabel: {
+                            interval: 0, align: 'right', margin: 8,
+                            formatter: (name, idx) => {
+                                const room = Math.floor((w / 2 - 50) / 6.5);
+                                const n = name.length > room ? name.slice(0, Math.max(4, room - 1)).trimEnd() + '…' : name;
+                                return `{n|${n}}  {v|${fmt(cfg.items[idx].values[0])}}`;
+                            },
+                            rich: { n: { color: p.text2, fontSize: 12 }, v: { color: p.text, fontWeight: 700, fontSize: 12 } },
+                        },
+                    },
+                    series: [
+                        { type: 'bar', coordinateSystem: 'polar', silent: true, barWidth: '62%', roundCap: true, z: 1, animation: false,
+                            itemStyle: { color: p.track }, data: cfg.items.map(() => trackMax), tooltip: { show: false } },
+                        { type: 'bar', coordinateSystem: 'polar', barWidth: '62%', barGap: '-100%', roundCap: true, z: 2,
+                            name: cfg.series[0].name, animationDelay: (i) => i * 90,
+                            emphasis: { focus: 'self', itemStyle: { shadowBlur: 12, shadowColor: 'rgba(0,0,0,.18)' } },
+                            data: cfg.items.map((i) => ({ value: i.values[0], name: i.label,
+                                itemStyle: { color: i.tone ? p.tone(i.tone) : p.series[0][0] } })) },
+                    ],
+                };
             }
 
-            chart.resize();
-            const option = builders[kind](cfg, palette(), box.clientWidth, box.clientHeight);
-            // Pointer only where a list can open
-            (option.series || []).forEach((s, k) => s.cursor = cfg.items.some(i => i.urls[cfg.type === 'polar' ? 0 : k]) ? 'pointer' : 'default');
-            if (replay) chart.clear();
-            chart.setOption(option, true);
-        }
+            function columns(cfg, p, w) {
+                const n = cfg.items.length;
+                const multi = cfg.series.length > 1;
+                const band = (w - 60) / Math.max(1, n);
+                const rotate = band < 74 ? 35 : 0;
+                return {
+                    ...base(p),
+                    tooltip: { ...tooltip(p, 'axis'), formatter: (xs) => `<div style="color:${p.text2};margin-bottom:4px">${xs[0].name}</div>` +
+                        xs.map(x => `${x.marker} <b>${fmt(x.value)}</b> &nbsp;${x.seriesName}`).join('<br>') },
+                    legend: legend(cfg, p),
+                    grid: { left: 4, right: 8, top: multi ? 40 : 26, bottom: 4, containLabel: true },
+                    xAxis: {
+                        type: 'category', data: cfg.items.map(i => i.label),
+                        axisLine: { lineStyle: { color: p.axis } }, axisTick: { show: false },
+                        axisLabel: { color: p.text2, fontSize: 12, interval: 0, rotate, hideOverlap: false,
+                            width: rotate ? 110 : Math.max(50, band - 8), overflow: 'break', lineHeight: 15 },
+                    },
+                    yAxis: {
+                        type: 'value', minInterval: 1, splitNumber: 4,
+                        axisLabel: { color: p.text2, fontSize: 11 },
+                        splitLine: { lineStyle: { color: p.grid, type: [4, 4] } },
+                    },
+                    series: cfg.series.map((s, k) => ({
+                        type: 'bar', name: s.name, barMaxWidth: multi ? 26 : 44, barGap: '25%',
+                        showBackground: !multi, backgroundStyle: { color: p.track, borderRadius: [10, 10, 0, 0] },
+                        itemStyle: { borderRadius: [10, 10, 0, 0], color: p.series[k][0] },
+                        label: { show: true, position: 'top', distance: 6, color: p.text, fontSize: 12, fontWeight: 700,
+                            formatter: (x) => (multi && !x.value) ? '' : fmt(x.value) },
+                        emphasis: { focus: multi ? 'series' : 'none', itemStyle: { shadowBlur: 14, shadowColor: 'rgba(37,125,224,.35)' } },
+                        animationDelay: (i) => i * 70 + k * 120,
+                        data: cfg.items.map(i => ({ value: i.values[k], itemStyle: { color: colorOf(cfg, i, k, p, false) } })),
+                    })),
+                };
+            }
 
-        const boxes = () => root.querySelectorAll('.dc-chart');
-        const renderAll = (replay) => boxes().forEach(b => render(b, replay));
+            function hbars(cfg, p, w) {
+                const multi = cfg.series.length > 1;
+                return {
+                    ...base(p),
+                    tooltip: { ...tooltip(p, 'axis'), formatter: (xs) => `<div style="color:${p.text2};margin-bottom:4px">${xs[0].name}</div>` +
+                        xs.map(x => `${x.marker} <b>${fmt(x.value)}</b> &nbsp;${x.seriesName}`).join('<br>') },
+                    legend: legend(cfg, p),
+                    grid: { left: 4, right: 46, top: multi ? 36 : 6, bottom: 4, containLabel: true },
+                    xAxis: { type: 'value', show: false, max: (v) => Math.max(1, v.max) },
+                    yAxis: {
+                        type: 'category', inverse: true, data: cfg.items.map(i => i.label),
+                        axisLine: { show: false }, axisTick: { show: false },
+                        axisLabel: { color: p.text, fontSize: 12, width: Math.min(170, w * 0.34), overflow: 'truncate', margin: 12 },
+                    },
+                    series: cfg.series.map((s, k) => ({
+                        type: 'bar', name: s.name, barMaxWidth: multi ? 12 : 16, barGap: '40%',
+                        showBackground: true, backgroundStyle: { color: p.track, borderRadius: 10 },
+                        itemStyle: { borderRadius: 10, color: p.series[k][0] },
+                        label: { show: true, position: 'right', distance: 8, color: p.text, fontSize: 12, fontWeight: 700,
+                            formatter: (x) => (multi && !x.value) ? '' : fmt(x.value) },
+                        emphasis: { focus: multi ? 'series' : 'none' },
+                        animationDelay: (i) => i * 60 + k * 100,
+                        data: cfg.items.map(i => ({ value: i.values[k], itemStyle: { color: colorOf(cfg, i, k, p, true) } })),
+                    })),
+                };
+            }
 
-        // The Counts / Charts switch calls this: draw with the entry animation again
-        window.dashboardChartsDraw = () => requestAnimationFrame(() => renderAll(true));
+            const builders = { donut, polar, columns, hbar: hbars };
 
-        // Hidden charts have no size: draw or resize when the box gets one
-        if (window.ResizeObserver) {
-            const seen = new WeakMap();
-            const observer = new ResizeObserver(entries => entries.forEach(entry => {
-                const w = Math.round(entry.contentRect.width);
-                if (!w || seen.get(entry.target) === w) return;
-                const first = !seen.has(entry.target);
-                seen.set(entry.target, w);
-                const chart = charts.get(entry.target);
-                // Layout depends on width (donut legend, label rotation): rebuild, not just resize
-                if (chart && !first) { chart.resize(); render(entry.target, false); } else render(entry.target, true);
+            // Columns too narrow for their names (mobile) read better as horizontal bars
+            const kindOf = (cfg, w) => cfg.type === 'columns' && (w - 60) / Math.max(1, cfg.items.length) < 64 ? 'hbar' : cfg.type;
+
+            function heightFor(cfg, kind) {
+                if (kind !== 'hbar') return null;
+                const per = cfg.series.length > 1 ? 52 : 40;
+                return Math.max(160, cfg.items.length * per + (cfg.series.length > 1 ? 50 : 16));
+            }
+
+            // Hide the tooltip and undo the hover highlight / blur on every series
+            function clearHover(chart) {
+                if (!chart || chart.isDisposed()) return;
+                // Never let this stop the click from opening the list
+                try {
+                    chart.dispatchAction({ type: 'hideTip' });
+                    const n = (chart.getOption().series || []).length;
+                    for (let i = 0; i < n; i++) chart.dispatchAction({ type: 'downplay', seriesIndex: i });
+                } catch (err) {}
+            }
+
+            function render(box, replay) {
+                const cfg = JSON.parse(box.dataset.chart);
+                if (!box.clientWidth) return;
+                const kind = kindOf(cfg, box.clientWidth);
+                const h = heightFor(cfg, kind);
+                box.style.height = h ? h + 'px' : '';
+
+                let chart = charts.get(box);
+                if (!chart) {
+                    chart = echarts.init(box, null, { renderer: 'svg' });
+                    charts.set(box, chart);
+                    chart.on('click', (e) => {
+                        if (cfg.type === 'polar' && e.seriesIndex === 0) return;
+                        const k = cfg.type === 'polar' ? 0 : (e.seriesIndex || 0);
+                        const item = cfg.items[e.dataIndex];
+                        const url = item && item.urls[k];
+                        if (!url) return;
+                        const title = cfg.title + ' - ' + item.label + (cfg.series.length > 1 ? ' (' + cfg.series[k].name + ')' : '');
+                        dcOpenList(box, url, title);
+                        // The drawer covers the chart, so ECharts never sees the mouse leave: clear hover once it opens
+                        setTimeout(() => clearHover(chart), 0);
+                        setTimeout(() => clearHover(chart), 300);
+                    });
+                    box.addEventListener('mouseleave', () => clearHover(chart));
+                }
+
+                if (!cfg.items.length) {
+                    chart.clear();
+                    chart.setOption({ title: { text: 'Nothing waiting right now', left: 'center', top: 'middle',
+                        textStyle: { color: palette().text2, fontSize: 13, fontWeight: 400 } } });
+                    return;
+                }
+
+                chart.resize();
+                const option = builders[kind](cfg, palette(), box.clientWidth, box.clientHeight);
+                // Pointer only where a list can open
+                (option.series || []).forEach((s, k) => s.cursor = cfg.items.some(i => i.urls[cfg.type === 'polar' ? 0 : k]) ? 'pointer' : 'default');
+                if (replay) chart.clear();
+                chart.setOption(option, true);
+            }
+
+            const boxes = () => root.querySelectorAll('.dc-chart');
+            const renderAll = (replay) => boxes().forEach(b => render(b, replay));
+
+            // The Counts / Charts switch calls this: draw with the entry animation again
+            window.dashboardChartsDraw = () => requestAnimationFrame(() => renderAll(true));
+
+            // Hidden charts have no size: draw or resize when the box gets one
+            if (window.ResizeObserver) {
+                const seen = new WeakMap();
+                const observer = new ResizeObserver(entries => entries.forEach(entry => {
+                    const w = Math.round(entry.contentRect.width);
+                    if (!w || seen.get(entry.target) === w) return;
+                    const first = !seen.has(entry.target);
+                    seen.set(entry.target, w);
+                    const chart = charts.get(entry.target);
+                    // Layout depends on width (donut legend, label rotation): rebuild, not just resize
+                    if (chart && !first) { chart.resize(); render(entry.target, false); } else render(entry.target, true);
+                }));
+                boxes().forEach(b => observer.observe(b));
+            } else {
+                $(window).on('resize', () => charts.forEach(c => c.resize()));
+            }
+
+            // Light / dark switch changes the colours
+            // and the list drawer opening or closing leaves a hover behind: clear it
+            let lastDark = document.body.classList.contains('layout-dark');
+            let lastDrawer = document.body.classList.contains('drawer-opened');
+            new MutationObserver(() => {
+                const dark = document.body.classList.contains('layout-dark');
+                if (dark !== lastDark) { lastDark = dark; renderAll(false); }
+                const drawer = document.body.classList.contains('drawer-opened');
+                if (drawer !== lastDrawer) { lastDrawer = drawer; charts.forEach(c => clearHover(c)); }
+            }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+            // Cards and cells that open a list work from the keyboard too
+            root.querySelectorAll('.dc-kpi[role="button"], .dc-tkc [role="button"]').forEach(k => k.addEventListener('keydown', e => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); k.click(); }
             }));
-            boxes().forEach(b => observer.observe(b));
-        } else {
-            $(window).on('resize', () => charts.forEach(c => c.resize()));
+            renderAll(true);
         }
-
-        // Light / dark switch changes the colours
-        // and the list drawer opening or closing leaves a hover behind: clear it
-        let lastDark = document.body.classList.contains('layout-dark');
-        let lastDrawer = document.body.classList.contains('drawer-opened');
-        new MutationObserver(() => {
-            const dark = document.body.classList.contains('layout-dark');
-            if (dark !== lastDark) { lastDark = dark; renderAll(false); }
-            const drawer = document.body.classList.contains('drawer-opened');
-            if (drawer !== lastDrawer) { lastDrawer = drawer; charts.forEach(c => clearHover(c)); }
-        }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-
-        // Cards and cells that open a list work from the keyboard too
-        root.querySelectorAll('.dc-kpi[role="button"], .dc-tkc [role="button"]').forEach(k => k.addEventListener('keydown', e => {
-            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); k.click(); }
-        }));
-        renderAll(true);
     });
 </script>
