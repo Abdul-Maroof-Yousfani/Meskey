@@ -105,6 +105,7 @@
                                         <tr>
                                             <th class="col-sm-1">S No. </th>
                                             <th class="col-sm-2">Customer </th>
+                                            <th class="col-sm-2">Father Name </th>
                                             <th class="col-sm-2">Company </th>
                                             <th class="col-sm-2">COA Hierarchy </th>
                                             <th class="col-sm-1">Type </th>

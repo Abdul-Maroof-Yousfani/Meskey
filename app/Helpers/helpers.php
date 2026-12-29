@@ -2744,9 +2744,15 @@ function getProductCategory($product_id)
 
 function initialSamplingDonePurchaserwise($purchase_id, $from_date, $to_date, $location_id = null)
 {
+    // The dashboard asks for the same purchaser several times in one page: count once per request
+    static $cache = [];
+    $key = implode('|', [auth()->id(), $purchase_id, $from_date, $to_date, $location_id]);
+    if (array_key_exists($key, $cache)) {
+        return $cache[$key];
+    }
     $dateRange = [$from_date, $to_date];
     // dd($dateRange);
-    return ArrivalSamplingRequest::whereHas('arrivalTicket', function ($q) use ($dateRange) {
+    return $cache[$key] = ArrivalSamplingRequest::whereHas('arrivalTicket', function ($q) use ($dateRange) {
         // $q->whereBetween('created_at', $dateRange);
     })
 
@@ -2766,9 +2772,15 @@ function initialSamplingDonePurchaserwise($purchase_id, $from_date, $to_date, $l
 
 function innerSamplingDonePurchaserwise($purchase_id, $from_date, $to_date, $location_id = null)
 {
+    // The dashboard asks for the same purchaser several times in one page: count once per request
+    static $cache = [];
+    $key = implode('|', [auth()->id(), $purchase_id, $from_date, $to_date, $location_id]);
+    if (array_key_exists($key, $cache)) {
+        return $cache[$key];
+    }
     $dateRange = [$from_date, $to_date];
     // dd($dateRange);
-    return ArrivalSamplingRequest::whereHas('arrivalTicket', function ($q) use ($dateRange) {
+    return $cache[$key] = ArrivalSamplingRequest::whereHas('arrivalTicket', function ($q) use ($dateRange) {
         // $q->whereBetween('created_at', $dateRange);
     })
 

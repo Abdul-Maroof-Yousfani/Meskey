@@ -18,7 +18,7 @@ jobs:
           password: ${{ secrets.FTPD_PASSWORD }}
           protocol: ftp
           port: 21
-          server-dir: ./
+          server-dir: /var/www/meskay.inplsoftwares.online/
           local-dir: ./
           dangerous-clean-slate: false
           log-level: verbose

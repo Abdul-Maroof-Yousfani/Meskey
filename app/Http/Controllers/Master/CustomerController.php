@@ -52,6 +52,7 @@ class CustomerController extends Controller
                     $sq->where('name', 'like', $searchTerm)
                         ->orWhere('company_name', 'like', $searchTerm)
                         ->orWhere('owner_name', 'like', $searchTerm)
+                        ->orWhere('father_name', 'like', $searchTerm)
                         ->orWhere('unique_no', 'like', $searchTerm)
                         ->orWhereHas('account', function ($aq) use ($searchTerm) {
                             $aq->where('hierarchy_path', 'like', $searchTerm)

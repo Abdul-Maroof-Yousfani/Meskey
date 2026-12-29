@@ -87,7 +87,8 @@
             </div>
             <div class="col-6 text-right mph-actions"></div>
         </div>
-        <div class="row">
+        @php $hasChartView = in_array($module, ['arrival', 'sales', 'sales_trucks']); @endphp
+        <div class="row" id="dashboardViews" data-dash-view="counts">
             <div class="col-12">
                 {{-- filterForm: mobile par filter sheet me jata hai. Filter khud change par page reload karta hai
                      (neeche ka script), is liye form ka apna submit band. Desktop layout same. --}}
@@ -123,11 +124,34 @@
                     </button>
                 </div>
                 </form>
+
+                {{-- Counts / Charts switch: outside the form so it stays on screen on mobile (the form goes in a sheet there) --}}
+                @if ($hasChartView)
+                    <div class="dash-view-bar">
+                        <div class="dash-view-switch" role="radiogroup" aria-label="Dashboard view">
+                            <button type="button" class="dash-view-btn" data-view="counts" role="radio" aria-checked="true">
+                                <i class="ft-grid"></i><span>Counts</span>
+                            </button>
+                            <button type="button" class="dash-view-btn" data-view="charts" role="radio" aria-checked="false">
+                                <i class="ft-bar-chart-2"></i><span>Charts</span>
+                            </button>
+                            <span class="dash-view-thumb" aria-hidden="true"></span>
+                        </div>
+                    </div>
+                    <script>
+                        // Pick the saved view before the page paints, so the other view never flashes
+                        (function() {
+                            var v = localStorage.getItem('dashboard-view') === 'charts' ? 'charts' : 'counts';
+                            document.getElementById('dashboardViews').setAttribute('data-dash-view', v);
+                        })();
+                    </script>
+                @endif
             </div>
 
             @if ($module === 'arrival')
             @canAccess('arrival-stats')
-                <div class="col-12">
+                @include('management.dashboard.charts')
+                <div class="col-12 dash-counts">
                     <div class="dashboard-cards-grid" >
  <div class="dashboard-card" onclick="openModal(this,'{{ route('dashboard.list-data') }}?type=old_pending_trucks&from_date={{ $fromDate }}&to_date={{ $toDate }}&location_id={{ $location_id ?? '' }}','Old Pending Trucks', true, '85%')">
                             <div class="card-icon">
@@ -691,7 +715,10 @@
 
             @elseif (in_array($module, ['sales', 'sales_trucks']))
             @canAccess('sales-stats')
-                @include('management.dashboard.sales')
+                @include('management.dashboard.charts')
+                <div class="dash-counts dash-contents">
+                    @include('management.dashboard.sales')
+                </div>
             @endcanAccess
 
             @elseif ($module === 'finance')
@@ -723,6 +750,34 @@
         $('#refresh_dashboard').on('click', function () {
             updateDashboard();
         });
+
+        // Counts / Charts switch: the choice is kept in the browser
+        function setDashboardView(view) {
+            $('#dashboardViews').attr('data-dash-view', view);
+            $('.dash-view-btn').each(function () {
+                const on = $(this).data('view') === view;
+                $(this).attr({ 'aria-checked': on ? 'true' : 'false', tabindex: on ? 0 : -1 });
+            });
+            localStorage.setItem('dashboard-view', view);
+            if (view === 'charts' && window.dashboardChartsDraw) window.dashboardChartsDraw();
+        }
+
+        $('.dash-view-btn').on('click', function () {
+            setDashboardView($(this).data('view'));
+        });
+
+        // Left / right arrows move between the two options
+        $('.dash-view-btn').on('keydown', function (e) {
+            if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+            e.preventDefault();
+            const next = $(this).data('view') === 'counts' ? 'charts' : 'counts';
+            setDashboardView(next);
+            $('.dash-view-btn[data-view="' + next + '"]').trigger('focus');
+        });
+
+        if ($('.dash-view-btn').length) {
+            setDashboardView($('#dashboardViews').attr('data-dash-view') || 'counts');
+        }
 
         function updateDashboard() {
             const module = $('#module_select').val();
@@ -896,6 +951,123 @@ console.log("Realtime Arrival Stats Updated ✅", stats);
         .refresh-btn:hover {
             background: #1e3a7a;
             transform: translateY(-1px);
+        }
+
+        /* ---- Counts / Charts switch ---- */
+        #dashboardViews[data-dash-view="counts"] .dash-charts,
+        #dashboardViews[data-dash-view="charts"] .dash-counts {
+            display: none !important;
+        }
+
+        .dash-contents {
+            display: contents;
+        }
+
+        .dash-view-bar {
+            display: flex;
+            justify-content: flex-end;
+            margin: -10px 0 14px;
+        }
+
+        .dash-view-switch {
+            position: relative;
+            display: inline-grid;
+            grid-template-columns: 1fr 1fr;
+            padding: 4px;
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 999px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+        }
+
+        .dash-view-btn {
+            position: relative;
+            z-index: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            min-width: 112px;
+            padding: 8px 18px;
+            border: 0;
+            border-radius: 999px;
+            background: transparent;
+            color: #6b7280;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: color .2s ease;
+        }
+
+        .dash-view-btn:hover {
+            color: #1f2937;
+        }
+
+        .dash-view-btn:focus {
+            outline: none;
+        }
+
+        .dash-view-btn:focus-visible {
+            outline: 2px solid #26499b;
+            outline-offset: 2px;
+        }
+
+        /* Colour follows the view itself, so it is right before any script runs */
+        #dashboardViews[data-dash-view="counts"] .dash-view-btn[data-view="counts"],
+        #dashboardViews[data-dash-view="charts"] .dash-view-btn[data-view="charts"] {
+            color: #ffffff;
+        }
+
+        /* Sliding pill behind the selected button */
+        .dash-view-thumb {
+            position: absolute;
+            top: 4px;
+            bottom: 4px;
+            left: 4px;
+            width: calc(50% - 4px);
+            border-radius: 999px;
+            background: #26499b;
+            box-shadow: 0 2px 6px rgba(38, 73, 155, .35);
+            transition: transform .25s ease;
+        }
+
+        #dashboardViews[data-dash-view="charts"] .dash-view-thumb {
+            transform: translateX(100%);
+        }
+
+        body.layout-dark .dash-view-switch {
+            background: #2d2d2d;
+            border-color: #404040;
+        }
+
+        body.layout-dark .dash-view-btn {
+            color: #9c9c9c;
+        }
+
+        body.layout-dark .dash-view-btn:hover {
+            color: #efefef;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .dash-view-thumb {
+                transition: none;
+            }
+        }
+
+        @media (max-width: 767.98px) {
+            .dash-view-bar {
+                margin: -4px 0 12px;
+            }
+
+            .dash-view-switch {
+                width: 100%;
+            }
+
+            .dash-view-btn {
+                min-width: 0;
+                padding: 8px 10px;
+                font-size: 13px;
+            }
         }
 
         /* Updated grid for 5 columns on large screens */

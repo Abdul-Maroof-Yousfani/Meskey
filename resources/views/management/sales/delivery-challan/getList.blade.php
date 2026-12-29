@@ -4,7 +4,7 @@
 <table class="table table-hover m-0">
     <thead class="bg-light">
         <tr>
-            <th width="10%">Do No</th>
+            <th width="10%">Dc No</th>
             <th width="13%">Customer</th>
             <th width="11%">Factory</th>
             <th width="18%">Item Description</th>
@@ -28,10 +28,6 @@
                             style="background-color: #e3f2fd;">
                             <div class="p-2">
                                 #{{ $group['so_no'] }}
-                                <br>
-                                <small class="text-muted">
-                                    {{ \Carbon\Carbon::parse($group['created_at'])->format('d M Y') }}
-                                </small>
                             </div>
                         </td>
 
@@ -78,7 +74,7 @@
                     {{-- Date & Status - Show only on first row --}}
                     @if($isFirstRow)
                         <td rowspan="{{ $group['rowspan'] }}" class="text-center align-middle">
-                            {{ $group['delivery_date'] ? \Carbon\Carbon::parse($group['delivery_date'])->format('d M Y') : '-' }}
+                            {{ $group['created_at'] ? \Carbon\Carbon::parse($group['created_at'])->format('d M Y') : '-' }}
                             <br>
                             <small class="text-muted">{{ \Carbon\Carbon::parse($group['created_at'])->format('h:i A') }}</small>
                         </td>

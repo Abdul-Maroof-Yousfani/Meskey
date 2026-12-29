@@ -4,6 +4,7 @@
         <tr>
             <th class="col-sm-1">S No. </th>
             <th class="col-sm-2">Customer </th>
+            <th class="col-sm-2">Father Name </th>
             <th class="col-sm-2">Company </th>
             <th class="col-sm-2">COA Hierarchy </th>
             <th class="col-sm-1">Type </th>
@@ -29,6 +30,9 @@
                             {{ $row->owner_name }} <br>
                             {{-- <small>{{ $row->email ?? '--' }}</small> <br> --}}
                         </p>
+                    </td>
+                    <td>
+                        <p class="m-0">{{ $row->father_name ?: '--' }}</p>
                     </td>
                     <td>
                         <p class="m-0">
@@ -97,7 +101,7 @@
             @endforeach
         @else
             <tr>
-                <td colspan="9" class="text-center py-5">
+                <td colspan="10" class="text-center py-5">
                     <div class="my-5">
                         <svg width="64" height="41" viewBox="0 0 64 41" xmlns="http://www.w3.org/2000/svg">
                             <g transform="translate(0 1)" fill="none" fill-rule="evenodd">
