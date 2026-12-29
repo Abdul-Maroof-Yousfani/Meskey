@@ -8,7 +8,6 @@ use App\Models\Sales\DeliveryOrder;
 use App\Models\Sales\LoadingProgramItem;
 use App\Models\Master\ArrivalTruckType;
 use App\Models\Master\ArrivalLocation;
-use App\Models\Master\CompanyLocation;
 use Illuminate\Support\Facades\DB;
 use App\Models\Master\WeighbridgeAmount;
 use App\Models\Sales\SalesOrder;
@@ -186,41 +185,14 @@ class FirstWeighBridgeController extends Controller
         $request['created_by'] = auth()->user()->id;
         $request['company_id'] = $request->company_id;
 
-        // Fetch weighbridge amount from WeighbridgeAmount model based on truck type and company location
-        $companyLocationId = null;
+        // Keep delivery_order_id for backward compatibility, using the first one
+        $request["delivery_order_id"] = $deliveryOrders->first()?->id;
 
-        if ($deliveryOrders->isNotEmpty()) {
-            $companyLocationId = $deliveryOrders->first()->location_id;
-            // Keep delivery_order_id for backward compatibility if column exists, using the first one
-            $request["delivery_order_id"] = $deliveryOrders->first()->id;
-        } else {
-            // Get company location from loading program when no delivery order
-            $companyLocationIds = $loadingProgramItem->loadingProgram->company_locations ?? [];
-            $companyLocationId = is_array($companyLocationIds) ? ($companyLocationIds[0] ?? null) : $companyLocationIds;
-            $request["delivery_order_id"] = null;
+        $amount = $this->truckTypeAmount($request->truck_type_id, $loadingProgramItem);
+        if ($amount === null) {
+            return response()->json(['errors' => ['truck_type_id' => 'Weighbridge amount not found for selected truck type.']], 422);
         }
-
-
-        if ($companyLocationId) {
-            $weighbridgeAmount = WeighbridgeAmount::where('truck_type_id', $request->truck_type_id)
-                ->where('company_location_id', $companyLocationId)
-                ->first();
-
-            $trucktype = ArrivalTruckType::with('locationAmounts')->findOrFail($request->truck_type_id);
-            $weighbridgeAmount = $trucktype->locationAmounts
-                ->where('id', $companyLocationId)
-                ->first();
-
-
-            if (!$weighbridgeAmount) {
-                return response()->json(['errors' => ['truck_type_id' => 'Weighbridge amount not found for selected truck type and arrival location.']], 422);
-            }
-
-            $request['weighbridge_amount'] = $weighbridgeAmount->pivot->amount;
-            // $request['weighbridge_amount'] = $weighbridgeAmount->weighbridge_amount;
-        } else {
-            return response()->json(['errors' => ['truck_type_id' => 'Company location not found to fetch weighbridge amount.']], 422);
-        }
+        $request['weighbridge_amount'] = $amount;
 
         $firstWeighbridge = FirstWeighbridge::create($request->all());
 
@@ -321,31 +293,11 @@ class FirstWeighBridgeController extends Controller
         $deliveryOrders = $loadingProgramItem->deliveryOrders;
         $request['company_id'] = $request->company_id;
 
-        // Fetch weighbridge amount from WeighbridgeAmount model based on truck type and company location
-        $companyLocationId = null;
-
-        if ($deliveryOrders->isNotEmpty()) {
-            $companyLocationId = $deliveryOrders->first()->location_id;
-        } else {
-            // Get company location from loading program when no delivery order
-            $companyLocationIds = $loadingProgramItem->loadingProgram->company_locations ?? [];
-            $companyLocationId = is_array($companyLocationIds) ? ($companyLocationIds[0] ?? null) : $companyLocationIds;
+        $amount = $this->truckTypeAmount($request->truck_type_id, $loadingProgramItem);
+        if ($amount === null) {
+            return response()->json(['errors' => ['truck_type_id' => 'Weighbridge amount not found for selected truck type.']], 422);
         }
-
-
-        if ($companyLocationId) {
-            $weighbridgeAmount = WeighbridgeAmount::where('truck_type_id', $request->truck_type_id)
-                ->where('company_location_id', $companyLocationId)
-                ->first();
-
-            if (!$weighbridgeAmount) {
-                return response()->json(['errors' => ['truck_type_id' => 'Weighbridge amount not found for selected truck type and arrival location.']], 422);
-            }
-
-            $request['weighbridge_amount'] = $weighbridgeAmount->weighbridge_amount;
-        } else {
-            return response()->json(['errors' => ['truck_type_id' => 'Company location not found to fetch weighbridge amount.']], 422);
-        }
+        $request['weighbridge_amount'] = $amount;
 
         $firstWeighbridge->update($request->all());
 
@@ -412,7 +364,8 @@ class FirstWeighBridgeController extends Controller
         return response()->json(['success' => true, 'html' => $html]);
     }
 
-    public function getWeighbridgeAmount(Request $request)
+    // Old version (not used; kept for reference)
+    public function getWeighbridgeAmountOld(Request $request)
     {
         abort_if(!canAccess('sales-first-weighbridge') && !auth()->user()->can('sales-first-weighbridge'), 403);
 
@@ -438,49 +391,67 @@ class FirstWeighBridgeController extends Controller
         ->with('deliveryOrders')->findOrFail($request->loading_program_item_id);
         $deliveryOrders = $loadingProgramItem->deliveryOrders;
 
-        // Company locations to look in, in order:
-        // 1) where the truck is loaded (item's arrival location -> its company location)
-        // 2) the delivery orders' company locations  3) the loading program's company locations
-        $candidateIds = collect([ArrivalLocation::whereKey($loadingProgramItem->arrival_location_id)->value('company_location_id')])
-            ->merge($deliveryOrders->pluck('location_id'))
-            ->merge((array) ($loadingProgramItem->loadingProgram->company_locations ?? []))
-            ->flatMap(fn($id) => explode(',', (string) $id))
-            ->map(fn($id) => (int) trim($id))
-            ->filter()
-            ->unique()
-            ->values();
+        // Get company location from delivery order or loading program
+        $companyLocationId = null;
 
-        if ($candidateIds->isEmpty()) {
+        if ($deliveryOrders->isNotEmpty()) {
+            $companyLocationId = $deliveryOrders->first()->location_id;
+        } else {
+            // Get company location from loading program when no delivery order
+            $companyLocationIds = $loadingProgramItem->loadingProgram->company_locations ?? [];
+            $companyLocationId = is_array($companyLocationIds) ? ($companyLocationIds[0] ?? null) : $companyLocationIds;
+        }
+
+
+        if (!$companyLocationId) {
             return response()->json([
                 'success' => false,
                 'message' => 'Company location not found to fetch weighbridge amount.'
             ]);
         }
 
-        $truckType = ArrivalTruckType::findOrFail($request->truck_type_id);
 
-        // Read the pivot directly (always fresh from the database)
-        $amounts = DB::table('truck_type_weighbridge_amounts')
-            ->where('truck_type_id', $truckType->id)
-            ->whereIn('company_location_id', $candidateIds)
-            ->pluck('amount', 'company_location_id');
+        $trucktype = ArrivalTruckType::with('locationAmounts')->findOrFail($request->truck_type_id);
+        $weighbridgeAmount = $trucktype->locationAmounts
+            ->where('id', $companyLocationId)
+            ->first();
+        // dd($weighbridgeAmount, $companyLocationId, $trucktype);
+        // $weighbridgeAmount = WeighbridgeAmount::where('truck_type_id', $request->truck_type_id)
+        //     ->where('company_location_id', $companyLocationId)
+        //     ->first();
 
-        $locationId = $candidateIds->first(fn($id) => isset($amounts[$id]));
-
-        if ($locationId) {
+        if ($weighbridgeAmount) {
             return response()->json([
                 'success' => true,
-                'weighbridge_amount' => $amounts[$locationId]
+                'weighbridge_amount' => $weighbridgeAmount->pivot->amount
+            ]);
+        } else {
+            return response()->json([
+                'success' => false,
+                'message' => 'Weighbridge amount not found for selected truck type and arrival location.'
             ]);
         }
+    }
 
-        $locationNames = CompanyLocation::whereIn('id', $candidateIds)->pluck('name')->implode(', ');
+    // Weighbridge amount of the truck type at the loading location
+    public function getWeighbridgeAmount(Request $request)
+    {
+        $amount = $this->truckTypeAmount($request->truck_type_id, LoadingProgramItem::findOrFail($request->loading_program_item_id));
 
-        return response()->json([
-            'success' => false,
-            'message' => 'Weighbridge amount not found for truck type "' . $truckType->name . '" at location: '
-                . ($locationNames ?: $candidateIds->implode(', ')) . '. Please add it in Truck Type master.'
-        ]);
+        if ($amount === null) {
+            return response()->json(['success' => false, 'message' => 'Weighbridge amount not found for selected truck type.']);
+        }
+
+        return response()->json(['success' => true, 'weighbridge_amount' => $amount]);
+    }
+
+    // Truck type master amount at the company location of the loading (used by get / store / update)
+    private function truckTypeAmount($truckTypeId, $loadingProgramItem)
+    {
+        return DB::table('truck_type_weighbridge_amounts')
+            ->where('truck_type_id', $truckTypeId)
+            ->where('company_location_id', ArrivalLocation::whereKey($loadingProgramItem->arrival_location_id)->value('company_location_id'))
+            ->value('amount');
     }
 
     public function getDeliveryOrdersBySaleOrder(Request $request)
