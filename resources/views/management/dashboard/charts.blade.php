@@ -137,7 +137,7 @@
 
 
 @once
-    <script src="{{ versioned_asset('management/vendor/echarts/6.1.0/echarts.min.js') }}"></script>
+    <script src="{{ versioned_asset('management/assets/js/echarts/6.1.0/echarts.min.js') }}"></script>
 @endonce
 
 <div class="col-12 dc-root dash-charts">
