@@ -23,6 +23,7 @@ class Customer extends Model
         'account_id',
         'company_name',
         'owner_name',
+        'father_name',
         'owner_mobile_no',
         'owner_cnic_no',
         'next_to_kin',

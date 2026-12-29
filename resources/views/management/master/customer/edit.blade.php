@@ -203,6 +203,13 @@
                      placeholder="Owner Name" class="form-control" autocomplete="off" />
              </div>
          </div>
+         <div class="col-xs-12 col-sm-12 col-md-12">
+             <div class="form-group">
+                 <label>Father Name:</label>
+                 <input type="text" name="father_name" value="{{ old('father_name', $customer->father_name) }}"
+                     placeholder="Father Name" class="form-control" autocomplete="off" />
+             </div>
+         </div>
          <div class="col-xs-6 col-sm-6 col-md-6">
              <div class="form-group">
                  <label><span class="text-danger required-asterisk local-only-required">*</span>Owner Mobile No:</label>
