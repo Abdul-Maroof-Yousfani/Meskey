@@ -301,7 +301,7 @@ class DeliveryOrderController extends Controller
                 'am_approval_status' => 'pending',
                 'so_withhold_percentage' => $request->so_withhold_percentage ?? 0,
                 'so_held_amount' => $request->so_held_amount ?? 0,
-            ]);
+            ] + ($request->boolean('attach_to_loading_program') ? ['attach_to_loading_program' => true] : []));
 
             // foreach ($locations as $location) {
             //     $delivery_order->locations()->create([
@@ -475,6 +475,27 @@ class DeliveryOrderController extends Controller
         \App\Services\SaleNotificationService::sendDeliveryOrderNotification($delivery_order);
 
         return response()->json(['success' => 'Delivery Order has been created']);
+    }
+
+    /** Loading programs of a Sale Order that a new DO can be attached to (asked before saving the DO). */
+    public function getSoLoadingPrograms(Request $request, \App\Services\LoadingProgramAttachService $service)
+    {
+        abort_if(!canAccess('sales-delivery-order-create') && !auth()->user()->can('sales-delivery-order-create'), 403);
+        $request->validate(['sale_order_id' => 'required|integer', 'location_id' => 'required|integer']);
+
+        $trucks = $service->openTrucks((int) $request->sale_order_id, (int) $request->location_id)
+            ->load('arrivalLocation', 'subArrivalLocation');
+
+        return response()->json([
+            'loading_programs' => $trucks->pluck('loading_program_id')->unique()->count(),
+            'trucks' => $trucks->map(fn ($t) => [
+                'ticket_no' => $t->transaction_number,
+                'truck_no' => $t->truck_number,
+                'factory' => $t->arrivalLocation?->name,
+                'gala' => $t->subArrivalLocation?->name,
+                'delivery_orders' => $t->deliveryOrders->pluck('reference_no')->filter()->values(),
+            ])->values(),
+        ]);
     }
 
     public function getList(Request $request)

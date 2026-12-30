@@ -380,8 +380,12 @@
         // Add item button handler
         let itemIndex = 0;
         $('#addItemBtn').click(function() {
-            addItemRow(itemIndex);
-            itemIndex++;
+            // One row per commodity of the Sale Orders selected above
+            const groups = groupSaleOrdersByCommodity();
+            (groups.length ? groups : [[]]).forEach(soIds => {
+                addItemRow(itemIndex, soIds);
+                itemIndex++;
+            });
         });
 
         // Remove item handler
@@ -583,7 +587,7 @@
             $select.trigger('change.select2');
         }
 
-        function addItemRow(index) {
+        function addItemRow(index, soIds = []) {
             const itemHtml = `
                 <tr class="item-row" data-index="${index}">
                     <td>
@@ -663,11 +667,13 @@
                                 window.isUpdatingUI = true;
                                 const currentDOVals = $doSelect.val() || [];
                                 const selectedGlobalDoIds = $('#delivery_order_id').val() || [];
+                                const autoSelectDo = $row.data('auto-select-do') === true; // first load of a new row
+                                $row.removeData('auto-select-do');
                                 $doSelect.empty();
                                 response.delivery_orders.forEach(do_item => {
                                     if (selectedGlobalDoIds.includes(do_item.id.toString())) {
                                         const doText = do_item.reference_no + (do_item.is_auto_created_from_so ? " (Dummy DO)" : "");
-                                        $doSelect.append(new Option(doText, do_item.id, false, currentDOVals.includes(do_item.id.toString())));
+                                        $doSelect.append(new Option(doText, do_item.id, false, autoSelectDo || currentDOVals.includes(do_item.id.toString())));
                                     }
                                 });
                                 $doSelect.trigger('change.select2');
@@ -728,6 +734,29 @@
 
             updateItemLocations($newRow);
             updateTransporterOptions($newRow);
+            autoSelectRowOrders($newRow, soIds);
+        }
+
+        // Same rule as refreshRowSoOptions: a group holds SOs sharing a commodity with its first SO
+        function groupSaleOrdersByCommodity() {
+            const groups = [];
+            $('#sale_order_id option:selected').each(function() {
+                const commodities = ($(this).attr('data-commodities') || '').split(',').filter(Boolean);
+                const group = groups.find(g => g.commodities.some(id => commodities.includes(id)));
+                if (group) {
+                    group.soIds.push(this.value);
+                } else {
+                    groups.push({ commodities, soIds: [this.value] });
+                }
+            });
+            return groups.map(g => g.soIds);
+        }
+
+        // New row starts with its Sale Orders and their Delivery Orders selected above; user can remove any
+        function autoSelectRowOrders($row, soIds) {
+            if (!soIds.length) return;
+            $row.data('auto-select-do', true);
+            $row.find('.row-so-select').val(soIds).trigger('change');
         }
 
         function updateTransporterOptions($row) {

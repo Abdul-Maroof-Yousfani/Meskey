@@ -15,6 +15,7 @@ class DeliveryOrder extends Model
     use HasFactory, VisibleToSalesFamily;
     use HasApproval {
         approve as traitApprove;
+        onApprovalComplete as traitOnApprovalComplete;
     }
 
     /** Approve, then tell the next approver (or the creator, once fully approved). */
@@ -30,6 +31,20 @@ class DeliveryOrder extends Model
         }
 
         return $result;
+    }
+
+    /** Fully approved: put it on the SO's loading programs if the user asked for it on create. */
+    protected function onApprovalComplete()
+    {
+        $this->traitOnApprovalComplete();
+
+        if ($this->attach_to_loading_program) {
+            try {
+                app(\App\Services\LoadingProgramAttachService::class)->attach($this);
+            } catch (\Throwable $e) {
+                report($e); // the approval must not fail because of this
+            }
+        }
     }
 
     protected $table = "delivery_order";
@@ -62,6 +77,10 @@ class DeliveryOrder extends Model
 
         static::updating(function ($model) {
             $model->type = 'sale_order';
+            // The answer was for the old Sale Order's loading programs
+            if ($model->isDirty('so_id') && $model->attach_to_loading_program) {
+                $model->attach_to_loading_program = false;
+            }
             $originalStatus = strtolower($model->getOriginal('am_approval_status') ?? '');
             $newStatus = strtolower($model->am_approval_status ?? '');
             if ($model->isDirty('am_approval_status')) {

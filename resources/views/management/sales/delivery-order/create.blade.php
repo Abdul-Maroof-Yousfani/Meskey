@@ -32,6 +32,7 @@
     @csrf
 
     <input type="hidden" id="listRefresh" value="{{ route('sales.get.delivery-order.list') }}" />
+    <input type="hidden" name="attach_to_loading_program" id="attach_to_loading_program" value="0" />
 
     <div class="row form-mar">
         <div class="col-md-12">
@@ -826,8 +827,79 @@
                 text: 'Selected withhold vouchers cover only ' + covered.toLocaleString() + ' of ' + withhold.toLocaleString() + '. Please select more vouchers.',
                 confirmButtonText: 'OK'
             });
+            return;
         }
+        ask_loading_program_attach(this, e);
     });
+
+    // SO already has loading programs: ask before saving if this DO should be attached to them too.
+    // Asked once per SO and location, so a retry after a validation error does not ask again.
+    var loadingProgramAskedFor = null;
+
+    function ask_loading_program_attach(form, e) {
+        const formData = new FormData(form);
+        const saleOrderId = formData.get('sale_order_id');
+        const locationId = formData.get('location_id');
+        const key = saleOrderId + '-' + locationId;
+        if (!saleOrderId || !locationId || loadingProgramAskedFor === key) return;
+
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (loadingProgramAskedFor === 'checking') return;
+        loadingProgramAskedFor = 'checking';
+
+        const save = (attach) => {
+            loadingProgramAskedFor = key;
+            $('#attach_to_loading_program').val(attach ? 1 : 0);
+            $(form).trigger('submit');
+        };
+        const escapeHtml = (text) => $('<div>').text(text || '-').html();
+
+        $.get("{{ route('sales.get.delivery-order.soLoadingPrograms') }}", {
+            sale_order_id: saleOrderId,
+            location_id: locationId
+        }).done(function (res) {
+            if (!res.trucks.length) return save(false);
+
+            const rows = res.trucks.map((t, i) => `
+                <tr>
+                    <td>${i + 1}</td>
+                    <td>${escapeHtml(t.ticket_no)}</td>
+                    <td><b>${escapeHtml(t.truck_no)}</b></td>
+                    <td>${escapeHtml(t.factory)}</td>
+                    <td>${escapeHtml(t.gala)}</td>
+                    <td>${t.delivery_orders.map(escapeHtml).join('<br>') || '-'}</td>
+                </tr>`).join('');
+            Swal.fire({
+                icon: 'question',
+                title: 'Attach to Loading Program?',
+                width: 'min(900px, 96vw)',
+                html: `
+                    <p>This Sale Order already has ${res.loading_programs} Loading Program(s) with ${res.trucks.length} open truck(s).</p>
+                    <div class="table-responsive" style="max-height: 45vh; overflow-y: auto;">
+                        <table class="table table-bordered table-sm text-left mb-0" style="font-size: 13px;">
+                            <thead class="thead-light">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Ticket No</th>
+                                    <th>Truck No</th>
+                                    <th>Factory</th>
+                                    <th>Gala</th>
+                                    <th>Delivery Orders</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+                    </div>
+                    <p class="mt-2 mb-0">Do you want to attach this Delivery Order to these trucks too? It will be attached once it is approved.</p>`,
+                showCancelButton: true,
+                confirmButtonText: 'Yes, attach',
+                cancelButtonText: 'No',
+                allowOutsideClick: false,
+                allowEscapeKey: false
+            }).then((result) => save(result.isConfirmed === true));
+        }).fail(() => save(false)); // the check must not block saving the DO
+    }
 
     function get_sale_orders() {
         const customer_id = $("#customer_id").val();
