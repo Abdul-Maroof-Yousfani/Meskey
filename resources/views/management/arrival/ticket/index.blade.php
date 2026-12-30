@@ -10,7 +10,7 @@
             <div class="row w-100 mx-auto align-items-center mph-head">
                 <div class="col-xs-6 col-sm-6 col-md-6 col-lg-6 col-6 mph-title-col">
                     <div class="mph-sub">Arrival</div>
-                    <h2 class="page-title mb-0"> Ticket Listddd</h2>
+                    <h2 class="page-title mb-0"> Ticket List</h2>
                 </div>
                 <div class="col-xs-6 col-sm-6 col-md-6 col-lg-6 col-6 text-right mph-actions">
                     <!-- <button onclick="openModal(this,'{{ route('ticket.create') }}?quick=1','Add Ticket')" type="button"
