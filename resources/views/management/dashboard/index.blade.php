@@ -96,7 +96,7 @@
                 <div class="dashboard-filters">
                     <div class="filter-group {{ count($modules) > 1 ? '' : 'd-none' }}">
                         <label>SELECT MODULE</label>
-                        <select id="module_select" class="filter-input">
+                        <select id="module_select" class="filter-input select2">
                             @foreach ($modules as $moduleKey => $moduleLabel)
                                 <option value="{{ $moduleKey }}" @selected($module == $moduleKey)>{{ $moduleLabel }}</option>
                             @endforeach
