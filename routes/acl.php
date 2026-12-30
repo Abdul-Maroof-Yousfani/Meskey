@@ -20,7 +20,7 @@ Route::post('company/{company}/settings', [CompanyController::class, 'storeSetti
 Route::put('company/{company}/settings/{setting}', [CompanyController::class, 'updateSetting'])->name('company.settings.update');
 Route::delete('company/{company}/settings/{setting}', [CompanyController::class, 'destroySetting'])->name('company.settings.destroy');
 
-// Opened from Profile Settings > System Tools, only after the tools password is entered
+// Opened from Profile Settings > Developer Tools, only after the tools password is entered
 Route::middleware('tools.unlocked')->group(function () {
     Route::get('database-backup', [BackupController::class, 'index'])->name('database-backup.index');
     Route::post('get-database-backup', [BackupController::class, 'getList'])->name('get.database-backup');

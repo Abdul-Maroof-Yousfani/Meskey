@@ -1471,7 +1471,7 @@
                                 Company</span></a>
                     </li>
                     @endcanAccess
-                    {{-- Database Backup moved to Profile Settings > System Tools (tools password) --}}
+                    {{-- Database Backup moved to Profile Settings > Developer Tools (tools password) --}}
                     @canAccess('user')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('users-test.index') }}"

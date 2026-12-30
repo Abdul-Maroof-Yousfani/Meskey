@@ -10,7 +10,7 @@
         $users_data = App\Models\User::loginHistory();
         $me = auth()->user();
         $historyCount = isset($users_data->loginHistories) ? count($users_data->loginHistories) : 0;
-        // System Tools tab: only for users allowed Database Backup and / or Migrate Specific
+        // Developer Tools tab: only for users allowed Database Backup and / or Migrate Specific
         $showTools = \App\Support\SystemTools::canSeeAny();
         $toolsUnlockedUntil = $showTools ? \App\Support\SystemTools::unlockedUntil() : 0;
     @endphp
@@ -83,11 +83,17 @@
                     <i class="ft-refresh-ccw"></i><span>Cache</span>
                 </a>
             </li>
+            <li class="nav-item">
+                <a class="nav-link" id="appearance-tab" data-toggle="tab" href="#appearance" role="tab"
+                    aria-controls="appearance" aria-selected="false">
+                    <i class="ft-sliders"></i><span>Appearance</span>
+                </a>
+            </li>
             @if ($showTools)
                 <li class="nav-item">
-                    <a class="nav-link" id="system-tools-tab" data-toggle="tab" href="#system-tools" role="tab"
-                        aria-controls="system-tools" aria-selected="false">
-                        <i class="ft-tool"></i><span>System Tools</span>
+                    <a class="nav-link" id="developer-tools-tab" data-toggle="tab" href="#developer-tools" role="tab"
+                        aria-controls="developer-tools" aria-selected="false">
+                        <i class="ft-tool"></i><span>Developer Tools</span>
                     </a>
                 </li>
             @endif
@@ -347,14 +353,71 @@
                 @endif
             </div>
 
-            <!-- ================= System Tools ================= -->
+            <!-- ================= Appearance ================= -->
+            {{-- Same choices as right-clicking the menu bar (desktop-nav-dock.js / theme-tint.js);
+                 filled by the script below. Saved in this browser only. --}}
+            <div class="tab-pane" id="appearance" role="tabpanel" aria-labelledby="appearance-tab">
+                <div class="ps-card">
+                    <div class="ps-card-head">
+                        <span class="ps-card-ic"><i class="ft-droplet"></i></span>
+                        <div>
+                            <h4>Theme</h4>
+                            <p>Colour and text size of the whole app. Saved in this browser.</p>
+                        </div>
+                    </div>
+                    <div class="ps-ap-label">Theme colour</div>
+                    <div class="ps-ap-swatches" id="psApColors" role="radiogroup" aria-label="Theme colour"></div>
+                    <div class="ps-ap-label">Text size (whole app)</div>
+                    <div class="ps-ap-sizes" id="psApSizes" role="radiogroup" aria-label="Text size"></div>
+                </div>
+
+                <div class="ps-card mt-2">
+                    <div class="ps-card-head">
+                        <span class="ps-card-ic"><i class="ft-layout"></i></span>
+                        <div>
+                            <h4>Menu bar</h4>
+                            <p>Where the menu bar sits, and whether it can move. You can also right-click the menu bar.</p>
+                        </div>
+                    </div>
+                    <div class="ps-tip mb-2" id="psApDesktopNote" hidden>
+                        <i class="ft-monitor"></i><span>Menu bar position works on wide screens (1200px and more) only.</span>
+                    </div>
+
+                    <div class="ps-ap-row">
+                        <div>
+                            <strong>Lock the menu bar</strong>
+                            <small>A locked bar keeps its position.</small>
+                        </div>
+                        <label class="ps-switch">
+                            <input type="checkbox" id="psApLock">
+                            <span></span>
+                        </label>
+                    </div>
+
+                    <div class="ps-ap-label">Position <span id="psApPosNote"></span></div>
+                    <div class="ps-ap-docks" id="psApDocks" role="radiogroup" aria-label="Menu bar position"></div>
+
+                    <div class="ps-ap-row mt-2">
+                        <div>
+                            <strong>Minimize the menu bar</strong>
+                            <small>Hides the bar; click the round button that appears to bring it back.</small>
+                        </div>
+                        <label class="ps-switch">
+                            <input type="checkbox" id="psApMin">
+                            <span></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= Developer Tools ================= -->
             @if ($showTools)
-                <div class="tab-pane" id="system-tools" role="tabpanel" aria-labelledby="system-tools-tab">
+                <div class="tab-pane" id="developer-tools" role="tabpanel" aria-labelledby="developer-tools-tab">
                     <div class="ps-card">
                         <div class="ps-card-head">
                             <span class="ps-card-ic"><i class="ft-tool"></i></span>
                             <div>
-                                <h4>System tools</h4>
+                                <h4>Developer tools</h4>
                                 <p>Database Backup and Migrate Specific. They open after the tools password is entered.</p>
                             </div>
                         </div>
@@ -429,7 +492,188 @@
     </div>
 
     <style>
-        /* ---------- System tools ---------- */
+        /* ---------- Appearance ---------- */
+        .ps-ap-label {
+            margin: 4px 0 10px;
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            color: var(--ps-muted);
+        }
+
+        .ps-ap-label span {
+            text-transform: none;
+            letter-spacing: 0;
+            font-weight: 500;
+        }
+
+        .ps-ap-swatches {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .ps-ap-swatches button {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: 3px solid var(--ps-card);
+            box-shadow: 0 0 0 1px var(--ps-border);
+            cursor: pointer;
+            transition: transform .15s, box-shadow .15s;
+        }
+
+        .ps-ap-swatches button:hover {
+            transform: scale(1.08);
+        }
+
+        .ps-ap-swatches button.is-on {
+            box-shadow: 0 0 0 2px var(--ps-brand);
+        }
+
+        .ps-ap-sizes,
+        .ps-ap-docks {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .ps-ap-sizes button,
+        .ps-ap-docks button {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            min-height: 54px;
+            padding: 8px;
+            border: 1.5px solid var(--ps-border);
+            border-radius: 14px;
+            background: var(--ps-input);
+            color: var(--ps-text);
+            cursor: pointer;
+            transition: border-color .15s, background .15s, color .15s;
+        }
+
+        .ps-ap-sizes button small,
+        .ps-ap-docks button small {
+            font-size: 11.5px;
+            color: var(--ps-muted);
+        }
+
+        .ps-ap-sizes button:hover:not(:disabled),
+        .ps-ap-docks button:hover:not(:disabled) {
+            border-color: rgba(39, 72, 154, .35);
+        }
+
+        .ps-ap-sizes button.is-on,
+        .ps-ap-docks button.is-on {
+            border-color: var(--ps-brand);
+            background: rgba(39, 72, 154, .08);
+            color: var(--ps-brand);
+        }
+
+        .ps-ap-docks button:disabled:not(.is-on) {
+            opacity: .45;
+            cursor: not-allowed;
+        }
+
+        .ps-ap-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 12px 14px;
+            margin-bottom: 16px;
+            border: 1px solid var(--ps-border);
+            border-radius: 14px;
+            background: var(--ps-input);
+        }
+
+        .ps-ap-row strong {
+            display: block;
+            font-size: 14px;
+            color: var(--ps-text);
+        }
+
+        .ps-ap-row small {
+            font-size: 12.5px;
+            color: var(--ps-muted);
+        }
+
+        .ps-switch {
+            position: relative;
+            flex-shrink: 0;
+            width: 46px;
+            height: 26px;
+            margin: 0;
+            cursor: pointer;
+        }
+
+        .ps-switch input {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            cursor: pointer;
+        }
+
+        .ps-switch span {
+            position: absolute;
+            inset: 0;
+            border-radius: 26px;
+            background: var(--ps-border);
+            transition: background .2s;
+            pointer-events: none;
+        }
+
+        .ps-switch span::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+            transition: transform .2s;
+        }
+
+        .ps-switch input:checked + span {
+            background: var(--ps-brand);
+        }
+
+        .ps-switch input:checked + span::after {
+            transform: translateX(20px);
+        }
+
+        .ps-switch input:focus-visible + span {
+            box-shadow: 0 0 0 3px rgba(39, 72, 154, .25);
+        }
+
+        .ps-switch input:disabled + span {
+            opacity: .5;
+        }
+
+        body.layout-dark .ps-ap-sizes button.is-on,
+        body.layout-dark .ps-ap-docks button.is-on {
+            color: #9db4f0;
+            border-color: rgba(90, 130, 230, .6);
+            background: rgba(90, 130, 230, .14);
+        }
+
+        @media (max-width: 575.98px) {
+            .ps-ap-sizes,
+            .ps-ap-docks {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        /* ---------- Developer tools ---------- */
         .ps-tip.ps-tip-warn {
             color: #b45309;
             background: rgba(245, 158, 11, .08);
@@ -1248,9 +1492,141 @@
         });
     </script>
 
+    <script>
+        // Appearance tab: the right-click menu bar choices (window.meskeyTheme / window.meskeyNavDock).
+        // Those load in the footer, after this script on a full page load, so wait for them.
+        (function () {
+            var colors = document.getElementById('psApColors');
+            if (!colors) return;
+            var sizes = document.getElementById('psApSizes');
+            var docks = document.getElementById('psApDocks');
+            var lock = document.getElementById('psApLock');
+            var min = document.getElementById('psApMin');
+            var note = document.getElementById('psApDesktopNote');
+            var posNote = document.getElementById('psApPosNote');
+            var SIZE_NAMES = { sm: 'Small', md: 'Normal', lg: 'Large', xl: 'Extra large' };
+            var built = false;
+
+            function button(parent, attrs, html, onClick) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                Object.keys(attrs).forEach(function (k) { b.setAttribute(k, attrs[k]); });
+                if (html) b.innerHTML = html;
+                b.addEventListener('click', function (e) { e.preventDefault(); onClick(); refresh(); });
+                parent.appendChild(b);
+                return b;
+            }
+
+            function build() {
+                var t = window.meskeyTheme, d = window.meskeyNavDock;
+                if (built || !t || !d) return false;
+                built = true;
+
+                Object.keys(t.colors).forEach(function (k) {
+                    var b = button(colors, { 'data-k': k, role: 'radio', title: t.colors[k].label, 'aria-label': t.colors[k].label }, '', function () { t.setColor(k); });
+                    b.style.background = (d.swatches && d.swatches[k]) || t.colors[k].hex;
+                });
+                Object.keys(t.sizes).forEach(function (k) {
+                    button(sizes, { 'data-k': k, role: 'radio', title: t.sizes[k].label },
+                        '<span style="font-size:' + ((d.sizePreview && d.sizePreview[k]) || '13px') + ';font-weight:700">A</span><small>' + (SIZE_NAMES[k] || k) + '</small>',
+                        function () { d.setSize(k); });
+                });
+                d.docks.forEach(function (k) {
+                    button(docks, { 'data-k': k, role: 'radio' },
+                        '<i class="' + d.icons[k] + '"></i><small>' + d.labels[k] + '</small>',
+                        function () { d.set(k); });
+                });
+                lock.addEventListener('change', function () { d.lock(lock.checked); refresh(); });
+                min.addEventListener('change', function () { d.minimize(min.checked); refresh(); });
+                return true;
+            }
+
+            function mark(parent, current) {
+                Array.prototype.forEach.call(parent.children, function (b) {
+                    var on = b.getAttribute('data-k') === current;
+                    b.classList.toggle('is-on', on);
+                    b.setAttribute('aria-checked', on ? 'true' : 'false');
+                });
+            }
+
+            function refresh() {
+                var t = window.meskeyTheme, d = window.meskeyNavDock;
+                if (!built || !t || !d) return;
+                mark(colors, t.getColor());
+                mark(sizes, t.getSize());
+                var dock = d.get(), locked = d.isLocked(), desktop = d.isDesktop();
+                mark(docks, dock);
+                Array.prototype.forEach.call(docks.children, function (b) {
+                    b.disabled = !desktop || locked || b.getAttribute('data-k') === dock;
+                });
+                lock.checked = locked;
+                min.checked = d.isMinimized();
+                lock.disabled = min.disabled = !desktop;
+                note.hidden = desktop;
+                posNote.textContent = desktop && locked ? '(unlock to change)' : '';
+            }
+
+            function start() { if (build()) refresh(); }
+
+            start();
+            if (!built) window.addEventListener('load', start);
+            // Changes made from the right-click menu while this page is open
+            window.addEventListener('meskey:navdock', refresh);
+            window.addEventListener('meskey:theme', refresh);
+            window.addEventListener('resize', refresh);
+        })();
+    </script>
+
+    <script>
+        // Open a tab from the URL hash (profile-settings#developer-tools, #appearance, ...).
+        // Bootstrap's tab plugin loads in the footer, after this script, so this does not need it.
+        (function () {
+            var ALIAS = { 'system-tools': 'developer-tools' }; // old links
+            function tabLink(hash) {
+                var id = (hash || '').replace(/^#/, '');
+                id = ALIAS[id] || id;
+                if (!id || !/^[\w-]+$/.test(id)) return null;
+                var pane = document.getElementById(id);
+                if (!pane || !pane.classList.contains('tab-pane')) return null;
+                return document.querySelector('.ps-tabs a[data-toggle="tab"][href="#' + id + '"]');
+            }
+            function show(link) {
+                if (window.jQuery && window.jQuery.fn.tab) {
+                    window.jQuery(link).tab('show');
+                    return;
+                }
+                document.querySelectorAll('.ps-tabs a[data-toggle="tab"]').forEach(function (a) {
+                    var on = a === link;
+                    a.classList.toggle('active', on);
+                    a.setAttribute('aria-selected', on ? 'true' : 'false');
+                    var pane = document.querySelector(a.getAttribute('href'));
+                    if (pane) {
+                        pane.classList.toggle('active', on);
+                        pane.classList.toggle('show', on);
+                    }
+                });
+            }
+            function fromHash() {
+                var link = tabLink(location.hash);
+                if (link) show(link);
+            }
+            fromHash();
+            window.addEventListener('hashchange', fromHash);
+            // Keep the hash in step with the open tab, so the link can be copied
+            document.querySelectorAll('.ps-tabs a[data-toggle="tab"]').forEach(function (a) {
+                a.addEventListener('click', function () {
+                    var h = a.getAttribute('href');
+                    if (history.replaceState && location.hash !== h) {
+                        history.replaceState(history.state, '', location.pathname + location.search + h);
+                    }
+                });
+            });
+        })();
+    </script>
+
     @if ($showTools)
         <script>
-            // System Tools: unlock with the tools password, lock again, and re-lock on time.
+            // Developer Tools: unlock with the tools password, lock again, and re-lock on time.
             // Runs at once (not on DOMContentLoaded) so it also works when the page is loaded by AJAX.
             (function () {
                 var locked = document.getElementById('psToolsLocked');
@@ -1321,13 +1697,7 @@
 
                 @if ($toolsUnlockedUntil)
                     show(true, {{ $toolsUnlockedUntil }});
-                @endif
-
-                // Sent here from a locked tool (#system-tools): open this tab
-                if (location.hash === '#system-tools' && window.jQuery) {
-                    window.jQuery('#system-tools-tab').tab('show');
-                }
-            })();
+                @endif            })();
         </script>
     @endif
 

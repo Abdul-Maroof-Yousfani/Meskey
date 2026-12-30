@@ -735,5 +735,14 @@
     if (DESKTOP.addEventListener) DESKTOP.addEventListener('change', onLayoutChange);
     else if (DESKTOP.addListener) DESKTOP.addListener(onLayoutChange);
 
-    window.meskeyNavDock = { get: getDock, set: setDock, lock: setLocked, isLocked: isLocked, collapse: setCollapsed, minimize: setMinimized };
+    // Also used by Profile Settings > Appearance, which shows the same choices as the right-click menu
+    window.meskeyNavDock = {
+        get: getDock, set: setDock, docks: DOCKS, labels: LABELS, icons: ICONS,
+        lock: function (on) { setLocked(on); window.dispatchEvent(new CustomEvent('meskey:navdock', { detail: { dock: getDock() } })); },
+        isLocked: isLocked, collapse: setCollapsed,
+        minimize: function (on) { setMinimized(on); window.dispatchEvent(new CustomEvent('meskey:navdock', { detail: { dock: getDock() } })); },
+        isMinimized: isMinimized,
+        setSize: setSize, swatches: SWATCH, sizePreview: PREVIEW,
+        isDesktop: function () { return DESKTOP.matches; }
+    };
 })();

@@ -6,12 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Support\SystemTools;
 use Illuminate\Http\Request;
 
-/** Profile Settings > System Tools: unlock with the tools password, or lock again. */
+/** Profile Settings > Developer Tools: unlock with the tools password, or lock again. */
 class SystemToolsController extends Controller
 {
     public function unlock(Request $request)
     {
-        abort_unless(SystemTools::canSeeAny(), 403, 'You do not have permission for the system tools.');
+        abort_unless(SystemTools::canSeeAny(), 403, 'You do not have permission for the developer tools.');
 
         if (!SystemTools::hasPassword()) {
             return response()->json([
@@ -30,7 +30,7 @@ class SystemToolsController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'System tools unlocked.',
+            'message' => 'Developer tools unlocked.',
             'unlocked_until' => SystemTools::unlockedUntil(),
         ]);
     }
@@ -39,6 +39,6 @@ class SystemToolsController extends Controller
     {
         SystemTools::lock();
 
-        return response()->json(['success' => true, 'message' => 'System tools locked.']);
+        return response()->json(['success' => true, 'message' => 'Developer tools locked.']);
     }
 }

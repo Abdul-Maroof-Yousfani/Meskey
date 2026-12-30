@@ -6,7 +6,7 @@ use App\Services\Backup\BackupSettings;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * System tools in Profile Settings: Database Backup and Migrate Specific.
+ * Developer tools in Profile Settings: Database Backup and Migrate Specific.
  * Each needs its permission, and both open only after the tools password is entered
  * (config/tools.php). The unlock lives in the session for a set number of minutes.
  */

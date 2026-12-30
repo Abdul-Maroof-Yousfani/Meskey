@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 
 /**
  * Database Backup and Migrate Specific open only after the tools password is entered in
- * Profile Settings > System Tools. Otherwise: JSON 423 for AJAX, else back to that tab.
+ * Profile Settings > Developer Tools. Otherwise: JSON 423 for AJAX, else back to that tab.
  */
 class SystemToolsUnlocked
 {
@@ -18,12 +18,12 @@ class SystemToolsUnlocked
             return $next($request);
         }
 
-        $message = 'System tools are locked. Enter the tools password in Profile Settings > System Tools.';
+        $message = 'Developer tools are locked. Enter the tools password in Profile Settings > Developer Tools.';
 
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json(['success' => false, 'message' => $message, 'locked' => true], 423);
         }
 
-        return redirect()->to(route('profile-settings.index') . '#system-tools')->with('error', $message);
+        return redirect()->to(route('profile-settings.index') . '#developer-tools')->with('error', $message);
     }
 }

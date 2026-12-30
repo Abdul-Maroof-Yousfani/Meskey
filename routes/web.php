@@ -420,7 +420,7 @@ Route::group(['middleware' => ['auth']], function () {
 
     Route::get('profile-settings', [UserController::class, 'profileSetting'])->name('profile-settings.index');
     Route::put('profile-settings/{id}', [UserController::class, 'profileSettingUpdate'])->name('profile-settings');
-    // System Tools tab: the tools password opens Database Backup and Migrate Specific for a while
+    // Developer Tools tab: the tools password opens Database Backup and Migrate Specific for a while
     Route::post('profile-settings/system-tools/unlock', [\App\Http\Controllers\Acl\SystemToolsController::class, 'unlock'])
         ->middleware('throttle:5,1')->name('system-tools.unlock');
     Route::post('profile-settings/system-tools/lock', [\App\Http\Controllers\Acl\SystemToolsController::class, 'lock'])->name('system-tools.lock');
@@ -470,7 +470,7 @@ Route::get("arrival-po", function () {
     }
 });
 
-// Profile Settings > System Tools: logged in, "migrate-specific" permission, and the tools password entered.
+// Profile Settings > Developer Tools: logged in, "migrate-specific" permission, and the tools password entered.
 // GET only lists the migrations; running them is a POST (CSRF protected) from the page itself.
 Route::match(['get', 'post'], '/migrate-specific/{id?}', function ($id = null) {
     abort_unless(\App\Support\SystemTools::canMigrate(), 403, 'You do not have permission to run migrations.');
