@@ -72,10 +72,16 @@
                                         </select>
                                     </div>
                                     <div class="col-6 col-md-3 col-lg-2 mb-1">
-                                        <label for="fb-daterange" class="form-label">Date</label>
+                                        <label for="fb-daterange" class="form-label">Booking Date</label>
                                         <input type="text" class="form-control" id="fb-daterange" name="daterange"
                                             placeholder="Select date range" autocomplete="off"
                                             value="{{ request('daterange', now()->subMonth()->format('m/d/Y') . ' - ' . now()->format('m/d/Y')) }}">
+                                    </div>
+                                    <div class="col-6 col-md-3 col-lg-2 mb-1">
+                                        <label for="fb-created-range" class="form-label">Created Date</label>
+                                        <input type="text" class="form-control" id="fb-created-range" name="created_range"
+                                            placeholder="All dates" autocomplete="off" title="Day the booking was entered in the system"
+                                            value="{{ request('created_range') }}">
                                     </div>
                                     @foreach ([
                                         'amount' => 'Amount',
@@ -97,10 +103,10 @@
                                     </div>
                                     <div class="col-6 col-md-3 col-lg-2 mb-1">
                                         <label for="fb-status" class="form-label">Status</label>
-                                        <select id="fb-status" name="status" class="form-control select2">
-                                            <option value="all">All Status</option>
+                                        <select id="fb-status" name="status[]" class="form-control select2" multiple
+                                            data-placeholder="All Status">
                                             @foreach ($statuses as $value => $label)
-                                                <option value="{{ $value }}">{{ $label }}</option>
+                                                <option value="{{ $value }}" @selected(in_array($value, (array) request('status', []), true))>{{ $label }}</option>
                                             @endforeach
                                         </select>
                                     </div>
@@ -134,13 +140,26 @@
 
     <script>
         $(document).ready(function () {
-            $('#filterForm .select2').select2({ width: '100%' });
+            $('#filterForm .select2').each(function () {
+                $(this).select2({ width: '100%', placeholder: $(this).data('placeholder') || undefined, closeOnSelect: !this.multiple });
+            });
 
             // Date pickers (name daterange / daterange2) come from filterationCommon_withbtn;
             // it does not reload on change, only when runListFilter() is called.
             const runListFilter = filterationCommon_withbtn(`{{ route('forward-booking.list') }}`);
             window.filterRunners = window.filterRunners || {};
             window.filterRunners.filterForm = runListFilter;
+
+            // Created Date: its own picker; the list reloads on Generate, empty means all dates.
+            $('#fb-created-range').daterangepicker({
+                opens: 'left',
+                autoUpdateInput: false,
+                locale: { cancelLabel: 'Clear' }
+            }, function (start, end) {
+                $('#fb-created-range').val(start.format('MM/DD/YYYY') + ' - ' + end.format('MM/DD/YYYY'));
+            }).on('cancel.daterangepicker', function () {
+                $(this).val('');
+            });
 
             $('#filterForm').on('submit', function (e) {
                 e.preventDefault();

@@ -1,5 +1,6 @@
 {{-- Booking list loaded by AJAX (ForwardBookingController@getList). --}}
 @php
+    $canDelete = \App\Http\Controllers\Finance\ForwardBookingController::canDelete();
     $currencies = $all->pluck('currency')->unique();
     $summary = [
         'amount' => $all->sum(fn ($b) => (float) $b->amount),
@@ -14,7 +15,8 @@
             <th class="text-center">S No.</th>
             <th>Booking No.</th>
             <th>Bank</th>
-            <th>Date</th>
+            <th>Booking Date</th>
+            <th>Created Date</th>
             <th>Currency</th>
             <th class="text-right">Amount</th>
             <th class="text-right" title="Realized, close out voucher not posted yet">Realized</th>
@@ -38,6 +40,10 @@
                 </td>
                 <td>{{ $booking->bank_label }}</td>
                 <td class="text-nowrap">{{ \Carbon\Carbon::parse($booking->booking_date)->format('d-M-Y') }}</td>
+                <td class="text-nowrap">
+                    {{ $booking->created_at?->format('d-M-Y') }}
+                    <br><small class="text-muted">{{ $booking->created_at?->format('h:i A') }}</small>
+                </td>
                 <td>{{ $booking->currency }}</td>
                 <td class="text-right text-nowrap">{{ number_format($booking->amount, 2) }}</td>
                 <td class="text-right">{{ number_format($booking->realization_pending, 2) }}</td>
@@ -84,6 +90,10 @@
                         <button type="button" class="btn btn-sm btn-danger" title="Close out remaining {{ number_format($booking->remaining, 2) }} {{ $booking->currency }}"
                             onclick="openModal(this, '{{ route('forward-booking.close-out-modal', ['id' => $booking->id]) }}', 'Close Out {{ $booking->booking_no }}', false, '70%')"><i class="ft-x-octagon mr-1"></i>Close Out</button>
                     @endif
+                    @if ($canDelete)
+                        <button type="button" class="btn btn-sm btn-danger" title="Delete booking {{ $booking->booking_no }}"
+                            onclick="fbDeleteBooking('{{ route('forward-booking.delete-info', $booking->id) }}', '{{ route('forward-booking.destroy', $booking->id) }}')"><i class="ft-trash-2"></i></button>
+                    @endif
                     @if ($booking->is_closed_out)
                         <button type="button" class="btn btn-sm btn-success" title="Close out voucher"
                             onclick="openModal(this, '{{ route('forward-booking.close-out-voucher', $booking->id) }}', 'Close Out Voucher {{ $booking->booking_no }}', false, '80%')"><i class="ft-file-text mr-1"></i>Voucher</button>
@@ -92,7 +102,7 @@
             </tr>
         @empty
             <tr>
-                <td colspan="13" class="text-center text-muted py-4">No booking matches the filters.</td>
+                <td colspan="14" class="text-center text-muted py-4">No booking matches the filters.</td>
             </tr>
         @endforelse
     </tbody>

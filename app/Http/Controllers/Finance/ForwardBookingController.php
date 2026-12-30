@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Export\Bank;
 use App\Models\Export\Currency;
 use App\Models\Finance\ForwardBooking;
+use App\Models\Finance\ForwardBookingRealization;
 use Carbon\Carbon;
 use App\Services\Finance\ForwardBookingLedgerService;
 use Illuminate\Http\Request;
@@ -46,6 +47,10 @@ class ForwardBookingController extends Controller
             ->when(self::dateRange($request->daterange), fn ($q, $range) => $q
                 ->whereDate('booking_date', '>=', $range[0])
                 ->whereDate('booking_date', '<=', $range[1]))
+            // Day the booking was entered (created_at)
+            ->when(self::dateRange($request->created_range), fn ($q, $range) => $q
+                ->whereDate('created_at', '>=', $range[0])
+                ->whereDate('created_at', '<=', $range[1]))
             // Option / expiry period that overlaps the chosen range.
             ->when(self::dateRange($request->daterange2), fn ($q, $range) => $q
                 ->whereDate('option_date', '<=', $range[1])
@@ -63,7 +68,12 @@ class ForwardBookingController extends Controller
             ->get();
 
         // Status and the amounts are worked out from the realizations, so they are filtered here.
-        $status = self::STATUSES[$request->status] ?? null;
+        // Status is a multi select: status[]=open&status[]=closed_out (empty = all).
+        $statuses = collect((array) $request->input('status', []))
+            ->map(fn ($s) => self::STATUSES[$s] ?? null)
+            ->filter()
+            ->values()
+            ->all();
         $numbers = [
             'amount' => fn ($b) => (float) $b->amount,
             'realized' => fn ($b) => $b->realization_pending,
@@ -72,8 +82,8 @@ class ForwardBookingController extends Controller
             'rate' => fn ($b) => (float) $b->rate,
         ];
 
-        $bookings = $bookings->filter(function ($booking) use ($request, $status, $numbers) {
-            if ($status && $booking->status_label !== $status) {
+        $bookings = $bookings->filter(function ($booking) use ($request, $statuses, $numbers) {
+            if ($statuses && !in_array($booking->status_label, $statuses, true)) {
                 return false;
             }
 
@@ -186,17 +196,82 @@ class ForwardBookingController extends Controller
         ]);
     }
 
+    /** Only the master user (super-admin) may delete a booking. */
+    public static function canDelete(): bool
+    {
+        return auth()->user()?->user_type === 'super-admin';
+    }
+
+    /** Realizations that have a line of this booking (deleted ones too, so nothing is left behind). */
+    private function bookingRealizations(ForwardBooking $booking)
+    {
+        return ForwardBookingRealization::withTrashed()
+            ->whereHas('lines', fn ($q) => $q->where('forward_booking_id', $booking->id))
+            ->with(['lines.booking:id,booking_no', 'eforms', 'adjustments'])
+            ->orderBy('realization_date')
+            ->get();
+    }
+
+    /** What deleting this booking removes with it: shown in the confirm popup. */
+    public function deleteInfo($id)
+    {
+        abort_unless(self::canDelete(), 403, 'Only the master user can delete a forward booking.');
+        $booking = ForwardBooking::forCurrentCompany()->with('closeOutPaymentVoucher:id,unique_no')->findOrFail($id);
+
+        $realizations = $this->bookingRealizations($booking)->map(fn ($r) => [
+            'id' => $r->id,
+            'date' => $r->realization_date?->format('d-M-Y'),
+            'currency' => $r->currency,
+            'amount' => round((float) $r->lines->where('forward_booking_id', $booking->id)->sum('amount'), 2),
+            'deleted' => (bool) $r->deleted_at,
+            // Other bookings converted in the same realization lose their lines too
+            'other_bookings' => $r->lines->where('forward_booking_id', '!=', $booking->id)
+                ->map(fn ($l) => $l->booking?->booking_no ?? 'Spot')->unique()->values(),
+            'eforms' => $r->eforms->count(),
+            'adjustments' => $r->adjustments->count(),
+        ])->values();
+
+        return response()->json([
+            'booking_no' => $booking->booking_no,
+            'closed_out' => $booking->is_closed_out,
+            'voucher' => $booking->close_out_voucher_posted_at ? ($booking->closeOutPaymentVoucher?->unique_no ?? 'posted') : null,
+            'realizations' => $realizations,
+            'has_data' => $realizations->isNotEmpty() || $booking->is_closed_out,
+        ]);
+    }
+
+    /**
+     * Deletes the booking for good, with everything made from it: the close out payment voucher and its
+     * ledger entries, and every realization that has a line of it (all its lines, E-Forms and adjustments).
+     */
     public function destroy($id)
     {
-        $booking = ForwardBooking::forCurrentCompany()->withTotals()->findOrFail($id);
+        abort_unless(self::canDelete(), 403, 'Only the master user can delete a forward booking.');
+        $booking = ForwardBooking::forCurrentCompany()->findOrFail($id);
 
-        if ($booking->realization_count > 0) {
-            return response()->json(['success' => false, 'message' => 'This booking has realizations. Delete them first.'], 422);
-        }
+        $removed = DB::transaction(function () use ($booking) {
+            if ($booking->close_out_voucher_posted_at || $booking->close_out_payment_voucher_id) {
+                app(ForwardBookingLedgerService::class)->reverseCloseOut($booking);
+            }
 
-        $booking->delete();
+            $realizations = $this->bookingRealizations($booking);
+            foreach ($realizations as $realization) {
+                $realization->lines()->delete();
+                $realization->adjustments()->delete();
+                $realization->eforms()->delete();
+                $realization->forceDelete();
+            }
 
-        return response()->json(['success' => true, 'message' => 'Forward booking deleted.']);
+            $booking->forceDelete();
+
+            return $realizations->count();
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Forward booking ' . $booking->booking_no . ' deleted'
+                . ($removed ? ' with ' . $removed . ' realization' . ($removed > 1 ? 's' : '') : '') . '.',
+        ]);
     }
 
     /** Letter to the bank confirming the forward cover obtained. ?embed=1 hides its print bar (preview inside the view modal). */

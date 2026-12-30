@@ -20,6 +20,7 @@ Route::prefix('forward-booking')->name('forward-booking.')->group(function () {
     Route::get('booking-modal/{mode}/{id?}', [ForwardBookingController::class, 'modal'])->whereIn('mode', ['create', 'edit'])->name('booking-modal');
     Route::post('booking', [ForwardBookingController::class, 'store'])->name('store');
     Route::put('booking/{id}', [ForwardBookingController::class, 'update'])->name('update');
+    Route::get('booking/{id}/delete-info', [ForwardBookingController::class, 'deleteInfo'])->name('delete-info');
     Route::delete('booking/{id}', [ForwardBookingController::class, 'destroy'])->name('destroy');
     Route::get('booking-letter/{id}', [ForwardBookingController::class, 'letter'])->name('booking-letter');
     Route::get('booking-view/{id}', [ForwardBookingController::class, 'show'])->name('show');

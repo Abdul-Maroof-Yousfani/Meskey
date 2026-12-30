@@ -87,7 +87,66 @@
             .appendTo('body');
     };
 
-    // Delete a booking / realization, then reload the page.
+    // Delete a booking (master user only). It first asks what goes with it: if realizations or a
+    // close out voucher exist, the popup lists them, as they are deleted with the booking.
+    window.fbDeleteBooking = function (infoUrl, url) {
+        var esc = function (s) { return $('<div>').text(s == null ? '' : String(s)).html(); };
+        var money = function (n) { return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+
+        Swal.fire({ title: 'Checking...', allowOutsideClick: false, didOpen: function () { Swal.showLoading(); } });
+
+        $.get(infoUrl).done(function (info) {
+            var html = '';
+            if (info.has_data) {
+                html += '<div style="text-align:left;font-size:14px">'
+                    + '<p class="text-danger mb-1"><strong>Data exists for booking ' + esc(info.booking_no) + '. It will be deleted with the booking:</strong></p><ul style="padding-left:18px;margin:0">';
+                if (info.closed_out) {
+                    html += '<li>Close out' + (info.voucher ? ' and payment voucher <strong>' + esc(info.voucher) + '</strong> with its ledger entries' : ' (voucher not posted)') + '</li>';
+                }
+                info.realizations.forEach(function (r) {
+                    html += '<li>Realization #' + r.id + ' of ' + esc(r.date) + ': ' + money(r.amount) + ' ' + esc(r.currency || '')
+                        + (r.deleted ? ' <small class="text-muted">(already deleted)</small>' : '')
+                        + (r.eforms ? ', ' + r.eforms + ' E-Form' + (r.eforms > 1 ? 's' : '') : '')
+                        + (r.adjustments ? ', ' + r.adjustments + ' adjustment' + (r.adjustments > 1 ? 's' : '') : '')
+                        + (r.other_bookings.length ? '<br><small class="text-danger">Also removes its lines of: ' + r.other_bookings.map(esc).join(', ') + '</small>' : '')
+                        + '</li>';
+                });
+                html += '</ul><p class="mt-1 mb-0">This cannot be undone.</p></div>';
+            } else {
+                html = 'Booking <strong>' + esc(info.booking_no) + '</strong> will be deleted. This cannot be undone.';
+            }
+
+            Swal.fire({
+                title: info.has_data ? 'Delete booking and its data?' : 'Are you sure?',
+                html: html,
+                icon: 'warning',
+                width: info.has_data ? 600 : undefined,
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                confirmButtonText: info.has_data ? 'Yes, delete all' : 'Yes, delete it!'
+            }).then(function (result) {
+                if (!result.isConfirmed) return;
+
+                $.ajax({
+                    url: url,
+                    method: 'POST',
+                    data: { _method: 'DELETE', _token: $('meta[name="csrf-token"]').attr('content') }
+                }).done(function (resp) {
+                    Swal.fire('Deleted!', resp.message || 'Booking deleted.', 'success').then(function () {
+                        var run = window.filterRunners && window.filterRunners.filterForm;
+                        if (typeof run === 'function') run();
+                        else window.location.reload();
+                    });
+                }).fail(function (xhr) {
+                    Swal.fire({ icon: 'error', title: 'Cannot delete', text: (xhr.responseJSON && xhr.responseJSON.message) || 'Something went wrong.' });
+                });
+            });
+        }).fail(function (xhr) {
+            Swal.fire({ icon: 'error', title: 'Cannot delete', text: (xhr.responseJSON && xhr.responseJSON.message) || 'Something went wrong.' });
+        });
+    };
+
+    // Delete a realization, then reload the list (or the page if there is no list runner).
     window.fbDelete = function (url) {
         Swal.fire({
             title: 'Are you sure?',
@@ -105,7 +164,9 @@
                 data: { _method: 'DELETE', _token: $('meta[name="csrf-token"]').attr('content') },
                 success: function (resp) {
                     Swal.fire('Deleted!', resp.message || 'Record deleted.', 'success').then(function () {
-                        window.location.reload();
+                        var run = window.filterRunners && window.filterRunners.filterForm;
+                        if (typeof run === 'function') run();
+                        else window.location.reload();
                     });
                 },
                 error: function (xhr) {
