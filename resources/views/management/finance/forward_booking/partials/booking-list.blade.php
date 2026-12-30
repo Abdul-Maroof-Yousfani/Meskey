@@ -90,7 +90,8 @@
                         <button type="button" class="btn btn-sm btn-danger" title="Close out remaining {{ number_format($booking->remaining, 2) }} {{ $booking->currency }}"
                             onclick="openModal(this, '{{ route('forward-booking.close-out-modal', ['id' => $booking->id]) }}', 'Close Out {{ $booking->booking_no }}', false, '70%')"><i class="ft-x-octagon mr-1"></i>Close Out</button>
                     @endif
-                    @if ($canDelete)
+                    {{-- Delete button hidden for now: change false to $canDelete to show it again (master user only). --}}
+                    @if (false && $canDelete)
                         <button type="button" class="btn btn-sm btn-danger" title="Delete booking {{ $booking->booking_no }}"
                             onclick="fbDeleteBooking('{{ route('forward-booking.delete-info', $booking->id) }}', '{{ route('forward-booking.destroy', $booking->id) }}')"><i class="ft-trash-2"></i></button>
                     @endif
