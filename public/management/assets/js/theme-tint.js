@@ -128,22 +128,26 @@
                     var p = st[i], v = st.getPropertyValue(p);
                     if (!v) continue;
                     if (p === 'font-size') {
-                        if (!rootRule && FONT_RE.test(v)) records.push({ s: st, p: p, v: v, i: st.getPropertyPriority(p), f: true });
+                        if (!rootRule && FONT_RE.test(v)) records.push({ s: st, p: p, v: v, i: st.getPropertyPriority(p), f: true, sh: curSheet });
                     } else if ((v.indexOf('rgb') > -1 || v.indexOf('#') > -1) && hasFamily(v, primary)) {
-                        records.push({ s: st, p: p, v: v, i: st.getPropertyPriority(p), f: false, pr: primary });
+                        records.push({ s: st, p: p, v: v, i: st.getPropertyPriority(p), f: false, pr: primary, sh: curSheet });
                     }
                 }
             }
             if (rule.cssRules) walk(rule.cssRules); // @media, @supports, keyframes
         }
     }
+    var curSheet = null; // top-level sheet being walked (its <style>/<link> may be removed later)
     function scanSheet(sheet) {
         if (!sheet || sheet.__mkTint) return;
         var rules;
         try { rules = sheet.cssRules; } catch (e) { return; } // other site (fonts): not readable
         if (!rules) return;
         sheet.__mkTint = true;
+        var outer = curSheet;
+        if (!outer) curSheet = sheet;
         walk(rules);
+        curSheet = outer;
     }
     function scanAll() {
         var list = document.styleSheets;
@@ -161,11 +165,11 @@
         return targetCache[color];
     }
 
-    function apply() {
+    function apply(from) {
         if (isDefault() && !records.length) return; // nothing touched yet, nothing to undo
         scanAll();
         var t = color === 'blue' ? null : target(), k = SIZES[size].k;
-        for (var i = 0; i < records.length; i++) {
+        for (var i = from || 0; i < records.length; i++) {
             var rec = records[i], val = rec.v;
             if (rec.f) {
                 if (k !== 1) {
@@ -183,9 +187,43 @@
     }
 
     apply();
-    // page level <style> blocks further down the page
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
-    window.addEventListener('load', apply);
+
+    // Page <style> blocks come later in <body> (and in ajax HTML): tint each one as soon as
+    // it is added, before the browser paints it, so the old blue does not flash.
+    function isSheetNode(n) {
+        return n.nodeType === 1 && (n.tagName === 'STYLE' || (n.tagName === 'LINK' && /stylesheet/i.test(n.rel)));
+    }
+    function hasSheetNode(nodes) {
+        for (var i = 0; i < nodes.length; i++) {
+            var n = nodes[i];
+            if (isSheetNode(n) || (n.nodeType === 1 && n.firstElementChild && n.querySelector('style,link[rel~="stylesheet"]'))) return true;
+        }
+        return false;
+    }
+    function applyNew() { apply(records.length); } // only rules not yet tinted
+    function linkLoads(nodes) {
+        for (var i = 0; i < nodes.length; i++) {
+            var n = nodes[i];
+            if (n.nodeType !== 1) continue;
+            var links = n.tagName === 'LINK' ? [n] : (n.firstElementChild ? n.querySelectorAll('link[rel~="stylesheet"]') : []);
+            for (var j = 0; j < links.length; j++) links[j].addEventListener('load', applyNew);
+        }
+    }
+    if (window.MutationObserver) {
+        new MutationObserver(function (list) {
+            var added = false, removed = false;
+            for (var i = 0; i < list.length; i++) {
+                if (hasSheetNode(list[i].addedNodes)) { added = true; linkLoads(list[i].addedNodes); }
+                if (!removed && hasSheetNode(list[i].removedNodes)) removed = true;
+            }
+            // drop rules of removed <style> blocks (ajax lists reload often)
+            if (removed) records = records.filter(function (r) { return !r.sh || !r.sh.ownerNode || r.sh.ownerNode.isConnected; });
+            if (added) applyNew();
+        }).observe(document.documentElement, { childList: true, subtree: true });
+    }
+    // fallback for anything missed
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { apply(); });
+    window.addEventListener('load', function () { apply(); });
 
     window.meskeyTheme = {
         colors: COLORS,

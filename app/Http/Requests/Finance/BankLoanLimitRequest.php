@@ -29,7 +29,7 @@ class BankLoanLimitRequest extends FormRequest
             'securities' => ['required', 'array', 'min:1'],
             'securities.*.id' => ['nullable', 'integer'],
             'securities.*.insurance_asset_id' => [
-                'required', 'distinct',
+                'nullable', 'distinct', // optional for now
                 Rule::exists('insurance_assets', 'id')->where('company_id', $companyId),
                 // Asset must have an active policy today
                 function ($attribute, $value, $fail) {
@@ -66,7 +66,6 @@ class BankLoanLimitRequest extends FormRequest
             'limit_amount.gt' => 'Limit amount must be greater than zero.',
             'securities.required' => 'Add at least one security.',
             'securities.min' => 'Add at least one security.',
-            'securities.*.insurance_asset_id.required' => 'Select an insured asset for :attribute.',
             'securities.*.insurance_asset_id.distinct' => 'Same asset is added twice.',
         ];
     }

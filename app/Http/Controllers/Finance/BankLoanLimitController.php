@@ -117,7 +117,7 @@ class BankLoanLimitController extends Controller
 
         foreach ($request->input('securities', []) as $key => $row) {
             $data = [
-                'insurance_asset_id' => $row['insurance_asset_id'],
+                'insurance_asset_id' => $row['insurance_asset_id'] ?? null,
                 'description' => $row['description'],
                 'value' => $row['value'],
             ];

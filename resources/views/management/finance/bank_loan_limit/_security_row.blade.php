@@ -14,7 +14,7 @@
         <div class="row">
             <div class="col-md-12">
                 <div class="form-group mb-1">
-                    <label>Insured Asset:<span class="text-danger">*</span></label>
+                    <label>Insured Asset:</label>
                     <select name="securities[{{ $index }}][insurance_asset_id]" class="form-control bl-sec-asset">
                         <option value="">Select Insured Asset</option>
                         @foreach ($assets as $asset)
