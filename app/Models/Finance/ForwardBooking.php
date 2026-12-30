@@ -59,16 +59,13 @@ class ForwardBooking extends Model
     }
 
     /**
-     * Realized amount, the part with a receipt voucher, and the number of realization lines.
+     * Realized amount and the number of realization lines.
      * Lines of deleted realizations are removed with them, so plain sums are enough.
      */
     public function scopeWithTotals(Builder $query): Builder
     {
         return $query
             ->withSum('realizationLines as realized_amount', 'amount')
-            ->withSum(['realizationLines as rv_amount' => function ($q) {
-                $q->whereHas('realization', fn ($r) => $r->whereNotNull('receipt_voucher_id'));
-            }], 'amount')
             ->withCount('realizationLines as realization_count');
     }
 
@@ -86,27 +83,31 @@ class ForwardBooking extends Model
 
     public function getRealizedAttribute(): float
     {
-        return (float) ($this->attributes['realized_amount'] ?? $this->realizationLines()->sum('amount'));
-    }
-
-    public function getRvTotalAttribute(): float
-    {
-        if (array_key_exists('rv_amount', $this->attributes)) {
-            return (float) $this->attributes['rv_amount'];
+        // withTotals() gives NULL when a booking has no lines yet: that is 0, not "not loaded"
+        // (?? would run the sum query again on every call, several times per booking in the list)
+        if (array_key_exists('realized_amount', $this->attributes)) {
+            return (float) $this->attributes['realized_amount'];
         }
 
-        return (float) $this->realizationLines()
-            ->whereHas('realization', fn ($r) => $r->whereNotNull('receipt_voucher_id'))
-            ->sum('amount');
+        return (float) $this->realizationLines()->sum('amount');
     }
 
-    /** Realized, receipt voucher not made yet. */
+    /**
+     * Received: once the close out voucher of the booking is posted, all of its realized amount is
+     * received. Before that it stays under Realized (voucher pending).
+     */
+    public function getRvTotalAttribute(): float
+    {
+        return $this->close_out_state === 'posted' ? $this->realized : 0.0;
+    }
+
+    /** Realized, close out voucher not posted yet. */
     public function getRealizationPendingAttribute(): float
     {
         return max($this->realized - $this->rv_total, 0);
     }
 
-    /** Booking amount - (Realization + Receipt Voucher). */
+    /** Booking amount - realized amount. */
     public function getRemainingAttribute(): float
     {
         return max(round((float) $this->amount - $this->realized, 2), 0);
@@ -115,6 +116,19 @@ class ForwardBooking extends Model
     public function getIsClosedOutAttribute(): bool
     {
         return $this->status === self::STATUS_CLOSED_OUT;
+    }
+
+    /**
+     * Where the close out voucher stands: open (not closed out), pending (closed out, voucher not
+     * posted) or posted. Load closeOutPaymentVoucher with the booking to avoid a query per booking.
+     */
+    public function getCloseOutStateAttribute(): string
+    {
+        if (!$this->is_closed_out) {
+            return 'open';
+        }
+
+        return $this->closeOutPaymentVoucher ? 'posted' : 'pending';
     }
 
     /** Amount still open for new realizations (nothing once closed out). */

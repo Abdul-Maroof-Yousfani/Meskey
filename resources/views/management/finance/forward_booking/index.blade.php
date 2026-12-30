@@ -19,7 +19,7 @@
                         <i class="ft-check-square mr-1"></i> Booking Realization
                     </a>
                     <button type="button" class="btn btn-outline-success mr-1" title="Export the filtered list to Excel"
-                        onclick="exportToExcel('fb-booking-table', 'Forward_Booking_' + moment().format('YYYY-MM-DD'))">
+                        onclick="fbExportAll(this, '{{ route('forward-booking.list') }}', 'fb-booking-table', 'Forward_Booking_' + moment().format('YYYY-MM-DD'))">
                         <i class="ft-download mr-1"></i> Export Excel
                     </button>
                     <button type="button" class="btn btn-primary"
@@ -33,7 +33,7 @@
             <div class="row mt-2">
                 @foreach ([
                     ['amount', 'Total booked', 'ft-file-text', 'primary'],
-                    ['pending', 'Realized (RV pending)', 'ft-clock', 'warning'],
+                    ['pending', 'Realized (voucher pending)', 'ft-clock', 'warning'],
                     ['rv', 'Received', 'ft-check-circle', 'success'],
                     ['difference', 'Balance (open bookings)', 'ft-alert-circle', 'danger'],
                 ] as [$key, $label, $icon, $tone])
@@ -57,12 +57,7 @@
                             <form id="filterForm" class="form">
                                 <input type="hidden" name="page" value="1">
                                 <div class="row align-items-end">
-                                    <div class="col-6 col-md-3 col-lg-2 mb-1">
-                                        <label for="fb-daterange" class="form-label">Date</label>
-                                        <input type="text" class="form-control" id="fb-daterange" name="daterange"
-                                            placeholder="Select date range" autocomplete="off"
-                                            value="{{ request('daterange', now()->subMonth()->format('m/d/Y') . ' - ' . now()->format('m/d/Y')) }}">
-                                    </div>
+                                    {{-- Same order as the table columns; search and Generate last --}}
                                     <div class="col-6 col-md-3 col-lg-2 mb-1">
                                         <label for="fb-booking-no" class="form-label">Booking No.</label>
                                         <input type="text" class="form-control" id="fb-booking-no" name="booking_no" placeholder="Booking No.">
@@ -77,9 +72,28 @@
                                         </select>
                                     </div>
                                     <div class="col-6 col-md-3 col-lg-2 mb-1">
+                                        <label for="fb-daterange" class="form-label">Date</label>
+                                        <input type="text" class="form-control" id="fb-daterange" name="daterange"
+                                            placeholder="Select date range" autocomplete="off"
+                                            value="{{ request('daterange', now()->subMonth()->format('m/d/Y') . ' - ' . now()->format('m/d/Y')) }}">
+                                    </div>
+                                    @foreach ([
+                                        'amount' => 'Amount',
+                                        'realized' => 'Realized',
+                                        'received' => 'Received',
+                                        'balance' => 'Balance',
+                                    ] as $field => $label)
+                                        <div class="col-6 col-md-3 col-lg-2 mb-1">
+                                            @include('management.layouts.partials.amount-filter', ['name' => $field, 'label' => $label, 'id' => 'fb-' . $field, 'placeholder' => 'e.g. 100000'])
+                                        </div>
+                                    @endforeach
+                                    <div class="col-6 col-md-3 col-lg-2 mb-1">
                                         <label for="fb-option-range" class="form-label">Option / Expiry</label>
                                         <input type="text" class="form-control" id="fb-option-range" name="daterange2"
                                             placeholder="Select date range" autocomplete="off" title="Bookings whose option to expiry period falls in this range">
+                                    </div>
+                                    <div class="col-6 col-md-3 col-lg-2 mb-1">
+                                        @include('management.layouts.partials.amount-filter', ['name' => 'rate', 'label' => 'PKR Conversion Rate', 'id' => 'fb-rate', 'placeholder' => 'e.g. 280'])
                                     </div>
                                     <div class="col-6 col-md-3 col-lg-2 mb-1">
                                         <label for="fb-status" class="form-label">Status</label>
@@ -94,17 +108,6 @@
                                         <label for="fb-search" class="form-label">Search</label>
                                         <input type="text" class="form-control" id="fb-search" name="search" placeholder="Booking no., contract no. or bank">
                                     </div>
-                                    @foreach ([
-                                        'amount' => 'Amount',
-                                        'realized' => 'Realized',
-                                        'received' => 'Received',
-                                        'balance' => 'Balance',
-                                        'rate' => 'PKR Conversion Rate',
-                                    ] as $field => $label)
-                                        <div class="col-6 col-md-3 col-lg-2 mb-1">
-                                            @include('management.layouts.partials.amount-filter', ['name' => $field, 'label' => $label, 'id' => 'fb-' . $field, 'placeholder' => $field === 'rate' ? 'e.g. 280' : 'e.g. 100000'])
-                                        </div>
-                                    @endforeach
                                     <div class="col-6 col-md-3 col-lg-2 mb-1">
                                         <button type="submit" class="btn btn-primary btn-block" title="Apply filters">
                                             <i class="ft-filter mr-1"></i>Generate
@@ -127,6 +130,7 @@
 
 @section('scripts')
     @include('management.finance.forward_booking.partials.page-styles')
+    @include('management.finance.forward_booking.partials.export-all')
 
     <script>
         $(document).ready(function () {

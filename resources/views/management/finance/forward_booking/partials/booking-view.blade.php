@@ -68,8 +68,8 @@
     <div class="fb-drawer-panel">
         <div class="fb-panel-heading">Realization</div>
         <div class="fb-totals justify-content-start">
-            <div><span>Realization (RV pending)</span><strong>{{ number_format($booking->realization_pending, 2) }}</strong></div>
-            <div><span>Receipt Voucher</span><strong>{{ number_format($booking->rv_total, 2) }}</strong></div>
+            <div><span>Realization (voucher pending)</span><strong>{{ number_format($booking->realization_pending, 2) }}</strong></div>
+            <div><span>Received</span><strong>{{ number_format($booking->rv_total, 2) }}</strong></div>
             <div><span>Total Realized</span><strong>{{ number_format($booking->realized, 2) }}</strong></div>
             <div><span>Difference</span><strong class="{{ $booking->remaining > 0 && !$booking->is_closed_out ? 'text-danger' : '' }}">{{ number_format($booking->remaining, 2) }}</strong></div>
         </div>
@@ -94,12 +94,11 @@
                         <th>Date</th>
                         <th class="text-right">Amount</th>
                         <th class="text-right">Rate</th>
-                        <th>Receipt Voucher</th>
+                        <th>Close Out Voucher</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach ($lines as $line)
-                        @php $rvNo = $line->realization->receiptVoucher?->unique_no; @endphp
                         <tr>
                             <td class="text-center">{{ $loop->iteration }}</td>
                             @php
@@ -117,11 +116,17 @@
                             <td class="text-right text-nowrap">{{ number_format((float) $line->amount, 2) }}</td>
                             <td class="text-right">{{ $rateFormat($line->rate) }}</td>
                             <td>
-                                @if ($rvNo || $line->realization->receipt_voucher_id)
-                                    <span class="badge badge-success">{{ $rvNo ?: 'RV #'.$line->realization->receipt_voucher_id }}</span>
-                                @else
-                                    <span class="badge badge-light border">RV pending</span>
-                                @endif
+                                {{-- Every line of this booking goes with the booking's own close out voucher --}}
+                                @switch($booking->close_out_state)
+                                    @case('posted')
+                                        <span class="badge badge-success"><i class="ft-check mr-25"></i>{{ $booking->closeOutPaymentVoucher->unique_no }}</span>
+                                        @break
+                                    @case('pending')
+                                        <span class="badge badge-warning">Voucher pending</span>
+                                        @break
+                                    @default
+                                        <span class="badge badge-light border">Not closed out</span>
+                                @endswitch
                             </td>
                         </tr>
                     @endforeach

@@ -1,17 +1,18 @@
 {{-- Realization list loaded by AJAX (ForwardBookingRealizationController@getList). --}}
 @php
-    $currencies = $realizations->pluck('currency')->filter()->unique();
+    $currencies = $all->pluck('currency')->filter()->unique();
     $summary = [
-        'received' => $realizations->sum('received_total'),
-        'converted' => $realizations->sum('converted_total'),
-        'other' => $realizations->sum('nostro_total'),
-        'adjustment' => $realizations->sum('adjustment_total'),
-        'pkr' => $realizations->sum('pkr_total'),
+        'received' => $all->sum('received_total'),
+        'converted' => $all->sum('converted_total'),
+        'other' => $all->sum('nostro_total'),
+        'adjustment' => $all->sum('adjustment_total'),
+        'pkr' => $all->sum('pkr_total'),
     ];
 @endphp
 <table class="table table-hover m-0" id="fb-real-table">
     <thead>
         <tr>
+            <th class="text-center">S No.</th>
             <th>Date</th>
             <th>Currency</th>
             <th>E-Form / Advance Payment Detail</th>
@@ -22,7 +23,7 @@
             <th class="text-right" title="Transfer requests, deducted from the E-Form">Adjustment</th>
             <th class="text-right" title="Average of the exchange rate lines">Rate</th>
             <th class="text-right">PKR Value</th>
-            <th>Receipt Voucher</th>
+            <th title="Close out voucher of each forward booking in the realization">Close Out Voucher</th>
             <th class="text-center no-export">Actions</th>
         </tr>
     </thead>
@@ -32,6 +33,7 @@
                 $currency = $realization->currency ?: $realization->eforms->first()?->currency;
             @endphp
             <tr>
+                <td class="text-center text-muted">{{ $realizations->firstItem() + $loop->index }}</td>
                 <td class="text-nowrap"><strong>{{ $realization->realization_date->format('d-M-Y') }}</strong></td>
                 <td>{{ $currency }}</td>
                 <td>
@@ -64,13 +66,7 @@
                 <td class="text-right text-nowrap">{{ number_format($realization->adjustment_total, 2) }}</td>
                 <td class="text-right">{{ $realization->average_rate !== null ? number_format($realization->average_rate, round($realization->average_rate, 2) == $realization->average_rate ? 2 : 4) : '-' }}</td>
                 <td class="text-right text-nowrap font-weight-bold">{{ number_format($realization->pkr_total, 2) }}</td>
-                <td>
-                    @if ($realization->rv_label)
-                        <span class="badge badge-success">{{ $realization->rv_label }}</span>
-                    @else
-                        <span class="badge badge-light border">RV pending</span>
-                    @endif
-                </td>
+                <td>@include('management.finance.forward_booking.partials.close-out-status')</td>
                 <td class="text-center text-nowrap no-export">
                     <button type="button" class="btn btn-sm btn-primary" title="View realization &amp; print letter"
                         onclick="openModal(this, '{{ route('forward-booking.realization.show', $realization->id) }}', 'View Realization {{ $realization->realization_date->format('d-M-Y') }}', true, '80%')"><i class="ft-eye"></i></button>
@@ -85,11 +81,17 @@
             </tr>
         @empty
             <tr>
-                <td colspan="12" class="text-center text-muted py-4">No realization matches the filters.</td>
+                <td colspan="13" class="text-center text-muted py-4">No realization matches the filters.</td>
             </tr>
         @endforelse
     </tbody>
 </table>
+
+<div class="row d-flex mt-1" id="paginationLinks">
+    <div class="col-md-12 text-right">
+        {{ $realizations->links() }}
+    </div>
+</div>
 
 <script>
     // Summary cards show the realizations of this list; currency only when they all share one.

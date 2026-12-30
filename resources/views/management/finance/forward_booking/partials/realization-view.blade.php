@@ -19,11 +19,7 @@
     <div class="fb-drawer-section-title">
         <span class="d-flex flex-wrap align-items-center justify-content-between">
             <span><i class="ft-check-square mr-1"></i> Realization of {{ $realization->realization_date->format('d-M-Y') }}</span>
-            @if ($realization->rv_label)
-                <span class="badge badge-success px-2 py-1">{{ $realization->rv_label }}</span>
-            @else
-                <span class="badge badge-light border px-2 py-1">RV pending</span>
-            @endif
+            <span class="text-right">@include('management.finance.forward_booking.partials.close-out-status')</span>
         </span>
         <small>
             {{ $currency }} &middot; {{ $realization->eforms->count() }} E-Form(s), {{ $realization->lines->count() }} exchange rate line(s)

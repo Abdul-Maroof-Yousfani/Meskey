@@ -19,7 +19,7 @@
                         <i class="ft-file-text mr-1"></i> Booking Form
                     </a>
                     <button type="button" class="btn btn-outline-success mr-1" title="Export the filtered list to Excel"
-                        onclick="exportToExcel('fb-real-table', 'Booking_Realization_' + moment().format('YYYY-MM-DD'))">
+                        onclick="fbExportAll(this, '{{ route('forward-booking.realization.list') }}', 'fb-real-table', 'Booking_Realization_' + moment().format('YYYY-MM-DD'))">
                         <i class="ft-download mr-1"></i> Export Excel
                     </button>
                     <button type="button" class="btn btn-success"
@@ -73,6 +73,19 @@
                                             value="{{ request('daterange', $selectedBooking ? '' : now()->subMonth()->format('m/d/Y') . ' - ' . now()->format('m/d/Y')) }}">
                                     </div>
                                     <div class="col-6 col-md-3 col-lg-2 mb-1">
+                                        <label for="fb-real-currency" class="form-label">Currency</label>
+                                        <select id="fb-real-currency" name="currency" class="form-control select2">
+                                            <option value="all">All Currencies</option>
+                                            @foreach ($currencies as $currency)
+                                                <option value="{{ $currency }}">{{ $currency }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-6 col-md-3 col-lg-2 mb-1">
+                                        <label for="fb-real-form-e" class="form-label">E-Form</label>
+                                        <input type="text" class="form-control" id="fb-real-form-e" name="form_e" placeholder="Form-E No.">
+                                    </div>
+                                    <div class="col-6 col-md-3 col-lg-2 mb-1">
                                         <label for="fb-real-booking" class="form-label">Forward Booking</label>
                                         <select id="fb-real-booking" name="booking_id" class="form-control select2">
                                             <option value="all">All Bookings</option>
@@ -84,18 +97,6 @@
                                                     {{ $booking->booking_no }}{{ $booking->contract_no ? ' | '.$booking->contract_no : '' }} | {{ $booking->currency }}
                                                 </option>
                                             @endforeach
-                                        </select>
-                                    </div>
-                                    <div class="col-6 col-md-3 col-lg-2 mb-1">
-                                        <label for="fb-real-form-e" class="form-label">E-Form</label>
-                                        <input type="text" class="form-control" id="fb-real-form-e" name="form_e" placeholder="Form-E No.">
-                                    </div>
-                                    <div class="col-6 col-md-3 col-lg-2 mb-1">
-                                        <label for="fb-real-rv" class="form-label">Receipt Voucher</label>
-                                        <select id="fb-real-rv" name="rv" class="form-control select2">
-                                            <option value="all">All</option>
-                                            <option value="pending">RV pending</option>
-                                            <option value="done">RV made</option>
                                         </select>
                                     </div>
                                     @foreach ([
@@ -110,6 +111,15 @@
                                             @include('management.layouts.partials.amount-filter', ['name' => $field, 'label' => $label, 'id' => 'fb-real-' . $field, 'placeholder' => $field === 'rate' ? 'e.g. 280' : 'e.g. 100000'])
                                         </div>
                                     @endforeach
+                                    <div class="col-6 col-md-3 col-lg-2 mb-1">
+                                        <label for="fb-real-close-out" class="form-label">Close Out Voucher</label>
+                                        <select id="fb-real-close-out" name="close_out" class="form-control select2">
+                                            <option value="all">All</option>
+                                            <option value="open">Not closed out</option>
+                                            <option value="pending">Voucher pending</option>
+                                            <option value="posted">Voucher posted</option>
+                                        </select>
+                                    </div>
                                     <div class="col-6 col-md-3 col-lg-2 mb-1">
                                         <label for="fb-real-search" class="form-label">Search</label>
                                         <input type="text" class="form-control" id="fb-real-search" name="search" placeholder="Customer, PI #, rate detail, remarks">
@@ -136,6 +146,7 @@
 
 @section('scripts')
     @include('management.finance.forward_booking.partials.page-styles')
+    @include('management.finance.forward_booking.partials.export-all')
 
     <script>
         $(document).ready(function () {

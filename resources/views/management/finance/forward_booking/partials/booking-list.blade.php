@@ -1,23 +1,24 @@
 {{-- Booking list loaded by AJAX (ForwardBookingController@getList). --}}
 @php
-    $currencies = $bookings->pluck('currency')->unique();
+    $currencies = $all->pluck('currency')->unique();
     $summary = [
-        'amount' => $bookings->sum(fn ($b) => (float) $b->amount),
-        'pending' => $bookings->sum(fn ($b) => $b->realization_pending),
-        'rv' => $bookings->sum(fn ($b) => $b->rv_total),
-        'difference' => $bookings->reject->is_closed_out->sum(fn ($b) => $b->remaining),
+        'amount' => $all->sum(fn ($b) => (float) $b->amount),
+        'pending' => $all->sum(fn ($b) => $b->realization_pending),
+        'rv' => $all->sum(fn ($b) => $b->rv_total),
+        'difference' => $all->reject->is_closed_out->sum(fn ($b) => $b->remaining),
     ];
 @endphp
 <table class="table table-hover m-0" id="fb-booking-table">
     <thead>
         <tr>
+            <th class="text-center">S No.</th>
             <th>Booking No.</th>
             <th>Bank</th>
             <th>Date</th>
             <th>Currency</th>
             <th class="text-right">Amount</th>
-            <th class="text-right" title="Realized, receipt voucher not yet made">Realized</th>
-            <th class="text-right" title="Realized and receipt voucher made">Received</th>
+            <th class="text-right" title="Realized, close out voucher not posted yet">Realized</th>
+            <th class="text-right" title="Realized, and the close out voucher is posted">Received</th>
             <th class="text-right" title="Booking amount - (Realized + Received)">Balance</th>
             <th>Option / Expiry</th>
             <th class="text-right">PKR Conversion Rate</th>
@@ -28,6 +29,7 @@
     <tbody>
         @forelse ($bookings as $booking)
             <tr>
+                <td class="text-center text-muted">{{ $bookings->firstItem() + $loop->index }}</td>
                 <td class="text-nowrap">
                     <strong>{{ $booking->booking_no }}</strong>
                     @if ($booking->contract_no)
@@ -90,11 +92,17 @@
             </tr>
         @empty
             <tr>
-                <td colspan="12" class="text-center text-muted py-4">No booking matches the filters.</td>
+                <td colspan="13" class="text-center text-muted py-4">No booking matches the filters.</td>
             </tr>
         @endforelse
     </tbody>
 </table>
+
+<div class="row d-flex mt-1" id="paginationLinks">
+    <div class="col-md-12 text-right">
+        {{ $bookings->links() }}
+    </div>
+</div>
 
 <script>
     // Summary cards show the bookings of this list; currency only when they all share one.

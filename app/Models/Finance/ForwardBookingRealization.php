@@ -2,7 +2,6 @@
 
 namespace App\Models\Finance;
 
-use App\Models\ReceiptVoucher;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -31,11 +30,6 @@ class ForwardBookingRealization extends Model
     public function adjustments()
     {
         return $this->hasMany(ForwardBookingRealizationAdjustment::class, 'forward_booking_realization_id');
-    }
-
-    public function receiptVoucher()
-    {
-        return $this->belongsTo(ReceiptVoucher::class, 'receipt_voucher_id');
     }
 
     public function createdBy()
@@ -82,9 +76,16 @@ class ForwardBookingRealization extends Model
         return !$this->lines->contains(fn ($line) => $line->booking?->is_closed_out);
     }
 
-    public function getRvLabelAttribute(): ?string
+    /** The forward bookings of this realization (spot lines have none), each once. */
+    public function getBookingsAttribute()
     {
-        return $this->receiptVoucher?->unique_no ?? ($this->receipt_voucher_id ? 'RV #' . $this->receipt_voucher_id : null);
+        return $this->lines->pluck('booking')->filter()->unique('id')->values();
+    }
+
+    /** Close out voucher states of its bookings: open, pending and / or posted (empty when spot only). */
+    public function getCloseOutStatesAttribute(): array
+    {
+        return $this->bookings->pluck('close_out_state')->unique()->values()->all();
     }
 
     public function scopeForCurrentCompany(Builder $query): Builder

@@ -32,11 +32,17 @@ class ForwardBookingRealizationController extends Controller
         $hasSelf = ForwardBookingRealizationLine::whereIn('forward_booking_realization_id', $realizationIds)
             ->whereNull('forward_booking_id')->exists();
 
+        // Currency filter: the currencies the realizations are in (own, else their E-Forms')
+        $currencies = ForwardBookingRealization::forCurrentCompany()->whereNotNull('currency')->distinct()->pluck('currency')
+            ->merge(ForwardBookingRealizationEform::whereIn('forward_booking_realization_id', $realizationIds)
+                ->whereNotNull('currency')->distinct()->pluck('currency'))
+            ->filter()->unique()->sort()->values();
+
         $selectedBooking = $request->booking_id === self::SELF
             ? self::SELF
             : ($bookings->contains('id', (int) $request->booking_id) ? (string) (int) $request->booking_id : '');
 
-        return view('management.finance.forward_booking.realization', compact('bookings', 'hasSelf', 'selectedBooking'));
+        return view('management.finance.forward_booking.realization', compact('bookings', 'hasSelf', 'selectedBooking', 'currencies'));
     }
 
     /** Realization list loaded by AJAX with the filters of the page. */
@@ -45,7 +51,7 @@ class ForwardBookingRealizationController extends Controller
         $range = ForwardBookingController::dateRange($request->daterange);
 
         $realizations = ForwardBookingRealization::forCurrentCompany()
-            ->with(['eforms', 'lines.booking.bankAccount', 'lines.formE', 'adjustments', 'receiptVoucher:id,unique_no'])
+            ->with(['eforms', 'lines.booking.bankAccount', 'lines.booking.closeOutPaymentVoucher:id,unique_no,pv_date', 'lines.formE', 'adjustments'])
             ->when($range, fn ($q) => $q
                 ->whereDate('realization_date', '>=', $range[0])
                 ->whereDate('realization_date', '<=', $range[1]))
@@ -54,8 +60,6 @@ class ForwardBookingRealizationController extends Controller
                     ? $l->whereNull('forward_booking_id')
                     : $l->where('forward_booking_id', (int) $request->booking_id));
             })
-            ->when($request->rv === 'done', fn ($q) => $q->whereNotNull('receipt_voucher_id'))
-            ->when($request->rv === 'pending', fn ($q) => $q->whereNull('receipt_voucher_id'))
             ->when($request->filled('form_e'), function ($q) use ($request) {
                 $term = '%' . trim($request->form_e) . '%';
                 $q->where(fn ($s) => $s->whereHas('eforms', fn ($e) => $e->where('form_e_no', 'like', $term)->orWhere('reference', 'like', $term))
@@ -81,6 +85,18 @@ class ForwardBookingRealizationController extends Controller
                 return false;
             }
 
+            // Currency as the list shows it: the realization's own, else its first E-Form's
+            if ($request->filled('currency') && $request->currency !== 'all'
+                && ($realization->currency ?: $realization->eforms->first()?->currency) !== $request->currency) {
+                return false;
+            }
+
+            // Close out voucher: a realization matches when any of its bookings is in that state
+            if (in_array($request->close_out, ['open', 'pending', 'posted'], true)
+                && !in_array($request->close_out, $realization->close_out_states, true)) {
+                return false;
+            }
+
             // Each number with its condition: = (exact), <, <=, >, >= or between (AmountFilter).
             foreach ($numbers as $field => $value) {
                 if (!\App\Support\AmountFilter::matches($request, $field, $value($realization), $field === 'rate' ? 4 : 2)) {
@@ -91,7 +107,11 @@ class ForwardBookingRealizationController extends Controller
             return true;
         })->values();
 
-        return view('management.finance.forward_booking.partials.realization-list', compact('realizations'));
+        // Summary counts every matching realization; the table shows one page of them
+        $all = $realizations;
+        $realizations = ForwardBookingController::paginate($all, $request);
+
+        return view('management.finance.forward_booking.partials.realization-list', compact('realizations', 'all'));
     }
 
     /** Text the Search filter looks in. */
@@ -104,7 +124,7 @@ class ForwardBookingRealizationController extends Controller
             $realization->lines->pluck('rate_detail')->implode(' '),
             $realization->lines->map(fn ($line) => $line->booking ? $line->booking->booking_no . ' ' . $line->booking->contract_no . ' ' . $line->booking->bank_label : 'spot')->implode(' '),
             $realization->remarks,
-            $realization->rv_label,
+            $realization->bookings->map(fn ($booking) => $booking->closeOutPaymentVoucher?->unique_no)->filter()->implode(' '),
             $realization->currency,
         ]));
     }
@@ -113,7 +133,7 @@ class ForwardBookingRealizationController extends Controller
     public function show($id)
     {
         $realization = ForwardBookingRealization::forCurrentCompany()
-            ->with(['eforms.bankAccount', 'lines.booking.bankAccount', 'lines.formE', 'adjustments.bankAccount', 'adjustments.formE', 'receiptVoucher:id,unique_no', 'createdBy'])
+            ->with(['eforms.bankAccount', 'lines.booking.bankAccount', 'lines.booking.closeOutPaymentVoucher:id,unique_no,pv_date', 'lines.formE', 'adjustments.bankAccount', 'adjustments.formE', 'createdBy'])
             ->findOrFail($id);
 
         // Buyer of each intimation, shown with its E-Form

@@ -9,6 +9,8 @@ use App\Models\Finance\ForwardBooking;
 use Carbon\Carbon;
 use App\Services\Finance\ForwardBookingLedgerService;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -85,7 +87,25 @@ class ForwardBookingController extends Controller
             return true;
         })->values();
 
-        return view('management.finance.forward_booking.partials.booking-list', compact('bookings'));
+        // Summary cards count every matching booking; the table shows one page of them
+        $all = $bookings;
+        $bookings = self::paginate($all, $request);
+
+        return view('management.finance.forward_booking.partials.booking-list', compact('bookings', 'all'));
+    }
+
+    /**
+     * One page of an already filtered collection (the lists filter worked-out amounts in PHP).
+     * all=1 gives every row on one page, for the Excel export.
+     */
+    public static function paginate(Collection $items, Request $request): LengthAwarePaginator
+    {
+        $total = $items->count();
+        $perPage = $request->boolean('all') ? max($total, 1) : max((int) $request->input('per_page', 25), 1);
+        $lastPage = max((int) ceil($total / $perPage), 1);
+        $page = min(max((int) $request->input('page', 1), 1), $lastPage);
+
+        return new LengthAwarePaginator($items->forPage($page, $perPage)->values(), $total, $perPage, $page, ['path' => $request->url()]);
     }
 
     /** "11/15/2026 - 12/15/2026" (or one date) => [start, end] as Y-m-d, or null. */
@@ -194,11 +214,11 @@ class ForwardBookingController extends Controller
     /** View modal: booking details, its realizations and the booking letter with print. */
     public function show($id)
     {
-        $booking = ForwardBooking::forCurrentCompany()->withTotals()->with(['bankAccount', 'createdBy'])->findOrFail($id);
+        $booking = ForwardBooking::forCurrentCompany()->withTotals()->with(['bankAccount', 'createdBy', 'closeOutPaymentVoucher:id,unique_no,pv_date'])->findOrFail($id);
 
         $lines = $booking->realizationLines()
             ->whereHas('realization')
-            ->with(['realization.eforms', 'realization.receiptVoucher:id,unique_no', 'formE:id,form_e_no', 'paymentIntimation:id,customer_id', 'paymentIntimation.customer:id,name'])
+            ->with(['realization.eforms', 'formE:id,form_e_no', 'paymentIntimation:id,customer_id', 'paymentIntimation.customer:id,name'])
             ->get()
             ->sortBy(fn ($line) => [$line->realization->realization_date, $line->id]);
 
