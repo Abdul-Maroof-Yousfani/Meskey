@@ -1196,10 +1196,6 @@ body.layout-dark .header-navbar .header-icon-btn.is-loading::before { border-col
     box-sizing: content-box;
 }
 
-.theme-toggle-btn .icon-sun { display: none; color: #f6b100; }
-#color-switch-1:checked + .theme-toggle-btn .icon-moon { display: none; }
-#color-switch-1:checked + .theme-toggle-btn .icon-sun { display: inline-block; }
-
 body.layout-dark .theme-toggle-btn,
 body.layout-dark .header-navbar .header-icon-btn {
     background: linear-gradient(180deg, rgba(90, 130, 230, .20), rgba(90, 130, 230, .10));
@@ -1267,8 +1263,6 @@ body.layout-dark .header-navbar .header-icon-btn .notification { border-color: #
     visibility: visible;
     transform: translate(-50%, 0);
 }
-/* Text for the current mode */
-body.layout-dark .hdr-tip[data-tip-dark]::after { content: attr(data-tip-dark); }
 /* No tooltip over an open dropdown (notifications) */
 .hdr-tip:has(.dropdown-menu.show)::after,
 .hdr-tip:has(.dropdown-menu.show)::before { display: none; }

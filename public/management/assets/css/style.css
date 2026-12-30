@@ -191,7 +191,7 @@ div#filteredData {
 }
 
 .layout-dark div.striped-rows .form-group:nth-child(even) {
-  background-color: #101010;
+  background-color: var(--dk-bg, #101010);
 }
 
 div#paginationLinks {
@@ -203,7 +203,7 @@ div#paginationLinks {
 }
 
 .layout-dark #paginationLinks {
-  border-top: 1px solid #474748;
+  border-top: 1px solid var(--dk-line, #474748);
 }
 
 .pagination select#per_page {
@@ -211,7 +211,7 @@ div#paginationLinks {
 }
 
 .layout-dark .pagination select#per_page {
-  background: #1e1e1e;
+  background: var(--dk-surface, #1E1E1E);
 }
 
 .preloader-overlay {
@@ -263,8 +263,8 @@ div#paginationLinks {
 }
 
 .layout-dark .header-heading-sepration {
-  background: #101010;
-  border: 1px solid #2f2f2f;
+  background: var(--dk-bg, #101010);
+  border: 1px solid var(--dk-line, #2f2f2f);
 }
 
 [aria-expanded="true"] .toggle-icon {
@@ -1080,8 +1080,8 @@ tr.editing {
 
 .layout-dark .sticky-table th,
 .layout-dark .sticky-table td {
-  border-bottom: 1px solid #474748;
-  background: #1e1e1e;
+  border-bottom: 1px solid var(--dk-line, #474748);
+  background: var(--dk-surface, #1E1E1E);
 }
 
 th {
@@ -1249,13 +1249,13 @@ th {
   html body.layout-dark:not(.layout-transparent) .table thead td,
   html body.layout-dark:not(.layout-transparent) .table tfoot th,
   html body.layout-dark:not(.layout-transparent) .table tfoot td {
-    background-color: #101010;
-    border-color: #474748;
+    background-color: var(--dk-bg, #101010);
+    border-color: var(--dk-line, #474748);
   }
 
   html body.layout-dark:not(.layout-transparent) .table th,
   html body.layout-dark:not(.layout-transparent) .table td {
-    border-top-color: #474748;
+    border-top-color: var(--dk-line, #474748);
   }
 
   html body.layout-dark:not(.layout-transparent) h1,

@@ -393,7 +393,9 @@ Route::group(['middleware' => ['auth', 'check.company']], function () {
     Route::get('/dynamic-dependent-fetch-data', [App\Http\Controllers\HomeController::class, 'dynamicDependentFetchData'])->name('dynamic-dependent-fetch-data');
     Route::get('/dynamic-dependent-fetch-data-all', [App\Http\Controllers\HomeController::class, 'dynamicDependentFetchDataAll'])->name('dynamic-dependent-fetch-data-all');
     Route::post('/set-layout-cookie', function (Illuminate\Http\Request $request) {
-        $layout = $request->input('layout', 'light');
+        $layout = $request->input('layout');
+        // light = day, dark = night, space
+        $layout = in_array($layout, ['light', 'dark', 'space'], true) ? $layout : 'light';
         return response()
             ->json(['message' => 'Cookie set'])
             ->cookie('layout', $layout, 60 * 24 * 30);

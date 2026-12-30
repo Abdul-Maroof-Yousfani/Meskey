@@ -103,15 +103,35 @@
     <link rel="stylesheet" type="text/css" href="{{ versioned_asset('management/assets/css/mobile-ui.css') }}">
     {{-- SweetAlert popup theme --}}
     <link rel="stylesheet" type="text/css" href="{{ versioned_asset('management/assets/css/swal-theme.css') }}">
+    {{-- Day / night / space modes: sky + circular theme change --}}
+    <link rel="stylesheet" type="text/css" href="{{ versioned_asset('management/assets/css/space-theme.css') }}">
 </head>
 
+@php
+    // Theme mode cookie: light (day), dark (night) or space. Space also needs layout-dark.
+    $themeMode = in_array(Cookie::get('layout'), ['dark', 'space'], true) ? Cookie::get('layout') : 'light';
+    $nextThemeMode = ['light' => 'dark', 'dark' => 'space', 'space' => 'light'][$themeMode];
+    $nextThemeText = 'Switch to ' . ['light' => 'day', 'dark' => 'night', 'space' => 'space'][$nextThemeMode] . ' mode';
+@endphp
+
 <body
-    class="horizontal-layout horizontal-menu horizontal-menu-padding 2-columns  navbar-sticky {{ Cookie::get('layout') === 'dark' ? 'layout-dark' : '' }}"
+    class="horizontal-layout horizontal-menu horizontal-menu-padding 2-columns  navbar-sticky {{ ['light' => '', 'dark' => 'layout-dark', 'space' => 'layout-dark layout-space'][$themeMode] }}"
     data-open="hover" data-menu="horizontal-menu" data-col="2-columns">
     {{-- Saved menu bar side (desktop-nav-dock.js), set early so the page does not jump --}}
     <script>(function(){try{var d=localStorage.getItem('meskey.navDock');if(d==='bottom'||d==='left'||d==='right')document.body.classList.add('nd-'+d);if(localStorage.getItem('meskey.navLocked')==='1')document.body.classList.add('nd-locked');if(localStorage.getItem('meskey.navCollapsed')==='1')document.body.classList.add('nd-collapsed');if(localStorage.getItem('meskey.navMinimized')==='1'){document.body.classList.add('nd-minimized');if(localStorage.getItem('meskey.navHeaderGone')==='1')document.body.classList.add('nd-header-gone');}}catch(e){}})();</script>
     {{-- Whole-app theme colour + text size (chosen from the menu bar right-click menu) --}}
     <script src="{{ versioned_asset('management/assets/js/theme-tint.js') }}"></script>
+    {{-- Space mode sky, visible only with body.layout-space --}}
+    <div id="spaceSky" class="space-sky" aria-hidden="true">
+        {{-- NASA photos: Milky Way over Earth iss073e0982696, Andromeda PIA15416, Jupiter PIA22946,
+             Mars PIA00407, Saturn PIA06193. Other modes load them only when needed. --}}
+        @foreach (['photo' => 'milky-way', 'galaxy' => 'galaxy', 'jupiter' => 'jupiter', 'mars' => 'mars', 'saturn' => 'saturn'] as $skyClass => $skyFile)
+            <img class="space-img space-{{ $skyClass }}" alt="" {{ $themeMode === 'space' ? 'src' : 'data-src' }}="{{ versioned_asset('management/assets/img/space-' . $skyFile . '.webp') }}">
+        @endforeach
+        <canvas class="space-stars"></canvas>
+        <span class="space-meteor"></span>
+    </div>
+    <script src="{{ versioned_asset('management/assets/js/space-theme.js') }}"></script>
     {{-- Full-screen lock loader (theme switch, notifications) --}}
     {{-- "show" se shuru: page load hone tak loader dikhe, window load par JS isy hata deta hai --}}
     <div id="appLockLoader" class="app-lock-loader show" role="status" aria-live="polite" aria-hidden="false">
@@ -323,15 +343,18 @@
                                 aria-label="Sticky notes"
                                 data-url="{{ url('sticky-notes') }}"><i class="ft-file-text"></i></a>
                         </li>
-                        <li class="nav-item d-flex align-items-center mr-2 hdr-tip" data-tip="Switch to dark mode"
-                            data-tip-dark="Switch to light mode">
-                            <input type="checkbox" class="d-none" id="color-switch-1"
-                                {{ Cookie::get('layout') === 'dark' ? 'checked' : '' }}>
-                            <label class="theme-toggle-btn color-mode-switch" for="color-switch-1"
-                                aria-label="Dark / Light mode">
-                                <i class="ft-moon icon-moon"></i>
-                                <i class="ft-sun icon-sun"></i>
-                            </label>
+                        {{-- Theme modes: public/management/assets/js/space-theme.js --}}
+                        <li class="nav-item d-flex align-items-center mr-2 hdr-tip" data-tip="{{ $nextThemeText }}">
+                            <button type="button" class="theme-toggle-btn" id="themeModeBtn"
+                                data-next="{{ $nextThemeMode }}" aria-label="{{ $nextThemeText }}">
+                                <i class="ft-sun tm-icon tm-light"></i>
+                                <i class="ft-moon tm-icon tm-dark"></i>
+                                <svg class="tm-icon tm-space" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="5.5" />
+                                    <path d="M7 14.4c-3 2-4.8 3.8-4.2 4.8 1 1.6 6-.4 11.200-3.700s8.500-7.100 7.500-8.700c-.6-1-3-.5-6 .8" />
+                                </svg>
+                            </button>
                         </li>
 
                         @if (getCurrentCompany())
@@ -619,24 +642,6 @@
             text.style.opacity = '';
             knob.style.transform = '';
             fill.style.width = '';
-        });
-    });
-
-    // ===== Dark / light mode: cookie save hone tak screen lock =====
-    // scripts.js (#color-switch-1 change) /set-layout-cookie par AJAX bhejta hai. Agar user
-    // us ke khatam hone se pehle doosre page par chala jaye to cookie save nahi hoti aur
-    // theme purani state me wapas aa jati hai. Is liye request poori hone tak loader dikhao.
-    $(document).on('change', '#color-switch-1', function() {
-        showAppLoader('Applying theme...');
-    });
-    // NOTE: footer me vendors.min.js jQuery dobara (3.4.1) load karta hai aur window.$ badal deta hai;
-    // scripts.js ka AJAX usi doosri jQuery se jata hai. Is liye ajaxComplete page load hone ke baad
-    // aakhri window.jQuery par lagao, warna event kabhi nahi milta aur loader atka rehta hai.
-    window.addEventListener('load', function() {
-        window.jQuery(document).ajaxComplete(function(event, xhr, settings) {
-            if (settings && settings.url && settings.url.indexOf('set-layout-cookie') !== -1) {
-                hideAppLoader();
-            }
         });
     });
 

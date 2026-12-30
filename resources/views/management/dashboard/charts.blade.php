@@ -801,13 +801,14 @@
                 $(window).on('resize', () => charts.forEach(c => c.resize()));
             }
 
-            // Light / dark switch changes the colours
+            // Day / night / space switch changes the colours
             // and the list drawer opening or closing leaves a hover behind: clear it
-            let lastDark = document.body.classList.contains('layout-dark');
+            const themeMode = () => ['layout-dark', 'layout-space'].filter(c => document.body.classList.contains(c)).join(' ');
+            let lastMode = themeMode();
             let lastDrawer = document.body.classList.contains('drawer-opened');
             new MutationObserver(() => {
-                const dark = document.body.classList.contains('layout-dark');
-                if (dark !== lastDark) { lastDark = dark; renderAll(false); }
+                const mode = themeMode();
+                if (mode !== lastMode) { lastMode = mode; renderAll(false); }
                 const drawer = document.body.classList.contains('drawer-opened');
                 if (drawer !== lastDrawer) { lastDrawer = drawer; charts.forEach(c => clearHover(c)); }
             }).observe(document.body, { attributes: true, attributeFilter: ['class'] });

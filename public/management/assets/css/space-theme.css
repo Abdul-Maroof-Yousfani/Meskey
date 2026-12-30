@@ -1,0 +1,245 @@
+/* =====================================================================
+   Theme modes: day (no class), night (body.layout-dark), space (body.layout-dark.layout-space).
+   Space colours + sky, and the circular theme change used by all modes.
+   Sky markup: layouts/header.blade.php, logic: assets/js/space-theme.js
+   ===================================================================== */
+
+/* ---------- Theme change: new look opens as a circle from the screen centre ---------- */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) {
+    z-index: 2;
+    animation: spaceReveal .9s cubic-bezier(.65, 0, .25, 1) both;
+}
+@keyframes spaceReveal {
+    from { clip-path: circle(0 at 50% 50%); }
+    to { clip-path: circle(var(--space-reveal-r, 150vmax) at 50% 50%); }
+}
+
+/* ---------- Toggle button: shows the icon of the next mode ---------- */
+.theme-toggle-btn .tm-icon { display: none; }
+.theme-toggle-btn[data-next="light"] .tm-light,
+.theme-toggle-btn[data-next="dark"] .tm-dark,
+.theme-toggle-btn[data-next="space"] .tm-space { display: inline-block; }
+.theme-toggle-btn .tm-light { color: #f6b100; }
+.theme-toggle-btn svg.tm-space { width: 18px; height: 18px; }
+
+/* ---------- Space colours ---------- */
+/* --dk-* are read by layout-dark.css and style.css; without them those files use the night greys */
+body.layout-space {
+    --dk-bg: #0a0b1c;
+    --dk-surface: #12132b;
+    --dk-stripe: #17183a;
+    --dk-raised: #2a2b55;
+    --dk-line: #2e3060;
+    isolation: isolate; /* keeps the sky (z-index -1) above the page background */
+}
+html:has(body.layout-space) { background-color: #06061a; }
+
+/* See-through surfaces, so the sky stays visible once the page content has loaded */
+body.layout-dark.layout-space:not(.layout-transparent) .card:not([class*="gradient-"]),
+body.layout-dark.layout-space .dashboard-card,
+body.layout-dark.layout-space .dashboard-filters,
+body.layout-dark.layout-space .empty-card,
+body.layout-dark.layout-space .dc-root .dc-card,
+body.layout-dark.layout-space .dc-root .dc-kpi,
+body.layout-dark.layout-space .fd-root .fd-tabs,
+body.layout-dark.layout-space .fd-root .fd-panel {
+    background: rgba(14, 15, 36, .58);
+    border-color: rgba(140, 135, 255, .2);
+}
+/* A card inside a card must not darken it again */
+body.layout-dark.layout-space:not(.layout-transparent) .card .card:not([class*="gradient-"]) { background: rgba(14, 15, 36, .22); }
+body.layout-dark.layout-space .dc-root {
+    --dc-surface: #15163a;
+    --dc-grid: #26284f;
+    --dc-axis: #3a3c6e;
+    --dc-track: #23254c;
+    --dc-border: #2e3060;
+}
+body.layout-dark.layout-space .fd-root {
+    --fd-surface: #15163a;
+    --fd-grid: #26284f;
+    --fd-axis: #3a3c6e;
+    --fd-border: #2e3060;
+}
+/* Closed second drawer has no position on desktop: it lies behind the whole page and hid the sky */
+html body.layout-dark.layout-space:not(.layout-transparent) #modal-sidebar2:not(.open) { background: transparent !important; }
+/* Plain count cards only: red / amber / green cards keep their own number colour */
+body.layout-dark.layout-space .dashboard-card:not(.bg-danger-light):not(.bg-warning-light):not(.bg-success-light) .card-number { color: #9db4f0; }
+/* Red / amber / green count cards are only a light tint: darken what is behind them */
+body.layout-dark.layout-space .dashboard-card:is(.bg-danger-light, .bg-warning-light, .bg-success-light) {
+    -webkit-backdrop-filter: brightness(.45);
+    backdrop-filter: brightness(.45);
+}
+/* Grey helper text needs more contrast over the photos */
+body.layout-dark.layout-space .main-panel .text-muted,
+body.layout-dark.layout-space #paginationLinks { color: #d3d6e6 !important; }
+/* Pinned columns and headers stay solid: other cells scroll under them */
+.layout-space .sticky-table td:where(:not(.sticky-col-left, .sticky-col-right, [data-sticky-left-last], [data-sticky-right-first])) {
+    background: rgba(14, 15, 36, .5);
+}
+
+/* ---------- Header + menu bar: dark glass over the sky ---------- */
+/* The blur sits on ::before: on the bar itself it would trap the fixed dropdowns inside the bar */
+html body.layout-dark.layout-space:not(.layout-transparent) nav.header-navbar,
+html body.layout-dark.layout-space:not(.layout-transparent) .header-navbar.navbar-horizontal {
+    border-color: transparent !important; /* keep its width: removing it leaves a gap between the bars */
+    background: transparent !important;
+    box-shadow: none !important;
+}
+body.layout-space nav.header-navbar::before,
+body.layout-space .header-navbar.navbar-horizontal::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: rgba(8, 9, 28, .6);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    backdrop-filter: blur(14px) saturate(1.3);
+}
+body.layout-space nav.header-navbar::before { bottom: -1px; }
+body.layout-space .header-navbar.navbar-horizontal::before {
+    border-bottom: 1px solid rgba(160, 165, 255, .22);
+    box-shadow: 0 8px 24px rgba(2, 2, 14, .35);
+}
+
+@media (min-width: 1200px) {
+    body.layout-dark.layout-space.horizontal-menu .navbar-horizontal .main-menu-content > ul > li > .nav-link > i {
+        background: rgba(160, 165, 255, .14);
+    }
+    body.layout-dark.layout-space.horizontal-menu .navbar-horizontal .main-menu-content > ul > li.active > .nav-link {
+        color: #fff !important;
+        background: rgba(140, 145, 255, .24);
+        box-shadow: inset 0 0 0 1px rgba(175, 180, 255, .4), 0 0 18px rgba(120, 110, 255, .3);
+    }
+    body.layout-dark.layout-space.horizontal-menu .navbar-horizontal .main-menu-content > ul > li.active > .nav-link > i {
+        color: #fff;
+        background: rgba(175, 180, 255, .25);
+    }
+    /* Edge fades and arrows of the scrolling menu */
+    body.layout-dark.layout-space.horizontal-menu .navbar-horizontal .main-menu-content.has-nav-scroll::before {
+        background: linear-gradient(90deg, rgba(9, 10, 30, .95) 35%, rgba(9, 10, 30, 0));
+    }
+    body.layout-dark.layout-space.horizontal-menu .navbar-horizontal .main-menu-content.has-nav-scroll::after {
+        background: linear-gradient(270deg, rgba(9, 10, 30, .95) 35%, rgba(9, 10, 30, 0));
+    }
+    body.layout-dark.layout-space.horizontal-menu .navbar-horizontal .nav-scroll-btn {
+        color: #fff;
+        background: #34366f;
+    }
+    body.layout-dark.layout-space.horizontal-menu .navbar-horizontal .dropdown .dropdown-menu {
+        border-color: rgba(160, 165, 255, .22);
+        background: #0e0f26;
+    }
+}
+
+/* Mobile: page title bar and floating bottom bar */
+@media (max-width: 767.98px) {
+    body.layout-dark.layout-space .mph-head {
+        border-bottom-color: rgba(160, 165, 255, .22);
+        background: rgba(12, 13, 34, .88);
+    }
+    body.layout-dark.layout-space .mobile-bottom-nav {
+        border-color: rgba(160, 165, 255, .25);
+        background: rgba(12, 13, 34, .6);
+    }
+    body.layout-dark.layout-space .mobile-bottom-nav .mbn-item { color: #c3c7e6; }
+}
+
+/* ---------- Sky ---------- */
+.space-sky { display: none; }
+body.layout-space .space-sky {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    background: #06061a;
+}
+/* Real photo; its bottom edge (Earth's horizon) always stays on screen */
+.space-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 65% 100%;
+    transform-origin: 50% 100%;
+    animation: spaceDrift 90s ease-in-out infinite alternate;
+}
+.space-img:not([src]) { visibility: hidden; }
+@keyframes spaceDrift {
+    from { transform: scale(1); }
+    to { transform: scale(1.07); }
+}
+/* Slight shade, so page titles stay readable on the bright parts */
+.space-sky::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(4, 5, 18, .3), rgba(4, 5, 18, .05) 45%, rgba(4, 5, 18, .15));
+}
+
+/* Planets and galaxy: cut-out photos, placed above Earth's horizon */
+.space-galaxy,
+.space-jupiter,
+.space-mars,
+.space-saturn {
+    position: absolute;
+    z-index: 1; /* above the shade */
+    height: auto;
+    animation: spaceFloat 40s ease-in-out infinite alternate;
+}
+.space-galaxy { left: 22vw; top: 6vh; width: max(56vw, 420px); opacity: .85; animation-duration: 80s; }
+.space-jupiter { left: 5vw; bottom: 24vh; width: clamp(72px, 8.5vw, 170px); }
+.space-mars { left: 41vw; bottom: 21vh; width: clamp(22px, 2.4vw, 46px); animation-duration: 55s; }
+.space-saturn { right: 6vw; bottom: 19vh; width: clamp(150px, 19vw, 370px); rotate: -12deg; animation-duration: 48s; }
+@keyframes spaceFloat {
+    from { transform: translate(-6px, 6px); }
+    to { transform: translate(8px, -8px); }
+}
+
+/* A few extra stars that slowly change brightness */
+.space-stars {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    animation: spaceTwinkle 5s ease-in-out infinite alternate;
+}
+@keyframes spaceTwinkle {
+    from { opacity: .1; }
+    to { opacity: .9; }
+}
+
+/* One faint shooting star now and then */
+.space-meteor {
+    position: absolute;
+    top: 8%;
+    left: 72%;
+    width: 130px;
+    height: 1px;
+    background: linear-gradient(90deg, #fff, rgba(215, 225, 255, .35) 25%, transparent);
+    opacity: 0;
+    animation: spaceMeteor 23s linear 6s infinite;
+}
+@keyframes spaceMeteor {
+    0% { opacity: 0; transform: rotate(-28deg) translateX(0); }
+    .8% { opacity: .9; }
+    3.5%, 100% { opacity: 0; transform: rotate(-28deg) translateX(-38vmax); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .space-img, .space-stars, .space-meteor { animation: none; }
+}
+@media print {
+    body.layout-space .space-sky { display: none; }
+    html:has(body.layout-space) { background: none; }
+}

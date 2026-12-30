@@ -1757,44 +1757,7 @@ function renderLoadingTable(tableId, rows) {
   }
 }
 
-$(document).ready(function () {
-  const body = $("body");
-  const switchElement = $("#color-switch-1");
-
-  // Check initial state from Laravel rendered class
-  if (switchElement.is(":checked")) {
-    body.addClass("layout-dark");
-  }
-
-  // On switch toggle
-  switchElement.on("change", function () {
-    if ($(this).is(":checked")) {
-      body.addClass("layout-dark");
-      saveTheme("dark");
-    } else {
-      body.removeClass("layout-dark");
-      saveTheme("light");
-    }
-  });
-
-  // Function to save the theme in cookies
-  function saveTheme(theme) {
-    $.ajax({
-      url: "/set-layout-cookie",
-      method: "POST",
-      data: { layout: theme },
-      headers: {
-        "X-CSRF-TOKEN": $('meta[name="csrf-token"]').attr("content"),
-      },
-      success: function () {
-        console.log("Cookie saved successfully");
-      },
-      error: function () {
-        console.error("Failed to save cookie");
-      },
-    });
-  }
-});
+// Day / night / space mode switch: space-theme.js
 
 // function initializeDynamicSelect2(selector, tableName, columnName, idColumn = 'id', enableTags = false, isMultiple = true) {
 //   $(selector).select2({

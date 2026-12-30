@@ -628,7 +628,7 @@
     </style>
 </head>
 
-<body class="{{ Cookie::get('layout') === 'dark' ? 'layout-dark' : '' }}">
+<body class="{{ in_array(Cookie::get('layout'), ['dark', 'space'], true) ? 'layout-dark' : '' }}">
     <main class="auth-shell">
 
         <!-- ===== Brand panel ===== -->
