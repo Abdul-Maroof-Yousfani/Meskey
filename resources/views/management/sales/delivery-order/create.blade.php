@@ -832,6 +832,9 @@
         ask_loading_program_attach(this, e);
     });
 
+    // false: no popup, the DO is attached automatically (same as "Yes"). Set true to ask the user again.
+    var SHOW_LOADING_PROGRAM_POPUP = false;
+
     // SO already has loading programs: ask before saving if this DO should be attached to them too.
     // Asked once per SO and location, so a retry after a validation error does not ask again.
     var loadingProgramAskedFor = null;
@@ -860,6 +863,7 @@
             location_id: locationId
         }).done(function (res) {
             if (!res.trucks.length) return save(false);
+            if (!SHOW_LOADING_PROGRAM_POPUP) return save(true);
 
             const rows = res.trucks.map((t, i) => `
                 <tr>
@@ -898,7 +902,7 @@
                 allowOutsideClick: false,
                 allowEscapeKey: false
             }).then((result) => save(result.isConfirmed === true));
-        }).fail(() => save(false)); // the check must not block saving the DO
+        }).fail(() => save(!SHOW_LOADING_PROGRAM_POPUP)); // the check must not block saving the DO
     }
 
     function get_sale_orders() {
