@@ -20,13 +20,16 @@ Route::post('company/{company}/settings', [CompanyController::class, 'storeSetti
 Route::put('company/{company}/settings/{setting}', [CompanyController::class, 'updateSetting'])->name('company.settings.update');
 Route::delete('company/{company}/settings/{setting}', [CompanyController::class, 'destroySetting'])->name('company.settings.destroy');
 
-Route::get('database-backup', [BackupController::class, 'index'])->name('database-backup.index');
-Route::post('get-database-backup', [BackupController::class, 'getList'])->name('get.database-backup');
-Route::post('database-backup/run', [BackupController::class, 'run'])->name('database-backup.run');
-Route::post('database-backup/test', [BackupController::class, 'test'])->name('database-backup.test');
-Route::post('database-backup/{backupLog}/download', [BackupController::class, 'download'])->whereNumber('backupLog')->name('database-backup.download');
-Route::post('database-backup/disconnect', [BackupController::class, 'disconnect'])->name('database-backup.disconnect');
-Route::post('database-backup/connect', [BackupController::class, 'connect'])->name('database-backup.connect');
+// Opened from Profile Settings > System Tools, only after the tools password is entered
+Route::middleware('tools.unlocked')->group(function () {
+    Route::get('database-backup', [BackupController::class, 'index'])->name('database-backup.index');
+    Route::post('get-database-backup', [BackupController::class, 'getList'])->name('get.database-backup');
+    Route::post('database-backup/run', [BackupController::class, 'run'])->name('database-backup.run');
+    Route::post('database-backup/test', [BackupController::class, 'test'])->name('database-backup.test');
+    Route::post('database-backup/{backupLog}/download', [BackupController::class, 'download'])->whereNumber('backupLog')->name('database-backup.download');
+    Route::post('database-backup/disconnect', [BackupController::class, 'disconnect'])->name('database-backup.disconnect');
+    Route::post('database-backup/connect', [BackupController::class, 'connect'])->name('database-backup.connect');
+});
 
 Route::resource('menu', MenuController::class);
 Route::post('/get-menu', [MenuController::class, 'getList'])->name('get.menu');

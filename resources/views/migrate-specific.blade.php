@@ -34,7 +34,7 @@
         .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
         .badge.ran { background: #dcfce7; color: #166534; }
         .badge.pending { background: #fef3c7; color: #92400e; }
-        .btn { display: inline-block; padding: 5px 12px; border-radius: 6px; background: #2563eb; color: #fff; text-decoration: none; font-size: 13px; white-space: nowrap; }
+        .btn { display: inline-block; padding: 5px 12px; border: 0; border-radius: 6px; cursor: pointer; background: #2563eb; color: #fff; text-decoration: none; font-size: 13px; white-space: nowrap; }
         .btn:hover { background: #1d4ed8; }
         .muted { color: #9ca3af; font-size: 13px; }
     </style>
@@ -58,7 +58,8 @@
         </div>
     @endforeach
 
-    <form class="card" method="GET" action="{{ url('migrate-specific') }}" id="runForm">
+    <form class="card" method="POST" action="{{ url('migrate-specific') }}" id="runForm">
+        @csrf
         @php
             $ranCount = $migrations->whereNotNull('batch')->count();
             $pendingCount = $migrations->count() - $ranCount;
@@ -107,8 +108,10 @@
                         @if ($isRan)
                             <span class="muted">Done</span>
                         @else
-                            <a class="btn" href="{{ url('migrate-specific/' . $m['name']) }}"
-                               onclick="return confirm('Run {{ $m['name'] }}?')">Run</a>
+                            {{-- Runs only this one (POST to its own URL); the checked boxes are ignored there --}}
+                            <button type="submit" class="btn" data-single
+                                formaction="{{ url('migrate-specific/' . $m['name']) }}"
+                                onclick="return confirm('Run {{ $m['name'] }}?')">Run</button>
                         @endif
                     </td>
                 </tr>
@@ -159,6 +162,8 @@
         checks.forEach(function (c) { c.addEventListener('change', refresh); });
 
         document.getElementById('runForm').addEventListener('submit', function (e) {
+            // A row's own Run button already asked; it runs only that migration
+            if (e.submitter && e.submitter.hasAttribute('data-single')) return;
             var n = document.querySelectorAll('.row-check:checked').length;
             if (!n || !confirm('Run ' + n + ' selected migration(s)?')) { e.preventDefault(); return; }
             runBtn.disabled = true;

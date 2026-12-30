@@ -10,6 +10,9 @@
         $users_data = App\Models\User::loginHistory();
         $me = auth()->user();
         $historyCount = isset($users_data->loginHistories) ? count($users_data->loginHistories) : 0;
+        // System Tools tab: only for users allowed Database Backup and / or Migrate Specific
+        $showTools = \App\Support\SystemTools::canSeeAny();
+        $toolsUnlockedUntil = $showTools ? \App\Support\SystemTools::unlockedUntil() : 0;
     @endphp
 
     <div class="content-wrapper ps-page">
@@ -80,6 +83,14 @@
                     <i class="ft-refresh-ccw"></i><span>Cache</span>
                 </a>
             </li>
+            @if ($showTools)
+                <li class="nav-item">
+                    <a class="nav-link" id="system-tools-tab" data-toggle="tab" href="#system-tools" role="tab"
+                        aria-controls="system-tools" aria-selected="false">
+                        <i class="ft-tool"></i><span>System Tools</span>
+                    </a>
+                </li>
+            @endif
         </ul>
 
         <div class="tab-content">
@@ -335,10 +346,174 @@
                     </div>
                 @endif
             </div>
+
+            <!-- ================= System Tools ================= -->
+            @if ($showTools)
+                <div class="tab-pane" id="system-tools" role="tabpanel" aria-labelledby="system-tools-tab">
+                    <div class="ps-card">
+                        <div class="ps-card-head">
+                            <span class="ps-card-ic"><i class="ft-tool"></i></span>
+                            <div>
+                                <h4>System tools</h4>
+                                <p>Database Backup and Migrate Specific. They open after the tools password is entered.</p>
+                            </div>
+                        </div>
+
+                        @if (session('error'))
+                            <div class="ps-tip ps-tip-warn mb-2"><i class="ft-alert-triangle"></i><span>{{ session('error') }}</span></div>
+                        @endif
+
+                        {{-- Locked: ask for the tools password --}}
+                        <div id="psToolsLocked" @if ($toolsUnlockedUntil) hidden @endif>
+                            @if (\App\Support\SystemTools::hasPassword())
+                                <form id="psToolsForm" autocomplete="off" novalidate>
+                                    <div class="form-group ps-field">
+                                        <label for="ps-tools-password">Tools password</label>
+                                        <div class="ps-input">
+                                            <i class="ft-lock"></i>
+                                            <input type="password" id="ps-tools-password" name="password" class="form-control"
+                                                placeholder="Enter the tools password" autocomplete="off" required>
+                                            <button type="button" class="ps-eye" aria-label="Show password"><i class="ft-eye"></i></button>
+                                        </div>
+                                        <small class="ps-hint ps-match bad" id="psToolsError" role="alert"></small>
+                                    </div>
+                                    <div class="ps-actions">
+                                        <button type="submit" class="ps-btn position-relative" id="psToolsUnlock">
+                                            <i class="ft-unlock"></i> Unlock
+                                        </button>
+                                    </div>
+                                </form>
+                            @else
+                                <div class="ps-tip ps-tip-warn">
+                                    <i class="ft-alert-triangle"></i>
+                                    <span>The tools password is not set on this server. Add <b>TOOLS_PASSWORD_HASH</b> to the .env file (see config/tools.php).</span>
+                                </div>
+                            @endif
+                        </div>
+
+                        {{-- Unlocked: the tools this user is allowed --}}
+                        <div id="psToolsOpen" @unless ($toolsUnlockedUntil) hidden @endunless>
+                            <div class="ps-tip">
+                                <i class="ft-unlock"></i>
+                                <span>Unlocked until <b id="psToolsUntil">{{ $toolsUnlockedUntil ? \Carbon\Carbon::createFromTimestamp($toolsUnlockedUntil)->format('h:i A') : '' }}</b>. It locks again on its own after that.</span>
+                            </div>
+
+                            <div class="ps-tools">
+                                @if (\App\Support\SystemTools::canBackup())
+                                    <a class="ps-tool" href="{{ route('database-backup.index') }}"
+                                        onclick="loadPageContent('{{ route('database-backup.index') }}'); return false;">
+                                        <span class="ps-tool-ic"><i class="ft-database"></i></span>
+                                        <span class="ps-tool-text"><strong>Database Backup</strong><small>Back up the database to Dropbox and download backups.</small></span>
+                                        <i class="ft-chevron-right ps-tool-go"></i>
+                                    </a>
+                                @endif
+                                @if (\App\Support\SystemTools::canMigrate())
+                                    <a class="ps-tool" href="{{ route('migrate.specific') }}" target="_blank" rel="noopener">
+                                        <span class="ps-tool-ic"><i class="ft-layers"></i></span>
+                                        <span class="ps-tool-text"><strong>Migrate Specific</strong><small>See pending migrations and run the ones you choose. Opens in a new tab.</small></span>
+                                        <i class="ft-external-link ps-tool-go"></i>
+                                    </a>
+                                @endif
+                            </div>
+
+                            <div class="ps-actions">
+                                <button type="button" class="ps-btn ps-btn-light position-relative" id="psToolsLock">
+                                    <i class="ft-lock"></i> Lock Now
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endif
         </div>
     </div>
 
     <style>
+        /* ---------- System tools ---------- */
+        .ps-tip.ps-tip-warn {
+            color: #b45309;
+            background: rgba(245, 158, 11, .08);
+            border-color: rgba(245, 158, 11, .25);
+        }
+
+        .ps-tools {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .ps-tool {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 16px;
+            border: 1px solid var(--ps-border);
+            border-radius: 16px;
+            background: var(--ps-input);
+            color: var(--ps-text);
+            text-decoration: none !important;
+            transition: border-color .2s, box-shadow .2s, transform .15s;
+        }
+
+        .ps-tool:hover {
+            color: var(--ps-text);
+            border-color: rgba(39, 72, 154, .35);
+            box-shadow: 0 6px 18px rgba(39, 72, 154, .12);
+            transform: translateY(-1px);
+        }
+
+        .ps-tool-ic {
+            flex-shrink: 0;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 13px;
+            font-size: 19px;
+            color: var(--ps-brand);
+            background: rgba(39, 72, 154, .09);
+        }
+
+        .ps-tool-text {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .ps-tool-text strong {
+            display: block;
+            font-size: 14.5px;
+        }
+
+        .ps-tool-text small {
+            color: var(--ps-muted);
+            font-size: 12.5px;
+        }
+
+        .ps-tool-go {
+            color: var(--ps-muted);
+        }
+
+        .ps-btn.ps-btn-light {
+            color: var(--ps-brand);
+            background: rgba(39, 72, 154, .08);
+            box-shadow: none;
+        }
+
+        .ps-btn.ps-btn-light:hover {
+            box-shadow: none;
+        }
+
+        body.layout-dark .ps-tool-ic {
+            color: #9db4f0;
+            background: rgba(90, 130, 230, .14);
+        }
+
+        body.layout-dark .ps-btn.ps-btn-light {
+            color: #9db4f0;
+            background: rgba(90, 130, 230, .14);
+        }
         /* ================== Profile Settings ================== */
         .ps-page {
             --ps-brand: #27489a;
@@ -1072,5 +1247,88 @@
             }
         });
     </script>
+
+    @if ($showTools)
+        <script>
+            // System Tools: unlock with the tools password, lock again, and re-lock on time.
+            // Runs at once (not on DOMContentLoaded) so it also works when the page is loaded by AJAX.
+            (function () {
+                var locked = document.getElementById('psToolsLocked');
+                var open = document.getElementById('psToolsOpen');
+                var form = document.getElementById('psToolsForm');
+                var input = document.getElementById('ps-tools-password');
+                var error = document.getElementById('psToolsError');
+                var until = document.getElementById('psToolsUntil');
+                var token = document.querySelector('meta[name="csrf-token"]');
+                var timer = null;
+
+                function show(isOpen, untilTs) {
+                    locked.hidden = isOpen;
+                    open.hidden = !isOpen;
+                    clearTimeout(timer);
+                    if (isOpen && untilTs) {
+                        until.textContent = new Date(untilTs * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                        // The server locks at this time anyway; flip the tab back with it
+                        timer = setTimeout(function () { show(false); }, Math.max(untilTs * 1000 - Date.now(), 0));
+                    }
+                    if (!isOpen && input) { input.value = ''; setTimeout(function () { input.focus(); }, 50); }
+                }
+
+                function post(url) {
+                    return fetch(url, {
+                        method: 'POST',
+                        headers: { 'X-CSRF-TOKEN': token ? token.content : '', 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json', 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ password: input ? input.value : '' }),
+                        credentials: 'same-origin'
+                    }).then(function (res) {
+                        return res.json().catch(function () { return {}; }).then(function (data) {
+                            if (res.status === 429) data.message = 'Too many tries. Wait a minute and try again.';
+                            data.ok = res.ok;
+                            return data;
+                        });
+                    });
+                }
+
+                if (form) {
+                    form.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        error.textContent = '';
+                        if (!input.value) { error.textContent = 'Enter the password.'; input.focus(); return; }
+                        var btn = document.getElementById('psToolsUnlock');
+                        btn.disabled = true;
+                        post(@json(route('system-tools.unlock'))).then(function (data) {
+                            if (data.ok && data.success) {
+                                input.value = '';
+                                show(true, data.unlocked_until);
+                            } else {
+                                error.textContent = data.message || 'Could not unlock.';
+                                input.select();
+                            }
+                        }).catch(function () {
+                            error.textContent = 'Network error. Try again.';
+                        }).finally(function () { btn.disabled = false; });
+                    });
+                }
+
+                document.getElementById('psToolsLock').addEventListener('click', function () {
+                    var btn = this;
+                    btn.disabled = true;
+                    post(@json(route('system-tools.lock'))).finally(function () {
+                        btn.disabled = false;
+                        show(false);
+                    });
+                });
+
+                @if ($toolsUnlockedUntil)
+                    show(true, {{ $toolsUnlockedUntil }});
+                @endif
+
+                // Sent here from a locked tool (#system-tools): open this tab
+                if (location.hash === '#system-tools' && window.jQuery) {
+                    window.jQuery('#system-tools-tab').tab('show');
+                }
+            })();
+        </script>
+    @endif
 
 @endsection

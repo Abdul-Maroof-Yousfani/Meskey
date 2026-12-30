@@ -1471,13 +1471,7 @@
                                 Company</span></a>
                     </li>
                     @endcanAccess
-                    @if (\App\Services\Backup\BackupSettings::canView())
-                        <li data-menu=""><a class="dropdown-item d-flex align-items-center"
-                                href="{{ route('database-backup.index') }}"
-                                onclick="loadPageContent('{{ route('database-backup.index') }}')" data-toggle="dropdown"><i
-                                    class="ft-arrow-right submenu-icon"></i><span>Database Backup</span></a>
-                        </li>
-                    @endif
+                    {{-- Database Backup moved to Profile Settings > System Tools (tools password) --}}
                     @canAccess('user')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"
                             href="{{ route('users-test.index') }}"

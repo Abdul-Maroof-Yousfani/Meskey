@@ -420,6 +420,10 @@ Route::group(['middleware' => ['auth']], function () {
 
     Route::get('profile-settings', [UserController::class, 'profileSetting'])->name('profile-settings.index');
     Route::put('profile-settings/{id}', [UserController::class, 'profileSettingUpdate'])->name('profile-settings');
+    // System Tools tab: the tools password opens Database Backup and Migrate Specific for a while
+    Route::post('profile-settings/system-tools/unlock', [\App\Http\Controllers\Acl\SystemToolsController::class, 'unlock'])
+        ->middleware('throttle:5,1')->name('system-tools.unlock');
+    Route::post('profile-settings/system-tools/lock', [\App\Http\Controllers\Acl\SystemToolsController::class, 'lock'])->name('system-tools.lock');
     Route::put('updatePassword/{id}', [UserController::class, 'updatePassword'])->name('updatePassword');
     Route::get('select-company', [CompanyController::class, 'selectCompany'])
         ->name('select.company')
@@ -457,39 +461,6 @@ Route::group(['middleware' => ['auth']], function () {
 Route::get('/live-database-backup-file', [DatabaseBackupController::class, 'downloadDatabaseZipForLivePull'])
     ->name('database.live-backup-file');
 
-Route::get('/migrate-refresh', function () {
-    // Rollback migrations
-    Artisan::call('migrate:fresh');
-
-    Artisan::call('db:seed', ['--class' => 'PermissionTableSeeder']);
-    Artisan::call('db:seed', ['--class' => 'CreateAdminUserSeeder']);
-
-    return 'Migrations rolled back and seeders executed successfully.';
-});
-
-Route::get('/clear-all-cache', function () {
-    $commands = [
-        'cache:clear',
-        'config:clear',
-        'route:clear',
-        'view:clear',
-        'permission:cache-reset',
-    ];
-
-    $output = [];
-
-    foreach ($commands as $command) {
-        $result = Artisan::call($command);
-        $output[] = "✓ {$command} executed successfully.";
-    }
-
-    return response()->json([
-        'status' => 'success',
-        'message' => 'Multiple caches cleared successfully.',
-        'details' => $output
-    ]);
-});
-
 
 Route::get("arrival-po", function () {
     $purchase_orders = ArrivalPurchaseOrder::all();
@@ -499,7 +470,11 @@ Route::get("arrival-po", function () {
     }
 });
 
-Route::get('/migrate-specific/{id?}', function ($id = null) {
+// Profile Settings > System Tools: logged in, "migrate-specific" permission, and the tools password entered.
+// GET only lists the migrations; running them is a POST (CSRF protected) from the page itself.
+Route::match(['get', 'post'], '/migrate-specific/{id?}', function ($id = null) {
+    abort_unless(\App\Support\SystemTools::canMigrate(), 403, 'You do not have permission to run migrations.');
+
     $migrationsDir = database_path('migrations');
 
     // Ran migrations from the migrations table: name => batch
@@ -539,7 +514,8 @@ Route::get('/migrate-specific/{id?}', function ($id = null) {
     };
 
     // One migration from the URL, or several from the "Run Selected" form
-    $names = $id !== null ? [$id] : array_values(array_filter((array) request('names', []), 'is_string'));
+    $names = !request()->isMethod('post') ? []
+        : ($id !== null ? [$id] : array_values(array_filter((array) request('names', []), 'is_string')));
     $names = array_values(array_unique(array_map(fn ($n) => preg_replace('/\.php$/', '', basename($n)), $names)));
     sort($names); // oldest first, the order Laravel runs them in
 
@@ -562,14 +538,7 @@ Route::get('/migrate-specific/{id?}', function ($id = null) {
         ->values();
 
     return view('migrate-specific', compact('migrations', 'results'));
-})->name('migrate.specific');
-
-Route::get('/seeder-specific/{id}', function ($id) {
-    // You can also run seeders if needed
-    Artisan::call('db:seed', ['--class' => $id]);
-
-    return 'Migration executed successfully.';
-});
+})->middleware(['auth', 'tools.unlocked'])->name('migrate.specific');
 
 // Fallback direct-payment-voucher routes (without finance prefix)
 Route::middleware(['auth', 'web', 'check.company'])->prefix('direct-payment-voucher')->group(function () {

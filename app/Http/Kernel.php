@@ -68,5 +68,6 @@ class Kernel extends HttpKernel
         'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
         'check.company' => \App\Http\Middleware\CheckCurrentCompany::class,
         'role' => \Spatie\Permission\Middlewares\RoleMiddleware::class,
+        'tools.unlocked' => \App\Http\Middleware\SystemToolsUnlocked::class,
     ];
 }
