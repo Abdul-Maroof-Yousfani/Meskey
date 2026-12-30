@@ -2114,7 +2114,7 @@
                     </li>
                     @endcanAccess
 
-                    @if (canAccess('manage banks') || canAccess('view banks'))
+                    @canAccess('banks')
                         <li data-menu="">
                             <a class="dropdown-item d-flex align-items-center" href="{{ route('bank.index') }}"
                                 onclick="loadPageContent('{{ route('bank.index') }}')" data-toggle="dropdown"><i
@@ -2122,7 +2122,8 @@
                                 <span data-i18n="Task Board">Bank Accounts</span>
                             </a>
                         </li>
-                    @endif
+                    @endcanAccess
+                   
 
                     @canAccess('master-banks')
                     <li data-menu=""><a class="dropdown-item d-flex align-items-center"

@@ -74,6 +74,8 @@ Route::post("/get-pay-type", [PayTypeController::class, "getList"])->name("get.p
 Route::middleware('check.company:master-banks')->group(function () {
     Route::resource('master-bank', \App\Http\Controllers\Master\MasterBankController::class);
     Route::post('/get-master-bank', [\App\Http\Controllers\Master\MasterBankController::class, 'getList'])->name('get.master-bank');
+    Route::resource('master-bank-employee', \App\Http\Controllers\Master\MasterBankEmployeeController::class)->only(['create', 'store', 'edit', 'update', 'destroy'])
+        ->middleware('check.company:manage-Bank-Employees');
 });
 
 Route::resource('category', CategoryController::class);

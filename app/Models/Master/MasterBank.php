@@ -26,6 +26,11 @@ class MasterBank extends Model
         return $this->belongsTo(\App\Models\Acl\Company::class, 'company_id');
     }
 
+    public function employees()
+    {
+        return $this->hasMany(MasterBankEmployee::class, 'master_bank_id')->orderBy('id');
+    }
+
     // Bank accounts (Master > Bank Accounts) of this bank that can post to the ledger
     public function activeBankAccounts()
     {

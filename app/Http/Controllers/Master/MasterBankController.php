@@ -16,7 +16,8 @@ class MasterBankController extends Controller
 
     public function getList(Request $request)
     {
-        $banks = MasterBank::where('company_id', $request->company_id)
+        $banks = MasterBank::with('employees')
+            ->where('company_id', $request->company_id)
             ->when($request->filled('search'), function ($q) use ($request) {
                 $searchTerm = '%' . $request->search . '%';
                 return $q->where(function ($sq) use ($searchTerm) {

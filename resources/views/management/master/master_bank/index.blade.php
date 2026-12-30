@@ -15,6 +15,12 @@
                         class="btn btn-primary position-relative ">
                         Create Bank
                     </button>
+                    @canAccess('manage-Bank-Employees')
+                    <button onclick="openModal(this,'{{ route('master-bank-employee.create') }}','Add Bank Employees')"
+                        type="button" class="btn btn-primary position-relative ">
+                        Create Bank Employee
+                    </button>
+                    @endcanAccess
                 </div>
             </div>
             <div class="row">
