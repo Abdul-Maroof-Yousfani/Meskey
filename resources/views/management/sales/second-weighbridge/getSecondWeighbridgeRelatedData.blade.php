@@ -49,6 +49,11 @@
         // Filter out any nulls just in case and strictly deduplicate by ID
         $unique_dos = $all_delivery_orders->filter()->unique('id')->values();
 
+        // Saved weighbridge: qty this truck took from each DO, added back so the balance is what it had to load from
+        $ownQty = isset($SecondWeighbridge)
+            ? $SecondWeighbridge->items->groupBy('delivery_order_id')->map(fn ($rows) => (float) $rows->sum('net_weight'))
+            : collect();
+
         $orders = [];
         foreach ($unique_dos as $do) {
             $factoryNames = [];
@@ -74,7 +79,7 @@
                     return $d->salesOrderData->qty ?? 0;
                 }),
                 'do_qty' => $current_balance,
-                'balance' => $current_balance,
+                'balance' => $current_balance + ($ownQty[$do->id] ?? 0),
                 'total_qty' => $total_qty,
                 'factory_names' => $factoryNames,
                 'gala_names' => $galaNames
@@ -112,21 +117,6 @@
                     'factory_names' => $item->arrivalLocation ? [$item->arrivalLocation->name] : [],
                     'gala_names' => $item->subArrivalLocation ? [$item->subArrivalLocation->name] : []
                 ];
-            }
-        }
-
-        // Apply FIFO Reverse if editing
-        if (isset($SecondWeighbridge) && $SecondWeighbridge->net_weight > 0) {
-            $weightToRestore = $SecondWeighbridge->net_weight;
-            foreach ($orders as &$order) {
-                if ($order['type'] === 'DO' && $weightToRestore > 0) {
-                    $room = $order['total_qty'] - $order['balance'];
-                    if ($room > 0) {
-                        $restore = min($room, $weightToRestore);
-                        $order['balance'] += $restore;
-                        $weightToRestore -= $restore;
-                    }
-                }
             }
         }
     @endphp

@@ -46,6 +46,7 @@
     .qt-sub-table th{font-size:11px;color:#64748b;text-transform:uppercase;font-weight:600;padding:7px 14px;background:#f8fafc;border-bottom:1px solid #eef0f4;white-space:nowrap}
     .qt-sub-table td{font-size:13px;padding:9px 14px;border-top:1px solid #f1f3f7;vertical-align:middle}
 </style>
+@include('management.layouts.partials.expand-list-dark', ['p' => 'qt'])
 <table class="table qt-table">
     <thead>
         <tr>

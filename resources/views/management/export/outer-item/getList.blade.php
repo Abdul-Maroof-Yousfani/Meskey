@@ -38,6 +38,7 @@
     .oi-num{font-weight:700;color:#1e293b;white-space:nowrap}
     #paginationLinks{padding:12px 16px 0}
 </style>
+@include('management.layouts.partials.expand-list-dark', ['p' => 'oi'])
 <table class="table oi-table">
     <thead>
         <tr>

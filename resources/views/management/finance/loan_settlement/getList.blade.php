@@ -23,6 +23,21 @@
     .ld-due-note{display:block;font-size:11px;font-weight:700}
     .ld-due-soon .ld-due-note{color:#856404}
     .ld-overdue .ld-due-note{color:#721c24}
+    /* Night and space: dark surfaces, light text */
+    body.layout-dark .ld-table tbody tr.ld-row.open,body.layout-dark .ld-table tbody tr.ld-row.open:hover,
+    body.layout-dark .ld-table tbody tr.ld-child.open>td{background:rgba(255,255,255,.08)}
+    body.layout-dark .ld-table tbody tr.ld-row.open>td{color:#f1f2f8}
+    body.layout-dark .ld-caret{background:rgba(255,255,255,.12)}
+    body.layout-dark .ld-child-box{background:var(--dk-surface,#1b1b1f);box-shadow:none}
+    html body.layout-dark .ld-table .ld-sub-table thead th{background:var(--dk-raised,#2c2c31);border-color:var(--dk-line,#474748);color:#c9ccda}
+    html body.layout-dark .ld-table .ld-sub-table tbody td{border-color:var(--dk-line,#474748);color:#e4e6f0}
+    html body.layout-dark .ld-table .ld-sub-table tfoot td{background:var(--dk-raised,#2c2c31);border-color:var(--dk-line,#474748);color:#fff}
+    body.layout-dark .ld-muted{color:#aab0c4}
+    body.layout-dark .ld-table tbody tr.ld-due-soon>td{background:rgba(255,193,7,.16)}
+    body.layout-dark .ld-table tbody tr.ld-overdue>td{background:rgba(220,53,69,.22)}
+    body.layout-dark .ld-due-soon .ld-due-note{color:#ffd76a}
+    body.layout-dark .ld-overdue .ld-due-note{color:#ffb3bf}
+    body.layout-dark #filteredData{scrollbar-color:#6b6e8f transparent}
 </style>
 <table class="table m-0 ld-table">
     <thead>

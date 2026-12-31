@@ -44,6 +44,7 @@
     .ef-empty p{color:#94a3b8;margin:0}
     #paginationLinks{padding:12px 16px 0}
 </style>
+@include('management.layouts.partials.expand-list-dark', ['p' => 'ef'])
 <table class="table ef-table">
     <thead>
         <tr>
