@@ -44,7 +44,7 @@ class LoanDocumentController extends Controller
             ->map(function ($d) {
                 $schedule = $d->buildSchedule($d->repayments);
                 $d->settled_on = $schedule['last_date'];
-                $d->total_paid = round($schedule['principal_paid_total'] + $schedule['interest_paid_total'], 2);
+                $d->total_paid = round($schedule['principal_paid_total'] + $schedule['interest_paid_total'] + $schedule['exchange_diff_total'], 2);
                 $d->is_settled = $schedule['principal_outstanding'] <= 0.004 && $schedule['interest_till_end'] <= 0.004;
                 $d->status = $d->loanStatus($schedule);
                 return $d;

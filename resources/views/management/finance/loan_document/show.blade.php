@@ -29,7 +29,7 @@
         <div class="form-group">
             <label>Total Paid (Principal + Interest):</label>
             <input type="text" class="form-control" disabled
-                value="{{ number_format($schedule['principal_paid_total'] + $schedule['interest_paid_total'], 2) }}">
+                value="{{ number_format($schedule['principal_paid_total'] + $schedule['interest_paid_total'] + $schedule['exchange_diff_total'], 2) }}">
         </div>
     </div>
     <div class="col-md-6">

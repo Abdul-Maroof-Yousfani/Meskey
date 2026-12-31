@@ -15,8 +15,7 @@ use App\Models\Finance\InsuranceType;
 use App\Models\Master\Account\Account;
 use App\Models\Master\MasterBank;
 use App\Models\Master\Vendor;
-use App\Models\PaymentVoucher;
-use App\Models\PaymentVoucherData;
+use App\Services\Finance\InsuranceVoucherService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -25,6 +24,10 @@ use Illuminate\Validation\ValidationException;
 // Insurance > Policies: assets from Asset Setup are insured here
 class InsurancePolicyController extends Controller
 {
+    public function __construct(private InsuranceVoucherService $vouchers)
+    {
+    }
+
     public function index(Request $request)
     {
         $types = InsuranceType::where('company_id', $request->company_id)->orderBy('name')->get(['id', 'name']);
@@ -190,7 +193,7 @@ class InsurancePolicyController extends Controller
 
         $file = $policy->attachment;
         DB::transaction(function () use ($policy, $installments) {
-            $installments->each(fn ($i) => $this->deleteVoucher($i));
+            $installments->each(fn ($i) => $this->vouchers->delete($i));
             $policy->delete(); // items are removed by cascade
         });
         if ($file) {
@@ -325,11 +328,12 @@ class InsurancePolicyController extends Controller
                 'amount' => $row['amount'],
             ])->save();
 
-            $this->syncVoucher($policy, $inst, $rows->count());
+            // Voucher only once the due date comes; later dates are made by the scheduler
+            $this->vouchers->syncOnSave($policy, $inst, $rows->count());
         }
 
         foreach ($old->slice($rows->count()) as $inst) {
-            $this->deleteVoucher($inst);
+            $this->vouchers->delete($inst);
             $inst->delete();
         }
     }
@@ -346,69 +350,6 @@ class InsurancePolicyController extends Controller
             throw ValidationException::withMessages([
                 'payment_account_id' => 'Paid from account must be a ' . ($parent === '1-1' ? 'bank' : 'cash') . ' account.',
             ]);
-        }
-    }
-
-    // One pending direct payment voucher per installment, dated on its due date
-    private function syncVoucher(InsurancePolicy $policy, InsurancePolicyInstallment $inst, int $count): void
-    {
-        $inst->load('paymentVoucher');
-        if ($inst->isLocked()) {
-            return;
-        }
-
-        $pv = $inst->paymentVoucher;
-        $dueDate = $inst->due_date->toDateString();
-        $prefix = $policy->voucher_type === 'bank_payment_voucher' ? 'BPV' : 'CPV';
-
-        // Number follows the voucher type and date, so renumber when either changes
-        if (!$pv || $pv->voucher_type !== $policy->voucher_type || $pv->pv_date->toDateString() !== $dueDate) {
-            $uniqueNo = generateUniqueNumberByDate('payment_vouchers', $prefix . '-' . $inst->due_date->format('m-d-Y') . '-', null, 'unique_no', false);
-        }
-
-        $remarks = sprintf('Insurance premium installment %d of %d - Policy # %s%s',
-            $inst->installment_no, $count, $policy->policy_no,
-            $policy->insurer ? ' - ' . $policy->insurer->name : '');
-
-        $header = [
-            'pv_date' => $dueDate,
-            'voucher_type' => $policy->voucher_type,
-            'account_id' => $policy->payment_account_id,
-            'ref_bill_no' => $policy->policy_no,
-            'bill_date' => $policy->issue_date,
-            'module_type' => 'insurance_installment',
-            'module_id' => $inst->id,
-            'remarks' => $remarks,
-            'total_amount' => $inst->amount,
-            'is_direct' => 1,
-        ] + (isset($uniqueNo) ? ['unique_no' => $uniqueNo] : []);
-
-        if ($pv) {
-            $pv->update($header);
-            $pv->paymentVoucherData()->delete();
-        } else {
-            $pv = PaymentVoucher::create($header);
-            $inst->update(['payment_voucher_id' => $pv->id]);
-        }
-
-        PaymentVoucherData::create([
-            'payment_voucher_id' => $pv->id,
-            'account_id' => $policy->expense_account_id,
-            'amount' => $inst->amount,
-            'tax_amount' => 0,
-            'net_amount' => $inst->amount,
-            'description' => $remarks,
-            'reference_type' => 'insurance_installment',
-            'reference_id' => $inst->id,
-        ]);
-    }
-
-    // Only pending vouchers reach here
-    private function deleteVoucher(InsurancePolicyInstallment $inst): void
-    {
-        if ($pv = $inst->paymentVoucher) {
-            $pv->paymentVoucherData()->delete();
-            $pv->delete();
         }
     }
 

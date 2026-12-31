@@ -4,7 +4,8 @@
    Sky markup: layouts/header.blade.php, logic: assets/js/space-theme.js
    ===================================================================== */
 
-/* ---------- Theme change: new look opens as a circle from the screen centre ---------- */
+/* ---------- Theme change: a sun, moon or rocket comes in, then the new look opens as a circle from it ---------- */
+/* --space-reveal-x / -y / -r (circle centre and end radius) are set by space-theme.js */
 ::view-transition-old(root),
 ::view-transition-new(root) {
     animation: none;
@@ -13,12 +14,146 @@
 ::view-transition-old(root) { z-index: 1; }
 ::view-transition-new(root) {
     z-index: 2;
-    animation: spaceReveal .9s cubic-bezier(.65, 0, .25, 1) both;
+    animation: spaceReveal var(--space-reveal-time, .9s) var(--space-reveal-ease, cubic-bezier(.65, 0, .25, 1)) both;
 }
 @keyframes spaceReveal {
-    from { clip-path: circle(0 at 50% 50%); }
-    to { clip-path: circle(var(--space-reveal-r, 150vmax) at 50% 50%); }
+    from { clip-path: circle(0 at var(--space-reveal-x, 50%) var(--space-reveal-y, 50%)); }
+    to { clip-path: circle(var(--space-reveal-r, 150vmax) at var(--space-reveal-x, 50%) var(--space-reveal-y, 50%)); }
 }
+/* The scene has its own layer above both looks, and stays live while they swap */
+::view-transition-group(theme-scene) { z-index: 3; animation: none; }
+::view-transition-old(theme-scene) { display: none; }
+::view-transition-new(theme-scene) { animation: none; mix-blend-mode: normal; }
+
+.theme-scene {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    overflow: hidden;
+    pointer-events: none;
+    view-transition-name: theme-scene;
+}
+.ts-veil {
+    position: absolute;
+    inset: 0;
+    animation: tsFadeIn .6s ease-out both;
+}
+.ts-actor {
+    position: absolute;
+    left: var(--space-reveal-x);
+    top: var(--space-reveal-y);
+}
+/* .ts-go is added when the circle starts to open */
+.theme-scene.ts-go .ts-veil { animation: tsFadeOut var(--space-reveal-time, .9s) ease-in both; }
+@keyframes tsFadeIn { from { opacity: 0; } }
+@keyframes tsFadeOut { to { opacity: 0; } }
+
+/* Sun and moon: rise from below the screen, then grow and fade into the new look */
+.ts-light .ts-actor,
+.ts-dark .ts-actor {
+    width: 130px;
+    height: 130px;
+    margin: -65px 0 0 -65px;
+    animation: tsRise .75s cubic-bezier(.2, .8, .3, 1.08) both;
+}
+.ts-light.ts-go .ts-actor,
+.ts-dark.ts-go .ts-actor { animation: tsLeave .9s ease-in both; }
+@keyframes tsRise { from { transform: translateY(75vh) scale(.6); } }
+@keyframes tsLeave {
+    45% { opacity: 1; }
+    to { opacity: 0; transform: scale(2.4); }
+}
+
+.ts-light .ts-veil {
+    background: radial-gradient(circle at var(--space-reveal-x) var(--space-reveal-y), rgba(255, 214, 110, .75), rgba(255, 160, 60, .32) 35%, rgba(255, 140, 50, 0) 75%);
+}
+.ts-sun {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 42% 38%, #fffbe0, #ffd95a 45%, #ffab1f 100%);
+    box-shadow: 0 0 50px 14px rgba(255, 200, 70, .85), 0 0 130px 50px rgba(255, 170, 50, .45);
+}
+.ts-rays {
+    position: absolute;
+    inset: -85px;
+    border-radius: 50%;
+    background: repeating-conic-gradient(rgba(255, 205, 80, .9) 0 9deg, transparent 9deg 30deg);
+    -webkit-mask: radial-gradient(circle, transparent 82px, #000 84px, transparent 148px);
+    mask: radial-gradient(circle, transparent 82px, #000 84px, transparent 148px);
+    animation: tsSpin 9s linear infinite;
+}
+@keyframes tsSpin { to { transform: rotate(360deg); } }
+
+.ts-dark .ts-veil {
+    background:
+        radial-gradient(circle, #fff 1.5px, transparent 2.5px) 0 0 / 190px 170px,
+        radial-gradient(circle, rgba(200, 215, 255, .8) 1px, transparent 2px) 70px 95px / 130px 210px,
+        rgba(9, 13, 34, .72);
+}
+.ts-moon {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background:
+        radial-gradient(circle at 30% 34%, rgba(140, 150, 180, .55) 0 11px, transparent 12px),
+        radial-gradient(circle at 62% 24%, rgba(140, 150, 180, .4) 0 7px, transparent 8px),
+        radial-gradient(circle at 66% 62%, rgba(140, 150, 180, .5) 0 15px, transparent 16px),
+        radial-gradient(circle at 36% 72%, rgba(140, 150, 180, .4) 0 8px, transparent 9px),
+        radial-gradient(circle at 36% 32%, #fdfdff, #dfe4f3 55%, #aab3cf 100%);
+    box-shadow: 0 0 40px 8px rgba(205, 218, 255, .6), 0 0 120px 40px rgba(150, 175, 255, .3);
+}
+
+/* Rocket: lights its engine at the bottom, then pulls the space look up behind it */
+.ts-space .ts-veil { background: linear-gradient(0deg, rgba(8, 9, 32, .75), rgba(8, 9, 32, .25)); }
+.ts-space .ts-actor {
+    width: 100px;
+    height: 180px;
+    margin: -180px 0 0 -50px; /* the tail is the circle centre */
+    animation: tsPark .8s cubic-bezier(.2, .8, .3, 1) both;
+}
+.ts-space.ts-go .ts-actor { animation: tsLaunch var(--space-reveal-time) var(--space-reveal-ease) both; }
+@keyframes tsPark { from { transform: translateY(300px); } }
+@keyframes tsLaunch { to { transform: translateY(calc(-160px - var(--space-reveal-r))); } }
+.ts-rocket {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    animation: tsShake .09s linear infinite alternate;
+}
+@keyframes tsShake {
+    from { transform: translateX(-1.2px); }
+    to { transform: translateX(1.2px); }
+}
+.ts-flame {
+    position: absolute;
+    left: 50%;
+    top: 160px;
+    width: 34px;
+    height: 80px;
+    margin-left: -17px;
+    border-radius: 40% 40% 50% 50% / 15% 15% 85% 85%;
+    background: linear-gradient(180deg, #fff, #ffe27a 22%, #ff9a2e 55%, rgba(255, 70, 30, 0));
+    filter: drop-shadow(0 0 16px rgba(255, 150, 50, .9));
+    transform-origin: 50% 0;
+    animation: tsFlame .12s ease-in-out infinite alternate;
+}
+.ts-go .ts-flame { height: 150px; }
+@keyframes tsFlame {
+    from { transform: scale(.9, .8); }
+    to { transform: scale(1.08, 1.1); }
+}
+
+/* ---------- Theme colour change (theme-tint.js): soft fade with a very slight zoom ---------- */
+html.tint-fade::view-transition { pointer-events: none; } /* the colour menu stays clickable */
+html.tint-fade::view-transition-group(root) {
+    transform-origin: 50% 50%;
+    animation: tintZoom .55s ease-in-out both;
+}
+html.tint-fade::view-transition-new(root) { animation: tintFade .45s ease-in-out both; }
+@keyframes tintZoom { 45% { scale: 1.015; } }
+@keyframes tintFade { from { opacity: 0; } }
 
 /* ---------- Toggle button: shows the icon of the next mode ---------- */
 .theme-toggle-btn .tm-icon { display: none; }
@@ -40,7 +175,11 @@ body.layout-space {
 }
 html:has(body.layout-space) { background-color: #06061a; }
 
-/* See-through surfaces, so the sky stays visible once the page content has loaded */
+/* Page surfaces: same dark glass as the menu bar. The blur keeps the photo from mixing with the text */
+body.layout-space {
+    --space-glass: rgba(8, 9, 28, .6);
+    --space-blur: blur(14px) saturate(1.3);
+}
 body.layout-dark.layout-space:not(.layout-transparent) .card:not([class*="gradient-"]),
 body.layout-dark.layout-space .dashboard-card,
 body.layout-dark.layout-space .dashboard-filters,
@@ -49,8 +188,33 @@ body.layout-dark.layout-space .dc-root .dc-card,
 body.layout-dark.layout-space .dc-root .dc-kpi,
 body.layout-dark.layout-space .fd-root .fd-tabs,
 body.layout-dark.layout-space .fd-root .fd-panel {
-    background: rgba(14, 15, 36, .58);
+    background: var(--space-glass);
     border-color: rgba(140, 135, 255, .2);
+}
+/* No fixed popups inside these: the blur can sit on the element itself */
+body.layout-dark.layout-space .dashboard-card,
+body.layout-dark.layout-space .empty-card,
+body.layout-dark.layout-space .dc-root .dc-kpi,
+body.layout-dark.layout-space .fd-root .fd-tabs {
+    -webkit-backdrop-filter: var(--space-blur);
+    backdrop-filter: var(--space-blur);
+}
+/* These can hold dropdowns and modals: blur on ::before, so they are not trapped inside the card */
+body.layout-dark.layout-space :is(.dashboard-filters, .dc-root .dc-card, .fd-root .fd-panel) { position: relative; }
+body.layout-dark.layout-space .card:not([class*="gradient-"], .card .card)::before,
+body.layout-dark.layout-space :is(.dashboard-filters, .dc-root .dc-card, .fd-root .fd-panel)::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    -webkit-backdrop-filter: var(--space-blur);
+    backdrop-filter: var(--space-blur);
+}
+/* Tables placed straight on the page, without a card behind them */
+body.layout-dark.layout-space .main-panel :is(.table-responsive, .sticky-table-container):not(.card *, .dc-card *, .fd-panel *, .modal *, .table-responsive *) {
+    background: rgba(8, 9, 28, .85);
 }
 /* A card inside a card must not darken it again */
 body.layout-dark.layout-space:not(.layout-transparent) .card .card:not([class*="gradient-"]) { background: rgba(14, 15, 36, .22); }
@@ -73,8 +237,8 @@ html body.layout-dark.layout-space:not(.layout-transparent) #modal-sidebar2:not(
 body.layout-dark.layout-space .dashboard-card:not(.bg-danger-light):not(.bg-warning-light):not(.bg-success-light) .card-number { color: #9db4f0; }
 /* Red / amber / green count cards are only a light tint: darken what is behind them */
 body.layout-dark.layout-space .dashboard-card:is(.bg-danger-light, .bg-warning-light, .bg-success-light) {
-    -webkit-backdrop-filter: brightness(.45);
-    backdrop-filter: brightness(.45);
+    -webkit-backdrop-filter: blur(14px) brightness(.45);
+    backdrop-filter: blur(14px) brightness(.45);
 }
 /* Grey helper text needs more contrast over the photos */
 body.layout-dark.layout-space .main-panel .text-muted,

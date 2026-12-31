@@ -23,6 +23,15 @@ class LoanType extends Model
         self::CLOSES_ON_SBP => 'After SBP Documentation',
     ];
 
+    // Currency the loans of this type are taken in
+    public const CURRENCY_PKR = 'PKR';
+    public const CURRENCY_USD = 'USD';
+
+    public const CURRENCIES = [
+        self::CURRENCY_PKR => 'PKR',
+        self::CURRENCY_USD => 'USD',
+    ];
+
     // Chart of accounts heads (hierarchy codes) the loan type accounts are picked from
     public const LIABILITY_HEAD_PATH = '2-13';
     public const MARKUP_HEAD_PATH = '5-14';
@@ -32,6 +41,7 @@ class LoanType extends Model
         'name',
         'short_name',
         'description',
+        'currency',
         'closes_on',
         'status',
     ];

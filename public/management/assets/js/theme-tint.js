@@ -225,16 +225,35 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { apply(); });
     window.addEventListener('load', function () { apply(); });
 
+    // Soft fade from the old colour to the new one, with a very slight move towards the user.
+    // Works on a picture of the page (view transition): scaling <body> would move its fixed parts.
+    // Looks: space-theme.css (html.tint-fade)
+    var fadeNo = 0;
+    function fadeApply() {
+        var root = document.documentElement;
+        if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+            document.querySelector('.theme-scene')) { // day / night / space change is running
+            apply();
+            return;
+        }
+        var no = ++fadeNo;
+        root.classList.add('tint-fade');
+        var change = document.startViewTransition(function () { apply(); });
+        change.ready.catch(function () {}); // skipped by a quick next click: the colour is still applied
+        var end = function () { if (no === fadeNo) root.classList.remove('tint-fade'); };
+        change.finished.then(end, end);
+    }
+
     window.meskeyTheme = {
         colors: COLORS,
         sizes: SIZES,
         getColor: function () { return color; },
         getSize: function () { return size; },
         setColor: function (name) {
-            if (!COLORS[name]) return;
+            if (!COLORS[name] || name === color) return;
             color = name;
             store(KEY_COLOR, name === 'blue' ? null : name);
-            apply();
+            fadeApply();
         },
         setSize: function (name) {
             if (!SIZES[name]) return;

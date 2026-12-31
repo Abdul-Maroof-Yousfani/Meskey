@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Finance;
 
+use App\Http\Requests\Finance\Concerns\CalculatesUsdLoanAmount;
 use App\Models\Finance\LoanRequest;
 use App\Models\Finance\LoanSettlement;
 use App\Models\Finance\LoanType;
@@ -10,6 +11,8 @@ use Illuminate\Validation\Rule;
 
 class LoanSettlementRequest extends FormRequest
 {
+    use CalculatesUsdLoanAmount;
+
     public function authorize(): bool
     {
         return true;
@@ -33,7 +36,7 @@ class LoanSettlementRequest extends FormRequest
                 'required',
                 LoanType::existsForBank($companyId, $this->input('master_bank_id'), LoanSettlement::find($id)),
             ],
-            'loan_amount' => ['required', 'numeric', 'gt:0', 'max:9999999999999999'],
+            ...$this->loanAmountRules(),
             'disbursement_date' => ['required', 'date'],
             'maturity_date' => ['required', 'date', 'after_or_equal:disbursement_date'],
             'markup_rate' => ['required', 'numeric', 'gte:0', 'max:100'],
@@ -68,7 +71,7 @@ class LoanSettlementRequest extends FormRequest
             'master_bank_id.required' => 'Please select a bank.',
             'loan_type_id.required' => 'Please select a loan type.',
             'loan_type_id.exists' => 'Selected loan type does not belong to the selected bank.',
-            'loan_amount.gt' => 'Loan amount must be greater than zero.',
+            ...$this->loanAmountMessages(),
             'maturity_date.after_or_equal' => 'Maturity date cannot be before disbursement date.',
         ];
     }

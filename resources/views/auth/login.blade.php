@@ -27,6 +27,8 @@
     <link rel="stylesheet" type="text/css"
         href="{{ asset('management/app-assets/fonts/font-awesome/css/font-awesome.min.css') }}">
     <link rel="stylesheet" type="text/css" href="{{ asset('management/app-assets/css/bootstrap.css') }}">
+    {{-- Space mode sky --}}
+    <link rel="stylesheet" type="text/css" href="{{ versioned_asset('management/assets/css/space-theme.css') }}">
 
     <style>
         :root {
@@ -625,10 +627,37 @@
             .auth-card { padding: 24px 16px; }
             .row-between { font-size: .8rem; }
         }
+
+        /* ================= Space mode ================= */
+        /* Sky comes from space-theme.css; the panels let it show through */
+        body.layout-space {
+            --bg: #06061a;
+            --card: #12132b;
+            --muted: #b9bdd6;
+            --border: rgba(160, 165, 255, .22);
+            --input-bg: rgba(18, 19, 43, .75);
+        }
+
+        body.layout-space .auth-brand { background: transparent; }
+
+        body.layout-space .auth-card {
+            background: var(--space-glass);
+            -webkit-backdrop-filter: var(--space-blur);
+            backdrop-filter: var(--space-blur);
+            box-shadow: 0 20px 50px rgba(2, 2, 14, .45);
+        }
     </style>
 </head>
 
-<body class="{{ in_array(Cookie::get('layout'), ['dark', 'space'], true) ? 'layout-dark' : '' }}">
+@php
+    // Same cookie as the app header: dark (night) or space, anything else is day
+    $themeMode = in_array(Cookie::get('layout'), ['dark', 'space'], true) ? Cookie::get('layout') : 'light';
+@endphp
+
+<body class="{{ ['light' => '', 'dark' => 'layout-dark', 'space' => 'layout-dark layout-space'][$themeMode] }}">
+    @if ($themeMode === 'space')
+        @include('management.layouts.partials.space-sky')
+    @endif
     <main class="auth-shell">
 
         <!-- ===== Brand panel ===== -->

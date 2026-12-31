@@ -36,15 +36,15 @@ class LoanRepaymentController extends Controller
             ->latest('id')
             ->paginate($request->input('per_page', 25));
 
-        // Principal left after each settlement (from the disbursement schedule)
-        $principalAfter = [];
+        // Schedule row of each settlement: principal left, and USD figures of a USD loan
+        $scheduleRows = [];
         foreach ($repayments->pluck('disbursement')->unique('id') as $disbursement) {
             foreach ($disbursement->buildSchedule()['rows'] as $row) {
-                $principalAfter[$row['repayment']->id] = $row['principal_after'];
+                $scheduleRows[$row['repayment']->id] = $row;
             }
         }
 
-        return view('management.finance.loan_repayment.getList', compact('repayments', 'principalAfter'));
+        return view('management.finance.loan_repayment.getList', compact('repayments', 'scheduleRows'));
     }
 
     public function create(Request $request)
@@ -154,6 +154,9 @@ class LoanRepaymentController extends Controller
             'id' => $currentId ? (int) $currentId : null,
             'payment_date' => $request->input('payment_date'),
             'amount' => (float) $request->input('amount', 0),
+            'conversion_rate' => $request->input('conversion_rate'),
+            // No rate entered yet = nothing paid in USD
+            'amount_usd' => LoanRepayment::toUsd($request->input('amount', 0), $request->input('conversion_rate')) ?? 0.0,
             'includes_interest' => $request->boolean('includes_interest'),
         ];
         $after = $disbursement->buildSchedule($list->concat([$temp]));
@@ -171,7 +174,7 @@ class LoanRepaymentController extends Controller
     {
         return collect($s)->only([
             'principal_outstanding', 'interest_unpaid', 'interest_till_end', 'remaining_till_end',
-            'interest_paid_total', 'principal_paid_total', 'end_date',
+            'interest_paid_total', 'principal_paid_total', 'end_date', 'usd',
         ])->all();
     }
 

@@ -174,6 +174,17 @@
     }
 
     /* Dark layout */
-    body.layout-dark .ut-sec, body.layout-dark .ut-profile, body.layout-dark .ut-form .clonecard, body.layout-dark .ut-form .ut-po{background:#1d1e24;border-color:#30323c}
+    body.layout-dark .ut-sec, body.layout-dark .ut-profile, body.layout-dark .ut-form .clonecard, body.layout-dark .ut-form .ut-po{background:var(--dk-surface, #1d1e24);border-color:var(--dk-line, #30323c) !important}
     body.layout-dark .ut-user-name, body.layout-dark .ut-loc-name, body.layout-dark .ut-profile-name, body.layout-dark .ut-sec-title, body.layout-dark .ut-stat-val{color:#e5e7eb}
+    body.layout-dark .ut-muted-strong{color:#cbd0dc}
+    /* Labels are dark grey in day mode: light here, on the edit page and in the popups */
+    body.layout-dark .ut-form .clonecard > .row > [class*="col-"] > label, body.layout-dark .ut-form .single-arrival label, body.layout-dark .ut-form .single-plant label, body.layout-dark .ut-form .ut-po label, body.layout-dark .ut-form .form-group label, body.layout-dark .ut-sec .form-group label, body.layout-dark .ut-plants-label{color:#cbd0dc}
+    body.layout-dark .ut-form .perm_form-label, body.layout-dark .ut-assigned h4{color:#e5e7eb}
+    body.layout-dark .ut-form .arrival-wrapper, body.layout-dark .ut-form .plant-wrapper{background:rgba(255,255,255,.04);border-color:var(--dk-line, #30323c)}
+    body.layout-dark .ut-form .text-muted{color:#a9b0c0 !important}
+    body.layout-dark .ut-coa-box{background:rgba(255,255,255,.04) !important;border-color:var(--dk-line, #30323c) !important}
+    /* "Important Information" note: its light colours are inline / utility classes, so !important */
+    body.layout-dark .ut-form .ut-po > div:last-child{background:rgba(23,162,184,.14) !important}
+    body.layout-dark .ut-form .ut-po > div:last-child p{color:#d5dbe6 !important}
+    body.layout-dark .ut-form .ut-po > div:last-child h6{color:#5fd0e3 !important}
 </style>

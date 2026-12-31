@@ -30,9 +30,25 @@
         </div>
     </div>
 
+    @if ($settlement->loan_amount_usd !== null)
+        <div class="col-md-12">
+            <div class="form-group">
+                <label>Loan Amount In USD:</label>
+                <input type="text" class="form-control" value="{{ number_format($settlement->loan_amount_usd, 2) }}" disabled>
+            </div>
+        </div>
+
+        <div class="col-md-12">
+            <div class="form-group">
+                <label>Conversion Rate In PKR:</label>
+                <input type="text" class="form-control" value="{{ number_format($settlement->conversion_rate, 4) }}" disabled>
+            </div>
+        </div>
+    @endif
+
     <div class="col-md-12">
         <div class="form-group">
-            <label>Loan Amount:</label>
+            <label>Loan Amount{{ $settlement->loan_amount_usd !== null ? ' In PKR' : '' }}:</label>
             <input type="text" class="form-control" value="{{ number_format($settlement->loan_amount, 2) }}" disabled>
         </div>
     </div>

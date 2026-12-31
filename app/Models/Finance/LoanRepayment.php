@@ -15,6 +15,8 @@ class LoanRepayment extends Model
         'bank_account_id',
         'payment_date',
         'amount',
+        'conversion_rate',
+        'amount_usd',
         'includes_interest',
         'interest_amount',
         'principal_amount',
@@ -23,11 +25,19 @@ class LoanRepayment extends Model
 
     protected $casts = [
         'payment_date' => 'date',
-        'amount' => 'decimal:2',
+        'amount' => 'decimal:5',
+        'conversion_rate' => 'decimal:4',
+        'amount_usd' => 'decimal:5',
         'includes_interest' => 'boolean',
-        'interest_amount' => 'decimal:2',
-        'principal_amount' => 'decimal:2',
+        'interest_amount' => 'decimal:5',
+        'principal_amount' => 'decimal:5',
     ];
+
+    // USD covered by a PKR payment at the given rate, null when the rate is missing
+    public static function toUsd($amount, $rate): ?float
+    {
+        return is_numeric($amount) && is_numeric($rate) && $rate > 0 ? round($amount / $rate, LoanSettlement::DECIMALS) : null;
+    }
 
     public function disbursement()
     {

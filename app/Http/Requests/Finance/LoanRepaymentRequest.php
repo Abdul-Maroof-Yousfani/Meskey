@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests\Finance;
 
+use App\Models\Finance\LoanRepayment;
 use App\Models\Finance\LoanSettlement;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class LoanRepaymentRequest extends FormRequest
 {
+    private bool $isUsd = false;
+
     public function authorize(): bool
     {
         return true;
@@ -15,7 +18,16 @@ class LoanRepaymentRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->merge(['includes_interest' => $this->boolean('includes_interest')]);
+        $this->isUsd = (bool) LoanSettlement::where('company_id', $this->input('company_id'))
+            ->where('id', (int) $this->input('loan_settlement_id'))
+            ->first()?->isUsdLoan();
+
+        // USD loan: the USD part is always calculated here
+        $this->merge([
+            'includes_interest' => $this->boolean('includes_interest'),
+            'conversion_rate' => $this->isUsd ? $this->input('conversion_rate') : null,
+            'amount_usd' => $this->isUsd ? LoanRepayment::toUsd($this->input('amount'), $this->input('conversion_rate')) : null,
+        ]);
     }
 
     public function rules(): array
@@ -27,7 +39,9 @@ class LoanRepaymentRequest extends FormRequest
             ],
             'bank_account_id' => ['required', 'integer'],
             'payment_date' => ['required', 'date'],
-            'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999999999'],
+            'amount' => ['required', 'numeric', 'decimal:0,5', 'gt:0', 'max:9999999999999999'],
+            'conversion_rate' => [$this->isUsd ? 'required' : 'nullable', 'numeric', 'decimal:0,4', 'gt:0', 'max:99999999'],
+            'amount_usd' => ['nullable', 'numeric'],
             'includes_interest' => ['boolean'],
         ];
     }
@@ -51,6 +65,11 @@ class LoanRepaymentRequest extends FormRequest
             $validAccount = $disbursement->bank->activeBankAccounts()->whereKey($this->input('bank_account_id'))->exists();
             if (!$validAccount) {
                 $validator->errors()->add('bank_account_id', 'Selected bank account does not belong to ' . $disbursement->bank->name . '.');
+                return;
+            }
+
+            if ($this->isUsd && $this->input('amount_usd') < 0.00001) {
+                $validator->errors()->add('amount', 'Amount is less than USD 0.00001 at this conversion rate.');
                 return;
             }
 
@@ -79,6 +98,8 @@ class LoanRepaymentRequest extends FormRequest
                 'id' => $currentId ? (int) $currentId : null,
                 'payment_date' => $this->input('payment_date'),
                 'amount' => (float) $this->input('amount'),
+                'conversion_rate' => $this->input('conversion_rate'),
+                'amount_usd' => $this->input('amount_usd'),
                 'includes_interest' => $this->boolean('includes_interest'),
             ]);
     }
@@ -89,6 +110,8 @@ class LoanRepaymentRequest extends FormRequest
             'loan_settlement_id.required' => 'Please select a disbursement.',
             'loan_settlement_id.exists' => 'Selected disbursement is not valid.',
             'bank_account_id.required' => 'Please select the bank account the payment is made from.',
+            'conversion_rate.required' => 'Please enter the conversion rate.',
+            'conversion_rate.gt' => 'Conversion rate must be greater than zero.',
             'amount.gt' => 'Amount must be greater than zero.',
         ];
     }

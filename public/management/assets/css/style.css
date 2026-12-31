@@ -1675,3 +1675,72 @@ th {
   background: #3a3b44;
   color: #e4e4e7;
 }
+
+/* List pages with an icon search box (users-test, export, customer, supplier): their own page
+   styles fix a white toolbar, search box and row hover, so night / space need these */
+@media (min-width: 768px) {
+  body.layout-dark .card .card-header:has([class*="-search-ic"]) {
+    background: transparent;
+    border-bottom-color: var(--dk-line, #474748);
+  }
+
+  body.layout-dark .card .card-header:has([class*="-search-ic"]) h5 { color: #e5e7eb; }
+  body.layout-dark .card .card-header:has([class*="-search-ic"]) label { color: #a9b0c0; }
+
+  body.layout-dark .card .card-header :has(> [class*="-search-ic"]) {
+    background: var(--dk-surface, #1E1E1E);
+    border-color: var(--dk-line, #474748);
+  }
+
+  body.layout-dark .card .card-header :has(> [class*="-search-ic"]):focus-within { border-color: #4a6cf7; }
+
+  body.layout-dark .card .card-header [class*="-search-ic"] {
+    color: #a9b0c0;
+    background: var(--dk-stripe, #212121);
+    border-right-color: var(--dk-line, #474748);
+  }
+
+  body.layout-dark .card .card-header [class*="-search-ic"] ~ .form-control { background: transparent; }
+
+  body.layout-dark .table[class*="-table"] tbody tr:hover { background: rgba(255, 255, 255, .05); }
+}
+
+/* Permission tree (roles, user company popups) in night / space */
+.layout-dark .perm_permission-card {
+  background: var(--dk-surface, #1E1E1E);
+  border-color: var(--dk-line, #474748);
+}
+
+.layout-dark .perm_permission-card > .perm_permission-header {
+  background: var(--dk-stripe, #212121);
+  border-bottom-color: var(--dk-line, #474748);
+}
+
+.layout-dark .perm_permission-header:hover,
+.layout-dark .perm_permission-card > .perm_permission-header:hover { background: rgba(120, 145, 255, .14); }
+
+.layout-dark .perm_permission-children { background: transparent; }
+.layout-dark .perm_permission-name { color: #e5e7eb; }
+.layout-dark .perm_permission-description { color: #a9b0c0; }
+
+.layout-dark .perm_permission-count,
+.layout-dark .perm_btn-action {
+  background: rgba(120, 145, 255, .16);
+  color: #9db4f0;
+}
+
+.layout-dark .perm_btn-action:hover {
+  background: rgba(120, 145, 255, .28);
+  color: #fff;
+}
+
+.layout-dark .perm_toggle-icon { background: rgba(255, 255, 255, .08); }
+.layout-dark .perm_toggle-arrow { border-color: #9db4f0; }
+
+.layout-dark .perm_custom-checkbox input:not(:checked) ~ .perm_checkmark {
+  background-color: transparent;
+  border-color: #6b7080;
+}
+
+.layout-dark [class*="perm_level-"] { border-left-color: rgba(120, 145, 255, .3); }
+.layout-dark [class*="perm_level-"] > .perm_permission-header:before { background: rgba(120, 145, 255, .3); }

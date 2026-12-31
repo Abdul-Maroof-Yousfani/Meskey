@@ -18,17 +18,29 @@
             @foreach ($repayments as $key => $row)
                 @php
                     $d = $row->disbursement;
+                    $s = $scheduleRows[$row->id];
+                    $usd = $s['usd']; // null for a PKR loan
                 @endphp
                 <tr>
                     <td>{{ $repayments->firstItem() + $key }}</td>
                     <td>{{ $row->payment_date->format('d-m-Y') }}</td>
                     <td>#{{ $d->id }} <small class="text-muted">({{ $d->disbursement_date->format('d-m-Y') }})</small></td>
                     <td>{{ $d->bank->name ?? '-' }}</td>
-                    <td class="text-right">{{ number_format($d->loan_amount, 2) }}</td>
-                    <td class="text-right">{{ number_format($row->amount, 2) }}</td>
-                    <td class="text-right">{{ number_format($row->interest_amount, 2) }}</td>
-                    <td class="text-right">{{ number_format($row->principal_amount, 2) }}</td>
-                    <td class="text-right">{{ number_format($principalAfter[$row->id] ?? 0, 2) }}</td>
+                    <td class="text-right">{{ number_format($d->loan_amount, 2) }}
+                        @if ($usd)<small class="text-muted d-block">USD {{ number_format($d->loan_amount_usd, 2) }}</small>@endif
+                    </td>
+                    <td class="text-right">{{ number_format($row->amount, 5) }}
+                        @if ($usd)<small class="text-muted d-block">USD {{ number_format($row->amount_usd, 5) }} @ {{ (float) $row->conversion_rate }}</small>@endif
+                    </td>
+                    <td class="text-right">{{ number_format($row->interest_amount, 5) }}
+                        @if ($usd)<small class="text-muted d-block">USD {{ number_format($usd['interest_paid'], 5) }}</small>@endif
+                    </td>
+                    <td class="text-right">{{ number_format($row->principal_amount, 5) }}
+                        @if ($usd)<small class="text-muted d-block">USD {{ number_format($usd['principal_paid'], 5) }}</small>@endif
+                    </td>
+                    <td class="text-right">{{ number_format($s['principal_after'], 5) }}
+                        @if ($usd)<small class="text-muted d-block">USD {{ number_format($usd['principal_after'], 5) }}</small>@endif
+                    </td>
                     <td class="text-nowrap">
                         <a onclick="openModal(this,'{{ route('loan-repayment.show', $row->id) }}','Show Settlement')"
                             class="info p-1 text-center position-relative" style="cursor: pointer;">

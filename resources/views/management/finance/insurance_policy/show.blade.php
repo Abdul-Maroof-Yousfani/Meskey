@@ -133,6 +133,9 @@
                                 @php $pvStatus = strtolower($pv->am_approval_status ?? 'pending'); @endphp
                                 {{ $pv->unique_no }}
                                 <span class="badge badge-{{ ['approved' => 'success', 'rejected' => 'danger'][$pvStatus] ?? 'warning' }}">{{ ucfirst($pvStatus) }}</span>
+                            @elseif ($inst->due_date->isFuture())
+                                <span class="badge badge-info">Scheduled</span>
+                                <small class="text-muted">Created on {{ $inst->due_date->format('d-m-Y') }}</small>
                             @else
                                 <span class="text-muted">-</span>
                             @endif

@@ -27,6 +27,17 @@
 
         <div class="col-md-12">
             <div class="form-group">
+                <label>Loan Currency:<span class="text-danger">*</span></label>
+                <select name="currency" class="form-control">
+                    @foreach (\App\Models\Finance\LoanType::CURRENCIES as $value => $label)
+                        <option value="{{ $value }}" @selected($value === \App\Models\Finance\LoanType::CURRENCY_PKR)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+        </div>
+
+        <div class="col-md-12">
+            <div class="form-group">
                 <label>Loan Closes On:<span class="text-danger">*</span></label>
                 <select name="closes_on" class="form-control">
                     @foreach (\App\Models\Finance\LoanType::CLOSES_ON as $value => $label)

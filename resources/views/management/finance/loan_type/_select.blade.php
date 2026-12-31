@@ -6,7 +6,7 @@
         @php $isSaved = ($record->loan_type_id ?? null) == $type->id; @endphp
         {{-- Saved type stays available with its saved bank, even if it is not linked to that bank --}}
         <option value="{{ $type->id }}" data-banks="{{ $type->banks->pluck('master_bank_id')->implode(',') }}"
-            data-saved-bank="{{ $isSaved ? $record->master_bank_id : '' }}" {{ $isSaved ? 'selected' : '' }}>{{ $type->name }}</option>
+            data-currency="{{ $type->currency }}" data-saved-bank="{{ $isSaved ? $record->master_bank_id : '' }}" {{ $isSaved ? 'selected' : '' }}>{{ $type->name }}</option>
     @endforeach
 </select>
 <small class="text-danger loan-type-empty" style="display: none;">

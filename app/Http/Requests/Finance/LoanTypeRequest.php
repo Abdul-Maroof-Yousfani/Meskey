@@ -43,6 +43,7 @@ class LoanTypeRequest extends FormRequest
             'banks.*.markup_account_id' => $this->bankAccountRule(LoanType::MARKUP_HEAD_PATH),
             'short_name' => ['nullable', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'currency' => ['required', Rule::in(array_keys(LoanType::CURRENCIES))],
             'closes_on' => ['required', Rule::in(array_keys(LoanType::CLOSES_ON))],
             'status' => ['required', 'in:active,inactive'],
         ];
@@ -119,6 +120,8 @@ class LoanTypeRequest extends FormRequest
             'banks.*.liability_account_id.exists' => 'Please select a liability account of the selected bank.',
             'banks.*.markup_account_id.exists' => 'Please select a markup account of the selected bank.',
             'status.in' => 'Status must be either active or inactive.',
+            'currency.required' => 'Please select the loan currency.',
+            'currency.in' => 'Loan currency must be PKR or USD.',
             'closes_on.required' => 'Please select where this loan type is closed.',
             'closes_on.in' => 'Please select where this loan type is closed.',
         ];

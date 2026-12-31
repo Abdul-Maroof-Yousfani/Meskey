@@ -14,6 +14,8 @@ class LoanRequest extends Model
         'request_date',
         'master_bank_id',
         'loan_type_id',
+        'loan_amount_usd',
+        'conversion_rate',
         'loan_amount',
         'loan_date',
         'remarks',
@@ -24,6 +26,8 @@ class LoanRequest extends Model
         'request_date' => 'date',
         'loan_date' => 'date',
         'loan_amount' => 'decimal:2',
+        'loan_amount_usd' => 'decimal:2',
+        'conversion_rate' => 'decimal:4',
     ];
 
     public function bank()

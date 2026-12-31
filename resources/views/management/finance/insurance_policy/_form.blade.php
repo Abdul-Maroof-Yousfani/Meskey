@@ -467,7 +467,7 @@
 
         function voucherCell(i) {
             const s = savedInstallments[i];
-            if (!s || !s.pv) return '<span class="text-muted">On save</span>';
+            if (!s || !s.pv) return '<span class="text-muted">On due date</span>';
             const cls = { approved: 'success', rejected: 'danger' }[s.pv_status] || 'warning';
             return `${s.pv} <span class="badge badge-${cls}">${s.pv_status}</span>`;
         }

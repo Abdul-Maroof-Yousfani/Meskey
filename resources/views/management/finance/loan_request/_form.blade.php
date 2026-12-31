@@ -57,9 +57,25 @@
         </div>
     </div>
 
+    {{-- Only for USD loan types --}}
+    <div class="col-md-12 lq-usd-box" style="display: none;">
+        <div class="form-group">
+            <label>Loan Amount In USD:<span class="text-danger">*</span></label>
+            <input type="number" name="loan_amount_usd" class="form-control lq-usd" step="0.01" min="0"
+                placeholder="Loan Amount In USD" value="{{ $loanRequest->loan_amount_usd ?? '' }}" />
+        </div>
+    </div>
+    <div class="col-md-12 lq-usd-box" style="display: none;">
+        <div class="form-group">
+            <label>Conversion Rate In PKR:<span class="text-danger">*</span></label>
+            <input type="number" name="conversion_rate" class="form-control lq-rate" step="0.0001" min="0"
+                placeholder="Conversion Rate In PKR" value="{{ $loanRequest->conversion_rate ?? '' }}" />
+        </div>
+    </div>
+
     <div class="col-md-12">
         <div class="form-group">
-            <label>Loan Amount:<span class="text-danger">*</span></label>
+            <label>Loan Amount<span class="lq-usd-box" style="display: none;"> In PKR</span>:<span class="text-danger">*</span></label>
             <input type="number" name="loan_amount" class="form-control lq-amount" step="0.01" min="0"
                 placeholder="Loan Amount" value="{{ $loanRequest->loan_amount ?? '' }}" />
         </div>
@@ -126,6 +142,38 @@
             $wrap.find('.lq-l-after').text(fmt(after));
             $wrap.find('.lq-l-error').toggle(after < 0);
         }
+
+        const $type = $wrap.find('.loan-type-select');
+        const $amount = $wrap.find('.lq-amount');
+        const isUsdType = () => $type.find('option:selected').attr('data-currency') === 'USD';
+        let isUsd = isUsdType();
+
+        // USD loan type: Loan Amount = USD amount * conversion rate
+        function calculateAmount() {
+            const total = (parseFloat($wrap.find('.lq-usd').val()) || 0) * (parseFloat($wrap.find('.lq-rate').val()) || 0);
+            $amount.val(total > 0 ? total.toFixed(2) : '');
+            refreshLimit();
+        }
+
+        function showUsdFields() {
+            $wrap.find('.lq-usd-box').toggle(isUsd);
+            $amount.prop('readonly', isUsd);
+        }
+
+        $type.on('change', function() {
+            if (isUsd === isUsdType()) return;
+
+            isUsd = !isUsd;
+            showUsdFields();
+            if (isUsd) {
+                calculateAmount();
+            } else {
+                $amount.val('');
+                refreshLimit();
+            }
+        });
+        $wrap.on('input change', '.lq-usd, .lq-rate', calculateAmount);
+        showUsdFields();
 
         $bank.on('change', refreshLimit);
         $wrap.on('input change', '.lq-amount', refreshLimit);

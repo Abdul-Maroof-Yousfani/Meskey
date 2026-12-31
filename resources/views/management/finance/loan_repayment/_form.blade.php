@@ -26,11 +26,13 @@
                             data-loan-type="{{ $d->loan_type_label }}"
                             data-markup-account="{{ $markup ? $markup->name . ' (' . $markup->hierarchy_path . ')' : '' }}"
                             data-loan-amount="{{ $d->loan_amount }}"
+                            data-loan-usd="{{ $d->isUsdLoan() ? $d->loan_amount_usd : '' }}"
+                            data-loan-conversion="{{ (float) $d->conversion_rate }}"
                             data-rate="{{ (float) $d->markup_rate }}"
                             data-disbursement-date="{{ $d->disbursement_date->format('d-m-Y') }}"
                             data-maturity-date="{{ $d->maturity_date->format('d-m-Y') }}"
                             {{ ($r->loan_settlement_id ?? null) == $d->id ? 'selected' : '' }}>
-                            #{{ $d->id }} - {{ $d->bank->name ?? '-' }} - {{ number_format($d->loan_amount, 2) }}
+                            #{{ $d->id }} - {{ $d->bank->name ?? '-' }} - {{ $d->isUsdLoan() ? 'USD ' . number_format($d->loan_amount_usd, 2) : number_format($d->loan_amount, 2) }}
                             ({{ $d->disbursement_date->format('d-m-Y') }})
                         </option>
                     @endforeach
@@ -73,9 +75,24 @@
 
         <div class="col-md-6">
             <div class="form-group">
-                <label>Settlement Amount:<span class="text-danger">*</span></label>
-                <input type="number" name="amount" class="form-control lr-amount" step="0.01" min="0"
+                <label>Settlement Amount<span class="lr-usd-box" style="display: none;"> In PKR</span>:<span class="text-danger">*</span></label>
+                <input type="number" name="amount" class="form-control lr-amount" step="0.00001" min="0"
                     placeholder="Amount Paid" value="{{ $r->amount ?? '' }}" />
+            </div>
+        </div>
+
+        {{-- Only for USD loans --}}
+        <div class="col-md-6 lr-usd-box" style="display: none;">
+            <div class="form-group">
+                <label>Conversion Rate In PKR:<span class="text-danger">*</span></label>
+                <input type="number" name="conversion_rate" class="form-control lr-conversion" step="0.0001" min="0"
+                    placeholder="Rate of the payment day" value="{{ $r->conversion_rate ?? '' }}" />
+            </div>
+        </div>
+        <div class="col-md-6 lr-usd-box" style="display: none;">
+            <div class="form-group">
+                <label>Settlement Amount In USD:</label>
+                <input type="text" class="form-control lr-usd" placeholder="PKR / Conversion Rate" readonly>
             </div>
         </div>
 
@@ -118,11 +135,19 @@
                             <td><strong>Principal Remaining</strong></td>
                             <td class="text-right"><strong class="lr-s-principal-after">0.00</strong></td>
                         </tr>
+                        <tr class="lr-usd-box" style="display: none;">
+                            <td class="text-muted">Principal Remaining In PKR <span class="lr-s-loan-rate"></span></td>
+                            <td class="text-right lr-s-principal-after-pkr">0.00</td>
+                        </tr>
                         <tr><td class="text-muted">Interest Still Due</td><td class="text-right lr-s-interest-unpaid">0.00</td></tr>
                         <tr><td class="text-muted">Interest Till <span class="lr-s-end-date"></span> (projected)</td><td class="text-right lr-s-interest-end">0.00</td></tr>
                         <tr class="border-top">
                             <td><strong>Total Remaining (projected)</strong></td>
                             <td class="text-right"><strong class="lr-s-remaining">0.00</strong></td>
+                        </tr>
+                        <tr class="border-top lr-usd-box" style="display: none;">
+                            <td class="text-muted lr-s-exchange-label">Exchange Loss</td>
+                            <td class="text-right lr-s-exchange">0.00</td>
                         </tr>
                     </table>
                     <small class="text-danger lr-s-error" style="display: none;"></small>
@@ -158,8 +183,8 @@
         }
 
         const fmt = (n) => Number(n || 0).toLocaleString('en-US', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
+            minimumFractionDigits: 5,
+            maximumFractionDigits: 5
         });
         const dmy = (ymd) => ymd ? ymd.split('-').reverse().join('-') : '';
 
@@ -182,13 +207,20 @@
             showMarkupAccount();
             const $opt = $select.find('option:selected');
             if (!$select.val()) {
-                $wrap.find('.lr-details, .lr-summary').hide();
+                $wrap.find('.lr-details, .lr-summary, .lr-usd-box').hide();
                 return;
             }
 
             $wrap.find('.lr-d-bank').text($opt.data('bank'));
             $wrap.find('.lr-d-dates').text($opt.data('disbursement-date') + ' / ' + $opt.data('maturity-date'));
-            $wrap.find('.lr-d-loan').text(fmt($opt.data('loan-amount')));
+            // USD loan: balances are shown in USD
+            const loanUsd = parseFloat($opt.data('loan-usd')) || 0;
+            const usdPaid = (parseFloat($wrap.find('.lr-amount').val()) || 0) / (parseFloat($wrap.find('.lr-conversion').val()) || 0);
+            $wrap.find('.lr-usd-box').toggle(loanUsd > 0);
+            $wrap.find('.lr-usd').val(isFinite(usdPaid) && usdPaid > 0 ? fmt(usdPaid) : '');
+            $wrap.find('.lr-d-loan').text(loanUsd > 0
+                ? 'USD ' + fmt(loanUsd) + ' @ ' + $opt.data('loan-conversion') + ' = PKR ' + fmt($opt.data('loan-amount'))
+                : fmt($opt.data('loan-amount')));
             $wrap.find('.lr-d-rate').text($opt.data('rate') + '%');
             $wrap.find('.lr-details').show();
 
@@ -205,28 +237,42 @@
                 repayment_id: $wrap.data('repayment-id'),
                 payment_date: $wrap.find('.lr-date').val(),
                 amount: $wrap.find('.lr-amount').val() || 0,
+                conversion_rate: $wrap.find('.lr-conversion').val(),
                 includes_interest: $wrap.find('.lr-interest').is(':checked') ? 1 : 0
             }).done(function(res) {
                 if (callId !== lastCall) return; // an older response
 
-                $wrap.find('.lr-d-principal').text(fmt(res.state.principal_outstanding));
+                $wrap.find('.lr-d-principal').text(res.state.usd
+                    ? 'USD ' + fmt(res.state.usd.principal_outstanding)
+                    : fmt(res.state.principal_outstanding));
 
                 if (!res.row) {
                     $wrap.find('.lr-summary').hide();
                     return;
                 }
 
+                // Split shown in PKR; only Principal Remaining is in USD for a USD loan
                 const row = res.row;
                 const after = res.after;
-                $wrap.find('.lr-s-principal-before').text(fmt(row.principal_before));
-                $wrap.find('.lr-s-interest-due').text(fmt(row.interest_due));
-                $wrap.find('.lr-s-interest-paid').text(fmt(row.interest_paid));
-                $wrap.find('.lr-s-principal-paid').text(fmt(row.principal_paid));
-                $wrap.find('.lr-s-principal-after').text(fmt(row.principal_after));
-                $wrap.find('.lr-s-interest-unpaid').text(fmt(row.interest_unpaid_after));
-                $wrap.find('.lr-s-end-date').text(dmy(after.end_date));
-                $wrap.find('.lr-s-interest-end').text(fmt(after.interest_till_end));
-                $wrap.find('.lr-s-remaining').text(fmt(after.remaining_till_end));
+                const exchange = res.row.exchange_diff;
+                const cur = 'PKR ';
+                $wrap.find('.lr-s-exchange-label').text(exchange < 0 ? 'Exchange Gain' : 'Exchange Loss');
+                // Known only after the rate is entered
+                $wrap.find('.lr-s-exchange').text($wrap.find('.lr-conversion').val() ? 'PKR ' + fmt(Math.abs(exchange)) : '-');
+                $wrap.find('.lr-s-principal-before').text(cur + fmt(row.principal_before));
+                $wrap.find('.lr-s-interest-due').text(cur + fmt(row.interest_due));
+                $wrap.find('.lr-s-interest-paid').text(cur + fmt(row.interest_paid));
+                $wrap.find('.lr-s-principal-paid').text(cur + fmt(row.principal_paid));
+                $wrap.find('.lr-s-principal-after').text(res.row.usd
+                    ? 'USD ' + fmt(res.row.usd.principal_after)
+                    : cur + fmt(row.principal_after));
+                // At the rate the loan was taken
+                $wrap.find('.lr-s-loan-rate').text('(@ ' + $select.find('option:selected').data('loan-conversion') + ')');
+                $wrap.find('.lr-s-principal-after-pkr').text('PKR ' + fmt(res.row.principal_after));
+                $wrap.find('.lr-s-interest-unpaid').text(cur + fmt(row.interest_unpaid_after));
+                $wrap.find('.lr-s-end-date').text(dmy(res.after.end_date));
+                $wrap.find('.lr-s-interest-end').text(cur + fmt(after.interest_till_end));
+                $wrap.find('.lr-s-remaining').text(cur + fmt(after.remaining_till_end));
                 $wrap.find('.lr-s-error').text(res.error || '').toggle(!!res.error);
                 $wrap.find('.lr-summary').show();
             });
@@ -236,7 +282,7 @@
             loadAccounts();
             refresh();
         });
-        $wrap.on('input change', '.lr-amount, .lr-date, .lr-interest', refresh);
+        $wrap.on('input change', '.lr-amount, .lr-conversion, .lr-date, .lr-interest', refresh);
         loadAccounts();
         refresh();
     });

@@ -144,10 +144,14 @@
                                                 <td>{{ $i + 1 }}</td>
                                                 <td>{{ $payDate->format('d-m-Y') }}</td>
                                                 <td class="text-right">{{ $daysAfterRv }} <span class="ld-muted">day{{ abs($daysAfterRv) == 1 ? '' : 's' }}</span></td>
-                                                <td class="text-right">{{ number_format($rep->amount, 2) }}</td>
+                                                <td class="text-right">{{ number_format($rep->amount, 2) }}
+                                                    @if ($p['usd'])<span class="ld-muted d-block">USD {{ number_format($rep->amount_usd, 2) }} @ {{ (float) $rep->conversion_rate }}</span>@endif
+                                                </td>
                                                 <td class="text-right">{{ number_format($p['interest_paid'], 2) }}</td>
                                                 <td class="text-right">{{ number_format($p['principal_paid'], 2) }}</td>
-                                                <td class="text-right">{{ number_format($p['principal_after'], 2) }}</td>
+                                                <td class="text-right">{{ number_format($p['principal_after'], 2) }}
+                                                    @if ($p['usd'])<span class="ld-muted d-block">USD {{ number_format($p['usd']['principal_after'], 2) }}</span>@endif
+                                                </td>
                                                 <td class="text-center">
                                                     <a onclick="openModal(this,'{{ route('loan-repayment.show', $rep->id) }}','Show Settlement')"
                                                         class="info p-1" style="cursor: pointer;" title="View Settlement">

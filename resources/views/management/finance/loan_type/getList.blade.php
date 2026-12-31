@@ -2,9 +2,10 @@
     <thead>
         <tr>
             <th class="col-sm-1">S no.</th>
-            <th class="col-sm-3">Loan Type</th>
+            <th class="col-sm-2">Loan Type</th>
             <th class="col-sm-2">Short Name</th>
             <th class="col-sm-2">Description</th>
+            <th class="col-sm-1">Currency</th>
             <th class="col-sm-2">Closes On</th>
             <th class="col-sm-1">Status</th>
             <th class="col-sm-1">Action</th>
@@ -18,6 +19,7 @@
                     <td>{{ $row->name }}</td>
                     <td>{{ $row->short_name ?? '-' }}</td>
                     <td>{{ $row->description ?? '-' }}</td>
+                    <td>{{ $row->currency ?: 'PKR' }}</td>
                     <td>
                         @if ($row->closes_on === 'sbp_documentation')
                             <span class="badge badge-info">After SBP Documentation</span>
@@ -50,7 +52,7 @@
             @endforeach
         @else
             <tr class="ant-table-placeholder">
-                <td colspan="7" class="ant-table-cell text-center">
+                <td colspan="8" class="ant-table-cell text-center">
                     <div class="my-5">
                         <svg width="64" height="41" viewBox="0 0 64 41" xmlns="http://www.w3.org/2000/svg">
                             <g transform="translate(0 1)" fill="none" fill-rule="evenodd">

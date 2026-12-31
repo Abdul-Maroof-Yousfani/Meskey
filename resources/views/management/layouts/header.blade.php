@@ -121,17 +121,7 @@
     <script>(function(){try{var d=localStorage.getItem('meskey.navDock');if(d==='bottom'||d==='left'||d==='right')document.body.classList.add('nd-'+d);if(localStorage.getItem('meskey.navLocked')==='1')document.body.classList.add('nd-locked');if(localStorage.getItem('meskey.navCollapsed')==='1')document.body.classList.add('nd-collapsed');if(localStorage.getItem('meskey.navMinimized')==='1'){document.body.classList.add('nd-minimized');if(localStorage.getItem('meskey.navHeaderGone')==='1')document.body.classList.add('nd-header-gone');}}catch(e){}})();</script>
     {{-- Whole-app theme colour + text size (chosen from the menu bar right-click menu) --}}
     <script src="{{ versioned_asset('management/assets/js/theme-tint.js') }}"></script>
-    {{-- Space mode sky, visible only with body.layout-space --}}
-    <div id="spaceSky" class="space-sky" aria-hidden="true">
-        {{-- NASA photos: Milky Way over Earth iss073e0982696, Andromeda PIA15416, Jupiter PIA22946,
-             Mars PIA00407, Saturn PIA06193. Other modes load them only when needed. --}}
-        @foreach (['photo' => 'milky-way', 'galaxy' => 'galaxy', 'jupiter' => 'jupiter', 'mars' => 'mars', 'saturn' => 'saturn'] as $skyClass => $skyFile)
-            <img class="space-img space-{{ $skyClass }}" alt="" {{ $themeMode === 'space' ? 'src' : 'data-src' }}="{{ versioned_asset('management/assets/img/space-' . $skyFile . '.webp') }}">
-        @endforeach
-        <canvas class="space-stars"></canvas>
-        <span class="space-meteor"></span>
-    </div>
-    <script src="{{ versioned_asset('management/assets/js/space-theme.js') }}"></script>
+    @include('management.layouts.partials.space-sky')
     {{-- Full-screen lock loader (theme switch, notifications) --}}
     {{-- "show" se shuru: page load hone tak loader dikhe, window load par JS isy hata deta hai --}}
     <div id="appLockLoader" class="app-lock-loader show" role="status" aria-live="polite" aria-hidden="false">

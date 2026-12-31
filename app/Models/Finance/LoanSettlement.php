@@ -11,6 +11,9 @@ class LoanSettlement extends Model
     // Open loans maturing within these many days are highlighted in the list
     public const DUE_SOON_DAYS = 7;
 
+    // Decimals kept in settlement (repayment) calculations; ledger postings stay at 2
+    public const DECIMALS = 5;
+
     protected $table = 'loan_settlements';
 
     protected $fillable = [
@@ -18,6 +21,8 @@ class LoanSettlement extends Model
         'loan_request_id',
         'master_bank_id',
         'loan_type_id',
+        'loan_amount_usd',
+        'conversion_rate',
         'loan_amount',
         'disbursement_date',
         'maturity_date',
@@ -33,6 +38,8 @@ class LoanSettlement extends Model
         'disbursement_date' => 'date',
         'maturity_date' => 'date',
         'loan_amount' => 'decimal:2',
+        'loan_amount_usd' => 'decimal:2',
+        'conversion_rate' => 'decimal:4',
         'markup_rate' => 'decimal:4',
         'interest_amount' => 'decimal:2',
         'is_close' => 'boolean',
@@ -128,6 +135,12 @@ class LoanSettlement extends Model
         return null;
     }
 
+    // Loan taken in USD: its balance and interest run in USD
+    public function isUsdLoan(): bool
+    {
+        return (float) $this->loan_amount_usd > 0 && (float) $this->conversion_rate > 0;
+    }
+
     public function getLoanTypeLabelAttribute(): string
     {
         return $this->loanType->name ?? '-';
@@ -154,7 +167,7 @@ class LoanSettlement extends Model
     {
         return round((float) $this->repayments()
             ->when($exceptRepaymentId, fn ($q) => $q->where('id', '!=', $exceptRepaymentId))
-            ->sum('amount'), 2);
+            ->sum('amount'), self::DECIMALS);
     }
 
     /**
@@ -163,8 +176,12 @@ class LoanSettlement extends Model
      * Settlement with includes_interest: first pays all interest due till its date, rest goes to principal.
      * Settlement without it: whole amount goes to principal, accrued interest stays due.
      *
-     * @param  \Illuminate\Support\Collection|null  $repayments  objects with id, payment_date, amount, includes_interest
-     * @return array rows (one per settlement) + final state; 'error' is set when a settlement overpays
+     * USD loan: all of this runs in USD (settlement = its amount_usd), then PKR figures are added, see withPkrFigures().
+     *
+     * @param  \Illuminate\Support\Collection|null  $repayments  objects with id, payment_date, amount, includes_interest,
+     *                                                           and amount_usd, conversion_rate for a USD loan
+     * @return array rows (one per settlement) + final state, in PKR; 'error' is set when a settlement overpays.
+     *               'usd' (on the state and on each row) has the same figures in USD, null for a PKR loan
      */
     public function buildSchedule($repayments = null): array
     {
@@ -173,7 +190,9 @@ class LoanSettlement extends Model
             ->values();
 
         $dailyRate = (float) $this->markup_rate / 100 / 365;
-        $principal = (float) $this->loan_amount;
+        $isUsd = $this->isUsdLoan();
+        $currency = $isUsd ? 'USD ' : '';
+        $principal = (float) ($isUsd ? $this->loan_amount_usd : $this->loan_amount);
         $accrued = 0.0; // interest due, not yet paid
         $cursor = Carbon::parse($this->disbursement_date)->startOfDay();
         $rows = [];
@@ -187,34 +206,36 @@ class LoanSettlement extends Model
                 $cursor = $date;
             }
 
-            $amount = (float) $r->amount;
-            $principalBefore = round($principal, 2);
-            $interestDue = round($accrued, 2);
+            $amount = (float) ($isUsd ? ($r->amount_usd ?? $r->amount / $this->conversion_rate) : $r->amount);
+            $principalBefore = round($principal, self::DECIMALS);
+            $interestDue = round($accrued, self::DECIMALS);
 
             $interestPaid = $r->includes_interest ? min($amount, $interestDue) : 0.0;
             $accrued = max(0, $accrued - $interestPaid);
-            $principalPaid = round($amount - $interestPaid, 2);
+            $principalPaid = round($amount - $interestPaid, self::DECIMALS);
 
             if ($principalPaid > $principalBefore + 0.004 && !$error) {
                 $max = $r->includes_interest ? $principalBefore + $interestDue : $principalBefore;
                 $error = [
                     'repayment' => $r,
-                    'message' => 'Settlement of ' . number_format($amount, 2) . ' on ' . $date->format('d-m-Y')
-                        . ' is more than payable (' . number_format($max, 2) . ').',
+                    'message' => 'Settlement of ' . $currency . number_format($amount, self::DECIMALS) . ' on ' . $date->format('d-m-Y')
+                        . ' is more than payable (' . $currency . number_format($max, self::DECIMALS) . ').',
                 ];
             }
 
-            $principal = max(0, round($principal - $principalPaid, 2));
+            $principal = max(0, round($principal - $principalPaid, self::DECIMALS));
 
             $rows[] = [
                 'repayment' => $r,
                 'days' => $days,
                 'principal_before' => $principalBefore,
                 'interest_due' => $interestDue,
-                'interest_paid' => round($interestPaid, 2),
+                'interest_paid' => round($interestPaid, self::DECIMALS),
                 'principal_paid' => $principalPaid,
                 'principal_after' => $principal,
-                'interest_unpaid_after' => round($accrued, 2),
+                'interest_unpaid_after' => round($accrued, self::DECIMALS),
+                'exchange_diff' => 0.0,
+                'usd' => null,
             ];
         }
 
@@ -224,20 +245,69 @@ class LoanSettlement extends Model
             $end = $cursor->copy();
         }
         $restDays = $end->gt($cursor) ? (int) abs($cursor->diffInDays($end)) : 0;
-        $interestTillEnd = round($accrued + $principal * $dailyRate * $restDays, 2);
+        $interestTillEnd = round($accrued + $principal * $dailyRate * $restDays, self::DECIMALS);
 
-        return [
+        $schedule = [
             'rows' => $rows,
-            'principal_outstanding' => round($principal, 2),
-            'interest_unpaid' => round($accrued, 2),
+            'principal_outstanding' => round($principal, self::DECIMALS),
+            'interest_unpaid' => round($accrued, self::DECIMALS),
             'last_date' => $cursor->format('Y-m-d'),
             'end_date' => $end->format('Y-m-d'),
             'interest_till_end' => $interestTillEnd,
-            'remaining_till_end' => round($principal + $interestTillEnd, 2),
-            'interest_paid_total' => round(collect($rows)->sum('interest_paid'), 2),
-            'principal_paid_total' => round(collect($rows)->sum('principal_paid'), 2),
+            'remaining_till_end' => round($principal + $interestTillEnd, self::DECIMALS),
+            'interest_paid_total' => round(collect($rows)->sum('interest_paid'), self::DECIMALS),
+            'principal_paid_total' => round(collect($rows)->sum('principal_paid'), self::DECIMALS),
+            'exchange_diff_total' => 0.0,
+            'usd' => null,
             'error' => $error,
         ];
+
+        return $isUsd ? $this->withPkrFigures($schedule) : $schedule;
+    }
+
+    /**
+     * PKR figures of a USD schedule. Principal stays at the loan's own rate (as it was booked), interest is at the
+     * rate of its payment, and the rest of the amount paid is the exchange difference: loss positive, gain negative.
+     */
+    private function withPkrFigures(array $usd): array
+    {
+        $loanRate = (float) $this->conversion_rate;
+        $atLoanRate = fn ($value) => round($value * $loanRate, self::DECIMALS);
+        $schedule = $usd;
+
+        foreach ($usd['rows'] as $i => $row) {
+            $amount = round((float) $row['repayment']->amount, self::DECIMALS);
+            $payRate = (float) ($row['repayment']->conversion_rate ?? 0) ?: $loanRate;
+            $before = $atLoanRate($row['principal_before']);
+            $after = $atLoanRate($row['principal_after']);
+            $principalPaid = round($before - $after, self::DECIMALS);
+            // Interest only settlement: the whole amount is interest
+            $interestPaid = $row['principal_paid'] > 0 ? min($amount, round($row['interest_paid'] * $payRate, self::DECIMALS)) : $amount;
+
+            $schedule['rows'][$i] = [
+                'principal_before' => $before,
+                'interest_due' => round($row['interest_due'] * $payRate, self::DECIMALS),
+                'interest_paid' => $interestPaid,
+                'principal_paid' => $principalPaid,
+                'principal_after' => $after,
+                'interest_unpaid_after' => $atLoanRate($row['interest_unpaid_after']),
+                'exchange_diff' => round($amount - $interestPaid - $principalPaid, self::DECIMALS),
+                'usd' => collect($row)->except('repayment', 'days', 'exchange_diff', 'usd')->all(),
+            ] + $row;
+        }
+
+        $rows = collect($schedule['rows']);
+        foreach (['principal_outstanding', 'interest_unpaid', 'interest_till_end'] as $key) {
+            $schedule[$key] = $atLoanRate($usd[$key]);
+        }
+        $schedule['remaining_till_end'] = round($schedule['principal_outstanding'] + $schedule['interest_till_end'], self::DECIMALS);
+        $schedule['interest_paid_total'] = round($rows->sum('interest_paid'), self::DECIMALS);
+        $schedule['principal_paid_total'] = round($rows->sum('principal_paid'), self::DECIMALS);
+        $schedule['exchange_diff_total'] = round($rows->sum('exchange_diff'), self::DECIMALS);
+        $schedule['usd'] = collect($usd)->only('principal_outstanding', 'interest_unpaid', 'interest_till_end',
+            'remaining_till_end', 'interest_paid_total', 'principal_paid_total')->all();
+
+        return $schedule;
     }
 
     // Saves interest / principal split on every settlement of this disbursement

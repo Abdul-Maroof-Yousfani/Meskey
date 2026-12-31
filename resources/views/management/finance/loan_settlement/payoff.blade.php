@@ -1,6 +1,9 @@
 {{-- Payoff calculator: amount to close the loan in full on a chosen date.
      Same rule as settlements: unpaid markup + principal left x rate / 365 x days since the last settlement --}}
 @php
+    // USD loan: all figures in USD
+    $isUsd = $schedule['usd'] !== null;
+    $schedule = array_merge($schedule, $schedule['usd'] ?? []);
     $lastDate = \Carbon\Carbon::parse($schedule['last_date']);
     $today = \Carbon\Carbon::today();
     $defaultDate = $today->lt($lastDate) ? $lastDate : $today;
@@ -14,7 +17,7 @@
                 <tr><td class="text-muted" width="55%">Disbursement</td>
                     <td class="text-right">#{{ $settlement->id }} - {{ $settlement->bank->name ?? '-' }} ({{ $settlement->loan_type_short }})</td></tr>
                 <tr><td class="text-muted">Loan Amount</td>
-                    <td class="text-right">{{ number_format($settlement->loan_amount, 2) }}</td></tr>
+                    <td class="text-right">{{ $isUsd ? 'USD ' . number_format($settlement->loan_amount_usd, 2) : number_format($settlement->loan_amount, 2) }}</td></tr>
                 <tr><td class="text-muted">Markup Rate</td>
                     <td class="text-right">{{ (float) $settlement->markup_rate }}% per year</td></tr>
                 <tr><td class="text-muted">Disbursement / Maturity</td>
@@ -44,7 +47,7 @@
         <div class="col-md-12">
             <div class="card border mb-0">
                 <div class="card-body p-2">
-                    <h6 class="mb-2">Payable to Close the Loan</h6>
+                    <h6 class="mb-2">Payable to Close the Loan{{ $isUsd ? ' (USD)' : '' }}</h6>
                     <table class="table table-sm table-borderless mb-0">
                         <tr><td class="text-muted" width="55%">Principal Left</td>
                             <td class="text-right">{{ number_format($schedule['principal_outstanding'], 2) }}</td></tr>
@@ -56,7 +59,7 @@
                             <td class="text-right"><strong class="pc-total font-medium-3">0.00</strong></td></tr>
                     </table>
                     <small class="text-muted d-block mt-1">
-                        Make one settlement of this amount on this date with "Interest included" checked.
+                        Make one settlement of this amount{{ $isUsd ? ' (USD x conversion rate of that day, in PKR)' : '' }} on this date with "Interest included" checked.
                         Markup grows every day: <span class="pc-per-day">0.00</span> per day on the principal left.
                     </small>
                 </div>

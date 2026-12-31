@@ -185,11 +185,16 @@ class LoanSettlementController extends Controller
         $data = $this->prepareData($request);
 
         // New total payable cannot go below what is already settled
-        $paid = $settlement->paidAmount();
-        if (round($data['loan_amount'] + $data['interest_amount'], 2) < $paid) {
+        // USD loan: compared in USD, as settlements can be at another rate
+        $isUsd = $data['loan_amount_usd'] !== null;
+        $paid = $isUsd ? round((float) $settlement->repayments()->sum('amount_usd'), 2) : $settlement->paidAmount();
+        $payable = $isUsd
+            ? round($data['loan_amount_usd'] + $data['interest_amount'] / $data['conversion_rate'], 2)
+            : round($data['loan_amount'] + $data['interest_amount'], 2);
+        if ($payable < $paid) {
             return response()->json([
                 'success' => false,
-                'errors' => ['loan_amount' => ['Total payable cannot be less than the amount already settled (' . number_format($paid, 2) . ').']],
+                'errors' => ['loan_amount' => ['Total payable cannot be less than the amount already settled (' . ($isUsd ? 'USD ' : '') . number_format($paid, 2) . ').']],
             ], 422);
         }
 

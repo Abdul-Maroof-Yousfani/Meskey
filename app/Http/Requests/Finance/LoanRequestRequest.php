@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Finance;
 
+use App\Http\Requests\Finance\Concerns\CalculatesUsdLoanAmount;
 use App\Models\Finance\BankLoanLimit;
 use App\Models\Finance\LoanRequest;
 use App\Models\Finance\LoanType;
@@ -10,6 +11,8 @@ use Illuminate\Validation\Rule;
 
 class LoanRequestRequest extends FormRequest
 {
+    use CalculatesUsdLoanAmount;
+
     public function authorize(): bool
     {
         return true;
@@ -28,7 +31,7 @@ class LoanRequestRequest extends FormRequest
                 LoanType::existsForBank($this->input('company_id'), $this->input('master_bank_id'),
                     LoanRequest::find($this->route('loan_request'))),
             ],
-            'loan_amount' => ['required', 'numeric', 'gt:0', 'max:9999999999999999'],
+            ...$this->loanAmountRules(),
             'loan_date' => ['required', 'date'],
             'remarks' => ['nullable', 'string', 'max:2000'],
         ];
@@ -92,7 +95,7 @@ class LoanRequestRequest extends FormRequest
             'master_bank_id.exists' => 'Selected bank is not valid.',
             'loan_type_id.required' => 'Please select a loan type.',
             'loan_type_id.exists' => 'Selected loan type does not belong to the selected bank.',
-            'loan_amount.gt' => 'Loan amount must be greater than zero.',
+            ...$this->loanAmountMessages(),
         ];
     }
 }

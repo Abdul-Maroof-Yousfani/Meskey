@@ -16,6 +16,7 @@
                             data-loan-type-label="{{ $lr->loan_type_label }}"
                             data-bank-name="{{ $lr->bank->name ?? '-' }}"
                             data-amount="{{ $lr->loan_amount }}"
+                            data-conversion-rate="{{ $lr->conversion_rate }}"
                             data-disbursed="{{ (float) $lr->disbursed_before }}"
                             data-loan-date="{{ $lr->loan_date->format('Y-m-d') }}"
                             data-loan-date-text="{{ $lr->loan_date->format('d-m-Y') }}"
@@ -70,9 +71,25 @@
             </div>
         </div>
 
+        {{-- Only for USD loan types --}}
+        <div class="col-md-12 ls-usd-box" style="display: none;">
+            <div class="form-group">
+                <label>Loan Amount In USD:<span class="text-danger">*</span></label>
+                <input type="number" name="loan_amount_usd" class="form-control ls-usd" step="0.01" min="0"
+                    placeholder="Loan Amount In USD" value="{{ $s->loan_amount_usd ?? '' }}" />
+            </div>
+        </div>
+        <div class="col-md-12 ls-usd-box" style="display: none;">
+            <div class="form-group">
+                <label>Conversion Rate In PKR:<span class="text-danger">*</span></label>
+                <input type="number" name="conversion_rate" class="form-control ls-conversion" step="0.0001" min="0"
+                    placeholder="Conversion Rate In PKR" value="{{ $s->conversion_rate ?? '' }}" />
+            </div>
+        </div>
+
         <div class="col-md-12">
             <div class="form-group">
-                <label>Loan Amount:<span class="text-danger">*</span></label>
+                <label>Loan Amount<span class="ls-usd-box" style="display: none;"> In PKR</span>:<span class="text-danger">*</span></label>
                 <input type="number" name="loan_amount" class="form-control ls-amount" step="0.01" min="0"
                     placeholder="Loan Amount" value="{{ $s->loan_amount ?? '' }}" />
             </div>
@@ -147,6 +164,35 @@
             maximumFractionDigits: d
         });
 
+        const $amount = $wrap.find('.ls-amount');
+        const isUsdType = () => $type.find('option:selected').attr('data-currency') === 'USD';
+        let isUsd = isUsdType();
+
+        // USD loan type: Loan Amount = USD amount * conversion rate
+        function calculateAmount() {
+            const total = (parseFloat($wrap.find('.ls-usd').val()) || 0) * (parseFloat($wrap.find('.ls-conversion').val()) || 0);
+            $amount.val(total > 0 ? total.toFixed(2) : '').trigger('change');
+        }
+
+        function showUsdFields() {
+            $wrap.find('.ls-usd-box').toggle(isUsd);
+            $amount.prop('readonly', isUsd);
+        }
+
+        $type.on('change', function() {
+            if (isUsd === isUsdType()) return;
+
+            isUsd = !isUsd;
+            showUsdFields();
+            if (isUsd) {
+                calculateAmount();
+            } else {
+                $amount.val('').trigger('change');
+            }
+        });
+        $wrap.on('input change', '.ls-usd, .ls-conversion', calculateAmount);
+        showUsdFields();
+
         function showRequestDetails(fill) {
             const $opt = $request.find('option:selected');
             if (!$request.val()) {
@@ -170,11 +216,27 @@
                 if ($type.find('option[value="' + typeId + '"]').length) {
                     $type.val(typeId).trigger('change');
                 }
-                $wrap.find('.ls-amount').val(requestRemaining().toFixed(2));
+                if (isUsd) {
+                    const conversion = parseFloat($opt.data('conversion-rate')) || 0;
+                    $wrap.find('.ls-conversion').val(conversion || '');
+                    $wrap.find('.ls-usd').val(remainingInUsd(conversion));
+                    calculateAmount();
+                } else {
+                    $amount.val(requestRemaining().toFixed(2));
+                }
                 $wrap.find('.ls-disbursement').val($opt.data('loan-date')).trigger('change');
                 calculate();
             }
             updateRequestBalance();
+        }
+
+        // Remaining PKR in USD, rounded down when needed so that it never goes over the remaining amount
+        function remainingInUsd(conversion) {
+            const remaining = requestRemaining();
+            if (!conversion || remaining <= 0) return '';
+            const usd = Math.round(remaining / conversion * 100) / 100;
+            const isOver = Math.round(usd * conversion * 100) > Math.round(remaining * 100);
+            return (isOver ? usd - 0.01 : usd).toFixed(2);
         }
 
         function requestRemaining() {

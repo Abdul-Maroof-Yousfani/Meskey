@@ -17,6 +17,9 @@ use Illuminate\Validation\ValidationException;
  *   Settlement         Dr Liability account           / Cr Bank account (asset)            principal part
  *                      Dr Markup account of loan type / Cr Bank account (asset)            interest part
  *
+ *   USD loan           Principal is cleared at the loan's own rate. Paid at another rate, the difference goes to
+ *                      Exchange Gain/Loss: loss Dr Exchange / Cr Bank, gain Dr Liability / Cr Exchange
+ *
  * Rows of one document carry action = "<document>:<id>", so re-posting removes the old rows first.
  */
 class LoanLedgerService
@@ -24,6 +27,9 @@ class LoanLedgerService
     // Voucher type ids (transaction_voucher_types)
     const RV_VOUCHER_TYPE = 4;
     const PV_VOUCHER_TYPE = 1; // same id Payment Voucher posts with
+
+    // accounts.table_name marker, shared with the Export and Forward Booking ledgers
+    private const EXCHANGE_ACCOUNT = 'export_exchange_gain_loss';
 
     /**
      * Loan amount received in the bank against a disbursement.
@@ -67,13 +73,32 @@ class LoanLedgerService
         ];
         $ref = ' - Disbursement #' . $disbursement->id . ' (' . $repayment->voucher_no . ')';
 
-        $principal = round((float) $repayment->principal_amount, 2);
-        if ($principal > 0) {
-            $this->postPair($principal, $this->liabilityAccountId($disbursement), $bankAccountId,
+        // Split is kept to 5 decimals, ledger to 2: the parts are rounded so they still add up to the amount paid
+        $paid = round((float) $repayment->amount, 2);
+        $interest = round((float) $repayment->interest_amount, 2);
+        if ($disbursement->isUsdLoan()) {
+            $principal = round((float) $repayment->principal_amount, 2);
+            $exchange = round($paid - $interest - $principal, 2);
+        } else {
+            $principal = round($paid - $interest, 2);
+            $exchange = 0.0;
+        }
+
+        // Gain: this part of the principal is cleared without paying it from the bank
+        $principalFromBank = round($principal + min(0, $exchange), 2);
+        if ($principalFromBank > 0) {
+            $this->postPair($principalFromBank, $this->liabilityAccountId($disbursement), $bankAccountId,
                 self::PV_VOUCHER_TYPE, $repayment->voucher_no, 'Loan principal paid to ' . $bankName . $ref, $common);
         }
 
-        $interest = round((float) $repayment->interest_amount, 2);
+        if ($exchange > 0) {
+            $this->postPair($exchange, $this->exchangeAccountId(), $bankAccountId,
+                self::PV_VOUCHER_TYPE, $repayment->voucher_no, 'Exchange loss on loan paid to ' . $bankName . $ref, $common);
+        } elseif ($exchange < 0) {
+            $this->postPair(-$exchange, $this->liabilityAccountId($disbursement), $this->exchangeAccountId(),
+                self::PV_VOUCHER_TYPE, $repayment->voucher_no, 'Exchange gain on loan paid to ' . $bankName . $ref, $common);
+        }
+
         if ($interest > 0) {
             $this->postPair($interest, $this->markupAccountId($disbursement), $bankAccountId,
                 self::PV_VOUCHER_TYPE, $repayment->voucher_no, 'Loan markup paid to ' . $bankName . $ref, $common);
@@ -87,6 +112,9 @@ class LoanLedgerService
     public function ensureAccounts(LoanSettlement $disbursement, bool $withMarkup): void
     {
         $this->liabilityAccountId($disbursement);
+        if ($disbursement->isUsdLoan()) {
+            $this->exchangeAccountId();
+        }
 
         if ($withMarkup || $disbursement->repayments()->where('includes_interest', true)->exists()) {
             $this->markupAccountId($disbursement);
@@ -107,6 +135,16 @@ class LoanLedgerService
     public function markupAccountId(LoanSettlement $disbursement): int
     {
         return $this->loanTypeAccountId($disbursement, 'markupAccountFor', 'Markup');
+    }
+
+    private function exchangeAccountId(): int
+    {
+        $id = Account::where('table_name', self::EXCHANGE_ACCOUNT)->value('id');
+        if (!$id) {
+            throw ValidationException::withMessages(['ledger' => 'Ledger account "Exchange Gain/Loss" not found. Please run the forward booking ledger migration.']);
+        }
+
+        return (int) $id;
     }
 
     // Account set on the loan type for the bank of the disbursement

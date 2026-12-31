@@ -22,6 +22,13 @@
 
     <div class="col-md-12">
         <div class="form-group">
+            <label>Loan Currency:</label>
+            <input type="text" class="form-control" value="{{ $loanType->currency ?: 'PKR' }}" disabled>
+        </div>
+    </div>
+
+    <div class="col-md-12">
+        <div class="form-group">
             <label>Loan Closes On:</label>
             <input type="text" class="form-control" value="{{ $loanType->closes_on_label }}" disabled>
         </div>
