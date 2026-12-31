@@ -20,6 +20,7 @@ class LoanRepayment extends Model
         'includes_interest',
         'interest_amount',
         'principal_amount',
+        'payment_voucher_id',
         'created_by',
     ];
 
@@ -49,7 +50,34 @@ class LoanRepayment extends Model
         return $this->belongsTo(\App\Models\Export\Bank::class, 'bank_account_id');
     }
 
-    // Voucher no used for this settlement's ledger rows
+    // PV of this settlement (soft deleted or rejected PV = no PV, a new one can be made)
+    public function paymentVoucher()
+    {
+        return $this->belongsTo(\App\Models\PaymentVoucher::class, 'payment_voucher_id')
+            ->where(fn ($q) => $q->where('am_approval_status', '!=', 'rejected')->orWhereNull('am_approval_status'));
+    }
+
+    // Last PV, when it was rejected and no new one is made yet
+    public function rejectedPaymentVoucher()
+    {
+        return $this->belongsTo(\App\Models\PaymentVoucher::class, 'payment_voucher_id')
+            ->where('am_approval_status', 'rejected');
+    }
+
+    // Settlements saved before PVs have none, they were posted when saved
+    public function isPosted(): bool
+    {
+        return !$this->payment_voucher_id || $this->paymentVoucher?->am_approval_status === 'approved';
+    }
+
+    // Posted, or its approval has started: no longer changed
+    public function isLocked(): bool
+    {
+        return $this->isPosted()
+            || ($this->paymentVoucher && !in_array($this->paymentVoucher->am_approval_status ?: 'pending', ['pending', 'reverted']));
+    }
+
+    // Settlement no, also the ledger voucher no of settlements saved before PVs
     public function getVoucherNoAttribute(): string
     {
         return 'LST-' . str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);

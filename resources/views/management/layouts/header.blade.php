@@ -312,39 +312,67 @@
                         @endif
 
 
-                        {{-- Full screen button for mobile / tablet --}}
-                        <li class="nav-item d-flex d-lg-none align-items-center mr-2 mobile-fullscreen-item">
-                            <a class="nav-link apptogglefullscreen header-icon-btn" href="javascript:;"
-                                title="Full screen" aria-label="Full screen"><i class="ft-maximize"></i></a>
-                            <script>
-                                // Hide inline (no flash) when fullscreen is unsupported, e.g. iPhone Safari
-                                (function (li) {
-                                    if (li && !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
-                                        li.style.setProperty('display', 'none', 'important');
-                                    }
-                                })(document.currentScript && document.currentScript.parentNode);
-                            </script>
-                        </li>
-
-                        {{-- Sticky notes: public/management/assets/js/sticky-notes.js --}}
-                        {{-- hdr-tip: styled tooltip from data-tip (mobile-ui.css) --}}
-                        <li class="nav-item d-flex align-items-center mr-2 hdr-tip" data-tip="Sticky notes">
-                            <a class="nav-link header-icon-btn sn-open-btn" href="javascript:;" id="stickyNotesBtn"
-                                aria-label="Sticky notes"
-                                data-url="{{ url('sticky-notes') }}"><i class="ft-file-text"></i></a>
-                        </li>
-                        {{-- Theme modes: public/management/assets/js/space-theme.js --}}
-                        <li class="nav-item d-flex align-items-center mr-2 hdr-tip" data-tip="{{ $nextThemeText }}">
-                            <button type="button" class="theme-toggle-btn" id="themeModeBtn"
-                                data-next="{{ $nextThemeMode }}" aria-label="{{ $nextThemeText }}">
-                                <i class="ft-sun tm-icon tm-light"></i>
-                                <i class="ft-moon tm-icon tm-dark"></i>
-                                <svg class="tm-icon tm-space" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-                                    <circle cx="12" cy="12" r="5.5" />
-                                    <path d="M7 14.4c-3 2-4.8 3.8-4.2 4.8 1 1.6 6-.4 11.200-3.700s8.500-7.100 7.500-8.700c-.6-1-3-.5-6 .8" />
-                                </svg>
+                        {{-- Mobile: these three sit in a 3-dots menu. Tablet / desktop: plain header buttons
+                             (.hdr-more and .hdr-more-list are display: contents there, mobile-ui.css) --}}
+                        <li class="nav-item hdr-more" id="hdrMore">
+                            <button type="button" class="header-icon-btn hdr-more-btn" id="hdrMoreBtn"
+                                aria-label="More options" aria-expanded="false" aria-controls="hdrMoreList">
+                                <i class="ft-more-vertical"></i>
                             </button>
+                            <ul class="hdr-more-list" id="hdrMoreList">
+                                {{-- Full screen button for mobile / tablet --}}
+                                <li class="nav-item d-flex d-lg-none align-items-center mr-2 mobile-fullscreen-item">
+                                    <a class="nav-link apptogglefullscreen header-icon-btn" href="javascript:;"
+                                        title="Full screen" aria-label="Full screen"><i class="ft-maximize"></i><span class="hdr-more-text">Full screen</span></a>
+                                    <script>
+                                        // Hide inline (no flash) when fullscreen is unsupported, e.g. iPhone Safari
+                                        (function (li) {
+                                            if (li && !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
+                                                li.style.setProperty('display', 'none', 'important');
+                                            }
+                                        })(document.currentScript && document.currentScript.parentNode);
+                                    </script>
+                                </li>
+
+                                {{-- Sticky notes: public/management/assets/js/sticky-notes.js --}}
+                                {{-- hdr-tip: styled tooltip from data-tip (mobile-ui.css) --}}
+                                <li class="nav-item d-flex align-items-center mr-2 hdr-tip" data-tip="Sticky notes">
+                                    <a class="nav-link header-icon-btn sn-open-btn" href="javascript:;" id="stickyNotesBtn"
+                                        aria-label="Sticky notes"
+                                        data-url="{{ url('sticky-notes') }}"><i class="ft-file-text"></i><span class="hdr-more-text">Sticky notes</span></a>
+                                </li>
+                                {{-- Theme modes: public/management/assets/js/space-theme.js --}}
+                                <li class="nav-item d-flex align-items-center mr-2 hdr-tip" data-tip="{{ $nextThemeText }}">
+                                    <button type="button" class="theme-toggle-btn" id="themeModeBtn"
+                                        data-next="{{ $nextThemeMode }}" aria-label="{{ $nextThemeText }}">
+                                        <i class="ft-sun tm-icon tm-light"></i>
+                                        <i class="ft-moon tm-icon tm-dark"></i>
+                                        <svg class="tm-icon tm-space" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                            stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                                            <circle cx="12" cy="12" r="5.5" />
+                                            <path d="M7 14.4c-3 2-4.8 3.8-4.2 4.8 1 1.6 6-.4 11.200-3.700s8.500-7.100 7.500-8.700c-.6-1-3-.5-6 .8" />
+                                        </svg>
+                                        <span class="hdr-more-text">{{ $nextThemeText }}</span>
+                                    </button>
+                                </li>
+                            </ul>
+                            <script>
+                                (function () {
+                                    var box = document.getElementById('hdrMore'), btn = document.getElementById('hdrMoreBtn');
+                                    function toggle(open) {
+                                        box.classList.toggle('is-open', open);
+                                        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                                    }
+                                    // Capture: some header buttons stop the click. Any click closes the menu, also on its own items
+                                    document.addEventListener('click', function (e) {
+                                        toggle(btn.contains(e.target) && !box.classList.contains('is-open'));
+                                    }, true);
+                                    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') toggle(false); });
+                                    window.addEventListener('scroll', function () {
+                                        if (box.classList.contains('is-open')) toggle(false);
+                                    }, { passive: true });
+                                })();
+                            </script>
                         </li>
 
                         @if (getCurrentCompany())

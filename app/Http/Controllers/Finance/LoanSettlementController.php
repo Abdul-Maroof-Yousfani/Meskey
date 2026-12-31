@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Finance;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Finance\LoanSettlementRequest;
+use App\Models\Finance\BankLoanLimit;
 use App\Models\Finance\LoanRequest;
 use App\Models\Finance\LoanSettlement;
 use App\Models\Finance\LoanType;
@@ -24,7 +25,7 @@ class LoanSettlementController extends Controller
     public function getList(Request $request)
     {
         // repayments: for the Status column (Open / Pending SBP Docs / Closed)
-        $settlements = LoanSettlement::with('bank', 'loanType', 'loanRequest', 'receiptVoucher', 'repayments')
+        $settlements = LoanSettlement::with('bank', 'loanType', 'loanRequest', 'receiptVoucher', 'rejectedReceiptVoucher', 'repayments')
             ->where('company_id', $request->company_id)
             ->when($request->filled('search'), function ($q) use ($request) {
                 $searchTerm = '%' . $request->search . '%';
@@ -64,19 +65,29 @@ class LoanSettlementController extends Controller
 
     public function show(Request $request, $id)
     {
-        $settlement = LoanSettlement::with('bank', 'loanType', 'loanRequest.bank', 'receiptVoucher')
+        $settlement = LoanSettlement::with('bank', 'loanType', 'loanRequest.bank', 'receiptVoucher', 'rejectedReceiptVoucher')
             ->where('company_id', $request->company_id)
             ->findOrFail($id);
 
         // "Received in": only this loan bank's accounts (Master > Bank Accounts)
         $bankAccounts = $settlement->receiptVoucher ? collect() : $this->loanBankAccounts($settlement->master_bank_id)->get();
 
-        return view('management.finance.loan_settlement.show', compact('settlement', 'bankAccounts'));
+        // Who rejected the last RV, and why
+        $rejectedRv = $settlement->rejectedReceiptVoucher;
+        $rejection = $rejectedRv?->approvalLogs()
+            ->with('user')
+            ->where('module_id', $rejectedRv->getApprovalModule()?->id)
+            ->where('action', 'rejected')
+            ->latest('id')
+            ->first();
+
+        return view('management.finance.loan_settlement.show', compact('settlement', 'bankAccounts', 'rejectedRv', 'rejection'));
     }
 
     /**
      * Direct RV for the loan received:
      * Debit selected bank account, Credit the liability account of the loan type.
+     * The ledger is posted when the RV is approved, not here.
      */
     public function createReceiptVoucher(Request $request, $id)
     {
@@ -103,8 +114,7 @@ class LoanSettlementController extends Controller
                     throw new \RuntimeException('Selected bank account does not belong to ' . $settlement->bank->name . '.');
                 }
 
-                $ledger = app(LoanLedgerService::class);
-                $loanAccountId = $ledger->liabilityAccountId($settlement);
+                $loanAccountId = app(LoanLedgerService::class)->liabilityAccountId($settlement);
                 $bankAccountId = (int) $bankAccount->account_id;
                 $amount = (float) $settlement->loan_amount;
                 $date = $settlement->disbursement_date;
@@ -136,8 +146,6 @@ class LoanSettlementController extends Controller
                     'account_id' => $loanAccountId,
                 ]);
 
-                $ledger->postDisbursementReceipt($settlement, $rv, $loanAccountId, $bankAccountId, $desc);
-
                 $settlement->update(['receipt_voucher_id' => $rv->id]);
 
                 return $rv;
@@ -146,7 +154,7 @@ class LoanSettlementController extends Controller
             return response()->json(['success' => false, 'errors' => ['receipt_voucher' => [$e->getMessage()]]], 422);
         }
 
-        return response()->json(['success' => 'Receipt voucher ' . $rv->unique_no . ' created successfully.', 'data' => $rv], 201);
+        return response()->json(['success' => 'Receipt voucher ' . $rv->unique_no . ' created successfully. Ledger will be posted when it is approved.', 'data' => $rv], 201);
     }
 
     // Payoff calculator: amount to close an open loan on a chosen date
@@ -252,11 +260,15 @@ class LoanSettlementController extends Controller
         return $data;
     }
 
+    // Active banks that have a loan limit, plus the saved one on edit
     private function activeBanks($companyId, $includeId = null)
     {
         return MasterBank::where('company_id', $companyId)
-            ->where(function ($q) use ($includeId) {
-                $q->where('status', 'active');
+            ->where(function ($q) use ($companyId, $includeId) {
+                $q->where(function ($aq) use ($companyId) {
+                    $aq->where('status', 'active')
+                        ->whereIn('id', BankLoanLimit::where('company_id', $companyId)->pluck('master_bank_id'));
+                });
                 if ($includeId) {
                     $q->orWhere('id', $includeId);
                 }

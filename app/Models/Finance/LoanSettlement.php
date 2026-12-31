@@ -60,10 +60,18 @@ class LoanSettlement extends Model
         return $this->belongsTo(\App\Models\User::class, 'created_by');
     }
 
-    // RV for the loan amount received (soft deleted RV = no RV)
+    // RV for the loan amount received (soft deleted or rejected RV = no RV, a new one can be made)
     public function receiptVoucher()
     {
-        return $this->belongsTo(\App\Models\ReceiptVoucher::class, 'receipt_voucher_id');
+        return $this->belongsTo(\App\Models\ReceiptVoucher::class, 'receipt_voucher_id')
+            ->where(fn ($q) => $q->where('am_approval_status', '!=', 'rejected')->orWhereNull('am_approval_status'));
+    }
+
+    // Last RV, when it was rejected and no new one is made yet
+    public function rejectedReceiptVoucher()
+    {
+        return $this->belongsTo(\App\Models\ReceiptVoucher::class, 'receipt_voucher_id')
+            ->where('am_approval_status', 'rejected');
     }
 
     public function hasReceiptVoucher(): bool
@@ -91,6 +99,7 @@ class LoanSettlement extends Model
     /**
      * Loan status for lists, using the loan type's "Loan Closes On":
      *   not fully paid                         -> Open
+     *   paid, a settlement PV is not approved  -> PV Pending (still open)
      *   paid, type closes after settlement     -> Closed
      *   paid, type needs SBP docs, not closed  -> Pending SBP Docs
      *   paid, type needs SBP docs, closed      -> Closed
@@ -105,6 +114,9 @@ class LoanSettlement extends Model
 
         if (!$paid) {
             return ['key' => 'open', 'label' => 'Open', 'badge' => 'warning'];
+        }
+        if ($this->hasUnpostedRepayments()) {
+            return ['key' => 'open', 'label' => 'PV Pending', 'badge' => 'warning'];
         }
         if ($this->loanType && $this->loanType->requiresSbpDocumentation() && !$this->isClosed()) {
             return ['key' => 'pending_sbp', 'label' => 'Pending SBP Docs', 'badge' => 'info'];
@@ -329,7 +341,36 @@ class LoanSettlement extends Model
     public function isFullySettled(): bool
     {
         $s = $this->buildSchedule();
-        return $s['principal_outstanding'] <= 0.004 && $s['interest_till_end'] <= 0.004;
+        return $s['principal_outstanding'] <= 0.004 && $s['interest_till_end'] <= 0.004 && !$this->hasUnpostedRepayments();
+    }
+
+    // Settlements whose PV is pending, rejected or deleted
+    public function hasUnpostedRepayments(): bool
+    {
+        return $this->repayments()->whereNotNull('payment_voucher_id')
+            ->whereDoesntHave('paymentVoucher', fn ($q) => $q->where('am_approval_status', 'approved'))
+            ->exists();
+    }
+
+    /**
+     * Error when the given settlements would change the interest / principal split of a locked one
+     * (its PV is approved or in approval), e.g. a new settlement dated before it. Null when they do not.
+     */
+    public function lockedSplitError($repayments): ?string
+    {
+        $after = collect($this->buildSchedule($repayments)['rows'])->keyBy(fn ($row) => (int) $row['repayment']->id);
+
+        foreach ($this->buildSchedule($this->repayments()->with('paymentVoucher')->get())['rows'] as $row) {
+            $locked = $row['repayment'];
+            $new = $after->get($locked->id);
+            if ($new && $locked->isLocked()
+                && ($new['interest_paid'] !== $row['interest_paid'] || $new['principal_paid'] !== $row['principal_paid'])) {
+                return 'This changes the interest / principal of the ' . $locked->payment_date->format('d-m-Y') . ' settlement, whose voucher '
+                    . ($locked->paymentVoucher->unique_no ?? $locked->voucher_no) . ' is already approved or in approval.';
+            }
+        }
+
+        return null;
     }
 
     /**

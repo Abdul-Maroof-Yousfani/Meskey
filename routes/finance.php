@@ -62,6 +62,7 @@ Route::post('get-loan-disbursement', [\App\Http\Controllers\Finance\LoanSettleme
 
 // Loan settlement payments (menu: Loan > Settlement)
 Route::post('loan-repayment/preview', [\App\Http\Controllers\Finance\LoanRepaymentController::class, 'preview'])->name('loan-repayment.preview');
+Route::post('loan-repayment/{id}/payment-voucher', [\App\Http\Controllers\Finance\LoanRepaymentController::class, 'createPaymentVoucher'])->name('loan-repayment.payment-voucher');
 Route::resource('loan-repayment', \App\Http\Controllers\Finance\LoanRepaymentController::class);
 Route::post('get-loan-repayment', [\App\Http\Controllers\Finance\LoanRepaymentController::class, 'getList'])->name('get.loan-repayment');
 

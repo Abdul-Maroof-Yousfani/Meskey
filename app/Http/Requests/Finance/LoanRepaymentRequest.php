@@ -39,7 +39,7 @@ class LoanRepaymentRequest extends FormRequest
             ],
             'bank_account_id' => ['required', 'integer'],
             'payment_date' => ['required', 'date'],
-            'amount' => ['required', 'numeric', 'decimal:0,5', 'gt:0', 'max:9999999999999999'],
+            'amount' => ['required', 'numeric', 'decimal:0,5', 'min:0.01', 'max:9999999999999'],
             'conversion_rate' => [$this->isUsd ? 'required' : 'nullable', 'numeric', 'decimal:0,4', 'gt:0', 'max:99999999'],
             'amount_usd' => ['nullable', 'numeric'],
             'includes_interest' => ['boolean'],
@@ -61,6 +61,12 @@ class LoanRepaymentRequest extends FormRequest
                 return;
             }
 
+            // Until then the loan is not in the ledger, so there is no liability to pay off
+            if ($disbursement->receiptVoucher->am_approval_status !== 'approved') {
+                $validator->errors()->add('loan_settlement_id', 'Receipt voucher ' . $disbursement->receiptVoucher->unique_no . ' of this disbursement is not approved yet.');
+                return;
+            }
+
             // Paid from an account of the same bank the loan is taken from
             $validAccount = $disbursement->bank->activeBankAccounts()->whereKey($this->input('bank_account_id'))->exists();
             if (!$validAccount) {
@@ -79,9 +85,10 @@ class LoanRepaymentRequest extends FormRequest
                 return;
             }
 
-            $schedule = $disbursement->buildSchedule($this->scheduleWithThis($disbursement));
-            if ($schedule['error']) {
-                $validator->errors()->add('amount', $schedule['error']['message']);
+            $settlements = $this->scheduleWithThis($disbursement);
+            $error = $disbursement->buildSchedule($settlements)['error']['message'] ?? $disbursement->lockedSplitError($settlements);
+            if ($error) {
+                $validator->errors()->add('amount', $error);
             }
         });
     }
@@ -112,7 +119,7 @@ class LoanRepaymentRequest extends FormRequest
             'bank_account_id.required' => 'Please select the bank account the payment is made from.',
             'conversion_rate.required' => 'Please enter the conversion rate.',
             'conversion_rate.gt' => 'Conversion rate must be greater than zero.',
-            'amount.gt' => 'Amount must be greater than zero.',
+            'amount.min' => 'Amount must be at least 0.01.',
         ];
     }
 }

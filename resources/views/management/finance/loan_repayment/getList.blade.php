@@ -10,6 +10,7 @@
             <th class="text-right">Interest</th>
             <th class="text-right">Principal</th>
             <th class="text-right">Principal Left</th>
+            <th>Payment Voucher</th>
             <th>Action</th>
         </tr>
     </thead>
@@ -41,25 +42,48 @@
                     <td class="text-right">{{ number_format($s['principal_after'], 5) }}
                         @if ($usd)<small class="text-muted d-block">USD {{ number_format($usd['principal_after'], 5) }}</small>@endif
                     </td>
+                    <td>
+                        @if ($row->paymentVoucher)
+                            @php $pvStatus = $row->paymentVoucher->am_approval_status ?: 'pending'; @endphp
+                            {{ $row->paymentVoucher->unique_no }}
+                            <span class="badge badge-{{ $pvStatus === 'approved' ? 'success' : ($pvStatus === 'reverted' ? 'secondary' : 'warning') }} d-table">{{ ucfirst($pvStatus) }}</span>
+                        @elseif ($row->rejectedPaymentVoucher)
+                            {{ $row->rejectedPaymentVoucher->unique_no }}
+                            <span class="badge badge-danger d-table">PV Rejected</span>
+                        @elseif ($row->isPosted())
+                            {{ $row->voucher_no }}
+                            <span class="badge badge-success d-table">Posted</span>
+                        @else
+                            <span class="badge badge-secondary">No PV</span>
+                        @endif
+                    </td>
                     <td class="text-nowrap">
                         <a onclick="openModal(this,'{{ route('loan-repayment.show', $row->id) }}','Show Settlement')"
                             class="info p-1 text-center position-relative" style="cursor: pointer;">
                             <i class="ft-eye font-medium-3"></i>
                         </a>
-                        <a onclick="openModal(this,'{{ route('loan-repayment.edit', $row->id) }}','Edit Settlement')"
-                            class="info p-1 text-center position-relative" style="cursor: pointer;">
-                            <i class="ft-edit font-medium-3"></i>
-                        </a>
-                        <a onclick="deletemodal('{{ route('loan-repayment.destroy', $row->id) }}','{{ route('get.loan-repayment') }}')"
-                            class="danger p-1 text-center position-relative" style="cursor: pointer;">
-                            <i class="ft-x font-medium-3"></i>
-                        </a>
+                        @if (!$row->paymentVoucher && !$row->isPosted())
+                            <a onclick="openModal(this,'{{ route('loan-repayment.show', $row->id) }}','Create Payment Voucher')"
+                                class="success p-1 text-center position-relative" style="cursor: pointer;" title="Create Payment Voucher">
+                                <i class="ft-file-plus font-medium-3"></i>
+                            </a>
+                        @endif
+                        @if (!$row->isLocked())
+                            <a onclick="openModal(this,'{{ route('loan-repayment.edit', $row->id) }}','Edit Settlement')"
+                                class="info p-1 text-center position-relative" style="cursor: pointer;">
+                                <i class="ft-edit font-medium-3"></i>
+                            </a>
+                            <a onclick="deletemodal('{{ route('loan-repayment.destroy', $row->id) }}','{{ route('get.loan-repayment') }}')"
+                                class="danger p-1 text-center position-relative" style="cursor: pointer;">
+                                <i class="ft-x font-medium-3"></i>
+                            </a>
+                        @endif
                     </td>
                 </tr>
             @endforeach
         @else
             <tr class="ant-table-placeholder">
-                <td colspan="10" class="ant-table-cell text-center">
+                <td colspan="11" class="ant-table-cell text-center">
                     <div class="my-5">
                         <svg width="64" height="41" viewBox="0 0 64 41" xmlns="http://www.w3.org/2000/svg">
                             <g transform="translate(0 1)" fill="none" fill-rule="evenodd">

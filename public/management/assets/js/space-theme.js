@@ -61,6 +61,8 @@
         btn.setAttribute('data-next', NEXT[mode]);
         btn.setAttribute('aria-label', text);
         btn.parentNode.setAttribute('data-tip', text);
+        var label = btn.querySelector('.hdr-more-text'); // mobile 3-dots menu
+        if (label) label.textContent = text;
     }
 
     // What comes in for each mode; looks and motion are in space-theme.css (.ts-*)

@@ -591,7 +591,13 @@ class ReceiptVoucherController extends Controller
             $unique_no = $receiptVoucher->unique_no;
             $company_id = $request->company_id; // Assuming from request, as in create
 
-            foreach ($items as $item) {
+            // Loan disbursement RV: posted on approval only
+            $loan = $receiptVoucher->loanDisbursement()->first();
+            if ($loan) {
+                app(\App\Services\Finance\LoanLedgerService::class)->reverseDisbursementReceipt($loan);
+            }
+
+            foreach ($loan ? [] : $items as $item) {
                 $net_amount = $item['net_amount'];
                 $item_account_id = $item['account_id'];
                 $main_account_id = $payload['account_id'];

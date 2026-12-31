@@ -103,11 +103,15 @@ class LoanRequestController extends Controller
         return response()->json(['success' => 'Loan request deleted successfully.'], 200);
     }
 
+    // Active banks that have a loan limit (a request without one is refused), plus the saved one on edit
     private function activeBanks($companyId, $includeId = null)
     {
         return MasterBank::where('company_id', $companyId)
-            ->where(function ($q) use ($includeId) {
-                $q->where('status', 'active');
+            ->where(function ($q) use ($companyId, $includeId) {
+                $q->where(function ($aq) use ($companyId) {
+                    $aq->where('status', 'active')
+                        ->whereIn('id', BankLoanLimit::where('company_id', $companyId)->pluck('master_bank_id'));
+                });
                 if ($includeId) {
                     $q->orWhere('id', $includeId);
                 }

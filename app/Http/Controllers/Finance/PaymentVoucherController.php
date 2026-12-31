@@ -353,6 +353,27 @@ class PaymentVoucherController extends Controller
             'description.*' => 'nullable|string',
         ]);
 
+        // Loan settlement PV: accounts, amounts and date come from the settlement, only cheque / reference details change here
+        if ($payment_voucher->module_type === PaymentVoucher::LOAN_SETTLEMENT) {
+            $lineKey = fn ($accountId, $amount, $net) => $accountId . '|' . number_format((float) $amount, 2, '.', '') . '|' . number_format((float) $net, 2, '.', '');
+            $saved = $payment_voucher->paymentVoucherData()->get()->map(fn ($l) => $lineKey($l->account_id, $l->amount, $l->net_amount))->sort()->values()->all();
+            $sent = collect($request->input('account', []))->map(fn ($accountId, $i) => $lineKey($accountId, $request->amount[$i] ?? 0,
+                $request->net_amount[$i] ?? ((float) ($request->amount[$i] ?? 0) + (float) ($request->tax_amount[$i] ?? 0))))->sort()->values()->all();
+
+            if ($saved !== $sent || $request->account_id != $payment_voucher->account_id || $request->voucher_type !== $payment_voucher->voucher_type
+                || $request->date('pv_date')->toDateString() !== $payment_voucher->pv_date->toDateString()) {
+                return response()->json(['message' => 'This voucher belongs to a loan settlement. Change its date, bank account or amounts in Loan > Settlement.'], 422);
+            }
+
+            $payment_voucher->update($request->only('ref_bill_no', 'bill_date', 'cheque_no', 'cheque_date', 'remarks')
+                + ($status === 'reverted' ? ['am_approval_status' => 'pending', 'am_change_made' => 1] : []));
+
+            return response()->json([
+                'success' => 'Direct Payment Voucher updated successfully!',
+                'redirect' => route('payment-voucher.index'),
+            ]);
+        }
+
         DB::beginTransaction();
         try {
             $payment_voucher->update([

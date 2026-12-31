@@ -60,9 +60,30 @@
 
     <div class="col-md-4">
         <div class="form-group">
-            <label>Ledger Voucher No:</label>
-            <input type="text" class="form-control" value="{{ $repayment->voucher_no }}" disabled>
+            <label>Payment Voucher No:</label>
+            <input type="text" class="form-control" value="{{ $repayment->paymentVoucher->unique_no ?? ($repayment->isPosted() ? $repayment->voucher_no : '-') }}" disabled>
         </div>
+    </div>
+
+    <div class="col-md-12">
+        @if ($repayment->paymentVoucher)
+            @php $pvStatus = $repayment->paymentVoucher->am_approval_status ?: 'pending'; @endphp
+            <div class="alert alert-{{ $pvStatus === 'approved' ? 'success' : 'warning' }} mb-2 py-1">
+                Payment Voucher <strong>{{ $repayment->paymentVoucher->unique_no }}</strong> is created for this settlement.
+                {{ $pvStatus === 'approved' ? 'It is approved and posted to the ledger.' : 'Status: ' . ucfirst($pvStatus) . '. The ledger is posted when it is approved.' }}
+            </div>
+        @elseif ($rejectedPv)
+            <div class="alert alert-danger mb-2 py-1">
+                Payment Voucher <strong>{{ $rejectedPv->unique_no }}</strong> was
+                rejected{{ $rejection?->user ? ' by ' . $rejection->user->name : '' }}{{ $rejection ? ' on ' . $rejection->created_at->format('d-m-Y') : '' }}.
+                @if ($rejection?->comments)
+                    Reason: {{ $rejection->comments }}.
+                @endif
+                Create a new one below, or edit the settlement first if it needs a change.
+            </div>
+        @elseif (!$repayment->isPosted())
+            <div class="alert alert-warning mb-2 py-1">This settlement has no payment voucher, so it is not in the ledger. Create one below.</div>
+        @endif
     </div>
 
     <div class="col-md-12">
@@ -123,8 +144,21 @@
         </div>
     </div>
 </div>
-<div class="row bottom-button-bar">
-    <div class="col-12">
-        <a type="button" class="btn btn-danger modal-sidebar-close position-relative top-1 closebutton">Close</a>
+@if ($repayment->paymentVoucher || $repayment->isPosted())
+    <div class="row bottom-button-bar">
+        <div class="col-12">
+            <a type="button" class="btn btn-danger modal-sidebar-close position-relative top-1 closebutton">Close</a>
+        </div>
     </div>
-</div>
+@else
+    <form action="{{ route('loan-repayment.payment-voucher', $repayment->id) }}" method="POST" id="ajaxSubmit" autocomplete="off">
+        @csrf
+        <input type="hidden" id="listRefresh" value="{{ route('get.loan-repayment') }}" />
+        <div class="row bottom-button-bar">
+            <div class="col-12">
+                <a type="button" class="btn btn-danger modal-sidebar-close position-relative top-1 closebutton">Close</a>
+                <button type="submit" class="btn btn-primary submitbutton">Create Payment Voucher</button>
+            </div>
+        </div>
+    </form>
+@endif

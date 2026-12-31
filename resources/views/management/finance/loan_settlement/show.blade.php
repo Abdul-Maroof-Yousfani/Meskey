@@ -93,8 +93,21 @@
 
     @if ($settlement->receiptVoucher)
         <div class="col-md-12 mt-2">
-            <div class="alert alert-success mb-0 py-1">
+            @php $rvStatus = $settlement->receiptVoucher->am_approval_status; @endphp
+            <div class="alert alert-{{ $rvStatus === 'approved' ? 'success' : 'warning' }} mb-0 py-1">
                 Receipt Voucher <strong>{{ $settlement->receiptVoucher->unique_no }}</strong> is created for this disbursement.
+                {{ $rvStatus === 'approved' ? 'It is approved and posted to the ledger.' : 'Status: ' . ucfirst($rvStatus ?: 'pending') . '. The ledger is posted when it is approved.' }}
+            </div>
+        </div>
+    @elseif ($rejectedRv)
+        <div class="col-md-12 mt-2">
+            <div class="alert alert-danger mb-0 py-1">
+                Receipt Voucher <strong>{{ $rejectedRv->unique_no }}</strong> was
+                rejected{{ $rejection?->user ? ' by ' . $rejection->user->name : '' }}{{ $rejection ? ' on ' . $rejection->created_at->format('d-m-Y') : '' }}.
+                @if ($rejection?->comments)
+                    Reason: {{ $rejection->comments }}.
+                @endif
+                You can create a new one below.
             </div>
         </div>
     @endif

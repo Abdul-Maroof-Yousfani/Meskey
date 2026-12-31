@@ -20,6 +20,7 @@ class ReceiptVoucher extends Model
     use HasFactory, SoftDeletes;
     use HasApproval {
         approve as traitApprove;
+        onApprovalRejected as traitOnApprovalRejected;
     }
 
     /** Approve, then tell the next approver (or the creator, once fully approved). */
@@ -230,10 +231,26 @@ class ReceiptVoucher extends Model
         return $this->hasMany(ReceiptVoucherBankDetail::class, 'receipt_voucher_id');
     }
 
+    /** Loan disbursement this RV was made for (Finance > Loan Disbursement), if any. */
+    public function loanDisbursement()
+    {
+        return $this->hasOne(\App\Models\Finance\LoanSettlement::class, 'receipt_voucher_id');
+    }
+
     /** Ledger entries carry the RV's own date, not the day it was approved / posted. */
     public function ledgerDate(): string
     {
         return ($this->rv_date ?: now())->format('Y-m-d');
+    }
+
+    protected function onApprovalRejected()
+    {
+        $this->traitOnApprovalRejected();
+
+        // Older loan RVs were posted when created: a rejected one must not stay in the ledger
+        if ($loan = $this->loanDisbursement()->first()) {
+            app(\App\Services\Finance\LoanLedgerService::class)->reverseDisbursementReceipt($loan);
+        }
     }
 
     protected function onApprovalComplete()
@@ -244,8 +261,9 @@ class ReceiptVoucher extends Model
             $this->update([$module->approval_column => 'approved']);
         }
 
-        // Loan disbursement RV: ledger entries are posted when it is created
-        if (\App\Models\Finance\LoanSettlement::where('receipt_voucher_id', $this->id)->exists()) {
+        // Loan disbursement RV: Dr bank / Cr loan liability, posted by the loan ledger
+        if ($loan = $this->loanDisbursement()->first()) {
+            app(\App\Services\Finance\LoanLedgerService::class)->postDisbursementReceipt($loan, $this);
             return;
         }
 

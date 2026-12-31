@@ -40,13 +40,13 @@ class LoanDocumentController extends Controller
             ->latest('disbursement_date')
             ->latest('id')
             ->get()
-            // Only disbursements with nothing left to pay (principal and interest both 0)
+            // Only disbursements with nothing left to pay (principal and interest both 0, all settlement PVs approved)
             ->map(function ($d) {
                 $schedule = $d->buildSchedule($d->repayments);
                 $d->settled_on = $schedule['last_date'];
                 $d->total_paid = round($schedule['principal_paid_total'] + $schedule['interest_paid_total'] + $schedule['exchange_diff_total'], 2);
-                $d->is_settled = $schedule['principal_outstanding'] <= 0.004 && $schedule['interest_till_end'] <= 0.004;
                 $d->status = $d->loanStatus($schedule);
+                $d->is_settled = $d->status['key'] !== 'open';
                 return $d;
             })
             // Only loan types that close after SBP documentation (Loan Type > Loan Closes On)

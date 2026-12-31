@@ -50,6 +50,9 @@ class PaymentVoucher extends Model
         'cheque_date' => 'date',
     ];
 
+    // module_type of the PV of a loan settlement (Finance > Loan > Settlement)
+    public const LOAN_SETTLEMENT = 'loan_settlement';
+
     protected static function booted()
     {
         static::observe(UniversalAuditObserver::class);
@@ -481,6 +484,11 @@ class PaymentVoucher extends Model
         return $this->belongsTo(Supplier::class, 'supplier_id');
     }
 
+    public function loanRepayment()
+    {
+        return $this->hasOne(\App\Models\Finance\LoanRepayment::class, 'payment_voucher_id');
+    }
+
     public function requestAccount()
     {
         return $this->belongsTo(Account::class, 'request_account_id');
@@ -551,6 +559,10 @@ class PaymentVoucher extends Model
      */
     public function validateBeforeApproval(): ?string
     {
+        if ($this->module_type === self::LOAN_SETTLEMENT) {
+            return $this->validateLoanSettlement();
+        }
+
         if ($this->module_type !== 'dpv_for_sale' && !$this->is_direct) {
             return null;
         }
@@ -700,6 +712,32 @@ class PaymentVoucher extends Model
         return null;
     }
 
+    /**
+     * Loan settlements are approved in date order: the interest / principal of one depends on the earlier ones.
+     */
+    private function validateLoanSettlement(): ?string
+    {
+        $repayment = $this->loanRepayment;
+        if (!$repayment) {
+            return "Cannot approve Payment Voucher {$this->unique_no}: its loan settlement was not found.";
+        }
+
+        $date = $repayment->payment_date->toDateString();
+        $earlier = $repayment->disbursement->repayments()->with('paymentVoucher')
+            ->where(fn ($q) => $q->whereDate('payment_date', '<', $date)
+                ->orWhere(fn ($sq) => $sq->whereDate('payment_date', $date)->where('id', '<', $repayment->id)))
+            ->orderBy('payment_date')->orderBy('id')
+            ->get()
+            ->first(fn ($r) => !$r->isPosted());
+
+        if (!$earlier) {
+            return null;
+        }
+
+        return "Cannot approve Payment Voucher {$this->unique_no}: the earlier settlement of " . $earlier->payment_date->format('d-m-Y')
+            . ' of this loan ' . ($earlier->paymentVoucher ? "({$earlier->paymentVoucher->unique_no}) must be approved first." : 'has no payment voucher. Create and approve it first.');
+    }
+
     protected function onApprovalComplete()
     {
         $module = $this->getApprovalModule();
@@ -779,6 +817,11 @@ class PaymentVoucher extends Model
      */
     public function buildTransactionEntries(): array
     {
+        // Loan settlement: also has the exchange gain, which is not a line of the voucher
+        if ($this->module_type === self::LOAN_SETTLEMENT && $this->loanRepayment) {
+            return app(\App\Services\Finance\LoanLedgerService::class)->repaymentEntries($this->loanRepayment, $this);
+        }
+
         $prefix = $this->voucher_type === 'bank_payment_voucher' ? 'BPV' : 'CPV';
         $voucherDate = $this->pv_date ? $this->pv_date->format('Y-m-d') : now()->format('Y-m-d');
         $entries = [];

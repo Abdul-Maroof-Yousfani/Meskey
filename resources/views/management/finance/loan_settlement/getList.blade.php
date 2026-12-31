@@ -75,7 +75,12 @@
                     <td class="text-right">{{ $row->days }}</td>
                     <td class="text-right">{{ number_format($row->interest_amount, 2) }}</td>
                     <td class="text-right">{{ number_format($row->total_payable, 2) }}</td>
-                    <td><span class="badge badge-{{ $status['badge'] }}">{{ $status['label'] }}</span></td>
+                    <td>
+                        <span class="badge badge-{{ $status['badge'] }}">{{ $status['label'] }}</span>
+                        @if ($row->rejectedReceiptVoucher)
+                            <span class="badge badge-danger d-table mt-1" title="{{ $row->rejectedReceiptVoucher->unique_no }}">RV Rejected</span>
+                        @endif
+                    </td>
                     <td class="text-nowrap">
                         <a onclick="openModal(this,'{{ route('loan-disbursement.show', $row->id) }}','Show Loan Disbursement')"
                             class="info p-1 text-center position-relative" style="cursor: pointer;">
@@ -95,7 +100,7 @@
                             </button>
                         @else
                             <button type="button" class="btn btn-sm btn-outline-primary py-0 px-1 mr-1"
-                                title="Create Receipt Voucher"
+                                title="{{ $row->rejectedReceiptVoucher ? 'Receipt Voucher ' . $row->rejectedReceiptVoucher->unique_no . ' was rejected. Create a new one' : 'Create Receipt Voucher' }}"
                                 onclick="openModal(this,'{{ route('loan-disbursement.show', $row->id) }}','Create Receipt Voucher')">
                                 RV
                             </button>
