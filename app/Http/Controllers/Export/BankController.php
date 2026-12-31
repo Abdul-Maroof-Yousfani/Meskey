@@ -275,7 +275,7 @@ class BankController extends Controller
             });
         })
             ->latest()
-            ->paginate(10);
+            ->paginate($request->input('per_page', 25));
 
         return view('management.export.bank.getList', compact('banks'));
     }
