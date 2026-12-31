@@ -8,6 +8,7 @@ use App\Models\Finance\LoanRepayment;
 use App\Models\Finance\LoanSettlement;
 use App\Services\Finance\LoanLedgerService;
 use App\Services\Finance\LoanPaymentVoucherService;
+use App\Services\Finance\LoanSplitExplainer;
 use App\Services\FinanceNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -205,7 +206,7 @@ class LoanRepaymentController extends Controller
      * Live split for the form: interest due till the payment date, interest / principal part,
      * principal left and projected remaining. Uses the same schedule as saving.
      */
-    public function preview(Request $request)
+    public function preview(Request $request, LoanSplitExplainer $explainer)
     {
         $disbursement = LoanSettlement::where('company_id', $request->company_id)
             ->findOrFail($request->input('loan_settlement_id'));
@@ -237,6 +238,7 @@ class LoanRepaymentController extends Controller
             'state' => $this->stateOf($before),
             'row' => collect($row)->except('repayment'),
             'after' => $this->stateOf($after),
+            'steps' => $explainer->explain($disbursement, $after, $temp), // formula of each line
             'error' => $after['error']['message'] ?? null,
         ]);
     }

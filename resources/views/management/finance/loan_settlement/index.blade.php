@@ -54,7 +54,11 @@
                                             <th class="text-right">Days</th>
                                             <th class="text-right">Interest</th>
                                             <th class="text-right">Total Payable</th>
+                                            <th class="text-right" title="Principal left to pay">Balance</th>
+                                            <th class="text-right" title="Total paid in settlements">Settlement Amount</th>
+                                            <th class="text-right" title="Principal left + interest till maturity">Remaining</th>
                                             <th>Status</th>
+                                            <th>RV Status</th>
                                             <th>Action</th>
                                         </tr>
                                     </thead>

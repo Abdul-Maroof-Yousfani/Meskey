@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Finance;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Finance\LoanTypeRequest;
 use App\Models\Finance\LoanType;
+use App\Models\Finance\LoanTypeBank;
 use App\Models\Master\Account\Account;
 use App\Models\Master\MasterBank;
 use Illuminate\Http\Request;
@@ -122,18 +123,22 @@ class LoanTypeController extends Controller
                 ->where(fn ($q) => $q->where('status', 'active')->orWhereIn('id', $saved->pluck('master_bank_id')))
                 ->orderBy('name')
                 ->get(),
-            'liabilityAccounts' => $this->accountsUnder(LoanType::LIABILITY_HEAD_PATH, $saved->pluck('liability_account_id')->filter()),
-            'markupAccounts' => $this->accountsUnder(LoanType::MARKUP_HEAD_PATH, $saved->pluck('markup_account_id')->filter()),
+            'liabilityAccounts' => $this->accountsUnder(LoanType::LIABILITY_HEAD_PATH, 'liability_account_id', $loanType),
+            'markupAccounts' => $this->accountsUnder(LoanType::MARKUP_HEAD_PATH, 'markup_account_id', $loanType),
             'lockedBankIds' => $loanType ? $loanType->activeLoanBankIds() : [],
         ];
     }
 
-    // Bank linked operational accounts under a head; the form filters them by the selected bank
-    private function accountsUnder(string $headPath, $savedIds)
+    // Bank linked operational accounts under a head, without those attached to another loan type;
+    // the form filters them by the selected bank
+    private function accountsUnder(string $headPath, string $field, ?LoanType $loanType)
     {
+        $savedIds = $loanType ? $loanType->banks->pluck($field)->filter() : [];
+
         return Account::where('hierarchy_path', 'like', $headPath . '-%')
             ->whereNotNull('master_bank_id')
             ->where('is_operational', 'yes')
+            ->whereNotIn('id', LoanTypeBank::takenAccountIds($field, $loanType))
             ->where(fn ($q) => $q->where('status', 'active')->orWhereIn('id', $savedIds))
             ->orderBy('name')
             ->get(['id', 'name', 'hierarchy_path', 'master_bank_id']);

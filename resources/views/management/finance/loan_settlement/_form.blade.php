@@ -9,20 +9,18 @@
                 <select name="loan_request_id" class="form-control ls-request">
                     <option value="">No Request</option>
                     @foreach ($loanRequests as $lr)
-                        <option value="{{ $lr->id }}"
-                            data-request-date="{{ $lr->request_date->format('d-m-Y') }}"
-                            data-bank-id="{{ $lr->master_bank_id }}"
-                            data-loan-type="{{ $lr->loan_type_id }}"
+                        <option value="{{ $lr->id }}" data-request-date="{{ $lr->request_date->format('d-m-Y') }}"
+                            data-bank-id="{{ $lr->master_bank_id }}" data-loan-type="{{ $lr->loan_type_id }}"
                             data-loan-type-label="{{ $lr->loan_type_label }}"
-                            data-bank-name="{{ $lr->bank->name ?? '-' }}"
-                            data-amount="{{ $lr->loan_amount }}"
+                            data-bank-name="{{ $lr->bank->name ?? '-' }}" data-amount="{{ $lr->loan_amount }}"
                             data-conversion-rate="{{ $lr->conversion_rate }}"
                             data-disbursed="{{ (float) $lr->disbursed_before }}"
                             data-loan-date="{{ $lr->loan_date->format('Y-m-d') }}"
                             data-loan-date-text="{{ $lr->loan_date->format('d-m-Y') }}"
                             data-remarks="{{ $lr->remarks }}"
                             {{ ($s->loan_request_id ?? null) == $lr->id ? 'selected' : '' }}>
-                            #{{ $lr->id }} - {{ $lr->bank->name ?? '-' }} - {{ number_format($lr->loan_amount, 2) }}
+                            #{{ $lr->id }} - {{ $lr->bank->name ?? '-' }} -
+                            {{ number_format($lr->loan_amount, 2) }} - {{ $lr->loan_type_label }}
                             (Remaining: {{ number_format($lr->loan_amount - (float) $lr->disbursed_before, 2) }})
                         </option>
                     @endforeach
@@ -36,15 +34,42 @@
                 <div class="card-body p-2">
                     <h6 class="mb-2">Request Details</h6>
                     <table class="table table-sm table-borderless mb-0">
-                        <tr><td class="text-muted" width="40%">Request Date</td><td class="ls-d-request-date"></td></tr>
-                        <tr><td class="text-muted">Bank</td><td class="ls-d-bank"></td></tr>
-                        <tr><td class="text-muted">Loan Type</td><td class="ls-d-type"></td></tr>
-                        <tr><td class="text-muted">Requested Amount</td><td class="ls-d-amount"></td></tr>
-                        <tr><td class="text-muted">Already Disbursed</td><td class="ls-d-disbursed"></td></tr>
-                        <tr><td class="text-muted">Remaining to Disburse</td><td class="ls-d-remaining"></td></tr>
-                        <tr><td class="text-muted">Remaining After This</td><td><strong class="ls-d-after"></strong></td></tr>
-                        <tr><td class="text-muted">Loan Date</td><td class="ls-d-loan-date"></td></tr>
-                        <tr><td class="text-muted">Remarks</td><td class="ls-d-remarks"></td></tr>
+                        <tr>
+                            <td class="text-muted" width="40%">Request Date</td>
+                            <td class="ls-d-request-date"></td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Bank</td>
+                            <td class="ls-d-bank"></td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Loan Type</td>
+                            <td class="ls-d-type"></td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Requested Amount</td>
+                            <td class="ls-d-amount"></td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Already Disbursed</td>
+                            <td class="ls-d-disbursed"></td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Remaining to Disburse</td>
+                            <td class="ls-d-remaining"></td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Remaining After This</td>
+                            <td><strong class="ls-d-after"></strong></td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Loan Date</td>
+                            <td class="ls-d-loan-date"></td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Remarks</td>
+                            <td class="ls-d-remarks"></td>
+                        </tr>
                     </table>
                 </div>
             </div>
@@ -56,7 +81,8 @@
                 <select name="master_bank_id" class="form-control ls-bank">
                     <option value="">Select Bank</option>
                     @foreach ($banks as $bank)
-                        <option value="{{ $bank->id }}" {{ ($s->master_bank_id ?? null) == $bank->id ? 'selected' : '' }}>
+                        <option value="{{ $bank->id }}"
+                            {{ ($s->master_bank_id ?? null) == $bank->id ? 'selected' : '' }}>
                             {{ $bank->name }}{{ $bank->short_name ? ' (' . $bank->short_name . ')' : '' }}
                         </option>
                     @endforeach
@@ -67,7 +93,10 @@
         <div class="col-md-12">
             <div class="form-group">
                 <label>Loan Type:<span class="text-danger">*</span></label>
-                @include('management.finance.loan_type._select', ['record' => $s, 'bankSelector' => '.ls-bank'])
+                @include('management.finance.loan_type._select', [
+                    'record' => $s,
+                    'bankSelector' => '.ls-bank',
+                ])
             </div>
         </div>
 
@@ -82,14 +111,15 @@
         <div class="col-md-12 ls-usd-box" style="display: none;">
             <div class="form-group">
                 <label>Conversion Rate In PKR:<span class="text-danger">*</span></label>
-                <input type="number" name="conversion_rate" class="form-control ls-conversion" step="0.0001" min="0"
-                    placeholder="Conversion Rate In PKR" value="{{ $s->conversion_rate ?? '' }}" />
+                <input type="number" name="conversion_rate" class="form-control ls-conversion" step="0.0001"
+                    min="0" placeholder="Conversion Rate In PKR" value="{{ $s->conversion_rate ?? '' }}" />
             </div>
         </div>
 
         <div class="col-md-12">
             <div class="form-group">
-                <label>Loan Amount<span class="ls-usd-box" style="display: none;"> In PKR</span>:<span class="text-danger">*</span></label>
+                <label>Loan Amount<span class="ls-usd-box" style="display: none;"> In PKR</span>:<span
+                        class="text-danger">*</span></label>
                 <input type="number" name="loan_amount" class="form-control ls-amount" step="0.01" min="0"
                     placeholder="Loan Amount" value="{{ $s->loan_amount ?? '' }}" />
             </div>
@@ -107,8 +137,8 @@
         <div class="col-md-4">
             <div class="form-group">
                 <label>Repay After (Days):</label>
-                <input type="number" class="form-control ls-tenor" min="0" step="1" placeholder="e.g. 90"
-                    value="{{ $s->days ?? '' }}" />
+                <input type="number" class="form-control ls-tenor" min="0" step="1"
+                    placeholder="e.g. 90" value="{{ $s->days ?? '' }}" />
             </div>
         </div>
 
@@ -134,13 +164,34 @@
                 <div class="card-body p-2">
                     <h6 class="mb-2">Calculation</h6>
                     <table class="table table-sm table-borderless mb-0">
-                        <tr><td class="text-muted" width="50%">Principal</td><td class="text-right ls-c-principal">0.00</td></tr>
-                        <tr><td class="text-muted">Markup Rate</td><td class="text-right ls-c-rate">0%</td></tr>
-                        <tr><td class="text-muted">Annual Markup (Principal x Rate)</td><td class="text-right ls-c-annual">0.00</td></tr>
-                        <tr><td class="text-muted">Per Day (Annual Markup / 365)</td><td class="text-right ls-c-per-day">0.0000</td></tr>
-                        <tr><td class="text-muted">Days</td><td class="text-right ls-c-days">0</td></tr>
-                        <tr><td class="text-muted">Interest Amount</td><td class="text-right ls-c-interest">0.00</td></tr>
-                        <tr class="border-top"><td><strong>Total Payable</strong></td><td class="text-right"><strong class="ls-c-total">0.00</strong></td></tr>
+                        <tr>
+                            <td class="text-muted" width="50%">Principal</td>
+                            <td class="text-right ls-c-principal">0.00</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Markup Rate</td>
+                            <td class="text-right ls-c-rate">0%</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Annual Markup (Principal x Rate)</td>
+                            <td class="text-right ls-c-annual">0.00</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Per Day (Annual Markup / 365)</td>
+                            <td class="text-right ls-c-per-day">0.0000</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Days</td>
+                            <td class="text-right ls-c-days">0</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Interest Amount</td>
+                            <td class="text-right ls-c-interest">0.00</td>
+                        </tr>
+                        <tr class="border-top">
+                            <td><strong>Total Payable</strong></td>
+                            <td class="text-right"><strong class="ls-c-total">0.00</strong></td>
+                        </tr>
                     </table>
                 </div>
             </div>
@@ -154,7 +205,10 @@
         const $request = $wrap.find('.ls-request');
         const $bank = $wrap.find('.ls-bank');
 
-        $request.select2({ allowClear: true, placeholder: 'No Request' });
+        $request.select2({
+            allowClear: true,
+            placeholder: 'No Request'
+        });
         $bank.select2();
         const $type = $wrap.find('.loan-type-select');
         $type.select2();
@@ -170,7 +224,8 @@
 
         // USD loan type: Loan Amount = USD amount * conversion rate
         function calculateAmount() {
-            const total = (parseFloat($wrap.find('.ls-usd').val()) || 0) * (parseFloat($wrap.find('.ls-conversion').val()) || 0);
+            const total = (parseFloat($wrap.find('.ls-usd').val()) || 0) * (parseFloat($wrap.find(
+                '.ls-conversion').val()) || 0);
             $amount.val(total > 0 ? total.toFixed(2) : '').trigger('change');
         }
 
@@ -269,7 +324,8 @@
 
             let days = 0;
             if (from && to) {
-                days = Math.max(0, Math.round((new Date(to + 'T00:00:00Z') - new Date(from + 'T00:00:00Z')) / 86400000));
+                days = Math.max(0, Math.round((new Date(to + 'T00:00:00Z') - new Date(from + 'T00:00:00Z')) /
+                    86400000));
             }
 
             const annual = principal * rate / 100;

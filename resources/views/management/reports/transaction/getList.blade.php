@@ -21,8 +21,7 @@
 
 <div class="table-responsive" style="max-height: 80vh; overflow-y: auto; ">
     <table class="table table-striped table-bordered table-hover mb-0" id="transactionTable">
-        <thead
-            style="position: sticky; top: 0; z-index: 10; background: #f8f9fa; box-shadow: 0 2px 2px -1px rgba(0,0,0,0.1);">
+        <thead>
             <tr>
                 <th class="text-center">Date</th>
                 <th>Voucher No</th>
@@ -33,8 +32,8 @@
                 <th class="text-right">Credit</th>
                 <th class="text-right">Balance</th>
             </tr>
-            <tr style="background: darkseagreen;">
-                <th colspan="8" class="text-center" style="background: darkseagreen;font-size: 14px;">
+            <tr class="tx-filter">
+                <th colspan="8" class="text-center">
                     Filter:
                     <span>
                         <strong>Date Range:</strong> {{ $daterange }}
@@ -65,7 +64,7 @@
                     $totalCredit = 0;
                 @endphp
 
-                <tr class="font-weight-bold" style="background-color: #e8f4fd;">
+                <tr class="font-weight-bold tx-opening">
                     <td class="text-center">
                         {{ $displayStartDate }}
                     </td>
@@ -170,15 +169,11 @@
             @php
                 $difference = $totalDebit - $totalCredit;
                 $isBalanced = abs($difference) < 0.01; // Tolerance for floating point
-                $footerColor = $isBalanced ? '#d4edda' : '#f8d7da';
-                $borderColor = $isBalanced ? '#c3e6cb' : '#f5c6cb';
-                $textColor = $isBalanced ? '#155724' : '#721c24';
                 $closingBalance = $balance; // ✅ alias for clarity
             @endphp
-            <tfoot
-                style="position: sticky; bottom: 0; z-index: 10; background: {{ $footerColor }}; border-top: 3px solid {{ $borderColor }}; box-shadow: 0 -2px 2px -1px rgba(0,0,0,0.1);">
+            <tfoot class="{{ $isBalanced ? 'tx-good' : 'tx-bad' }}">
                 <tr style="font-size: 1.05em;">
-                    <td colspan="5" class="text-left font-weight-bold" style="color: {{ $textColor }};">
+                    <td colspan="5" class="text-left font-weight-bold">
                         <span style="font-size: 1.1em;">TOTAL</span>
                         <span class="ml-2 text-muted" style="font-size: 0.85em;">
                             ({{ $txnCount }} records)
@@ -193,13 +188,13 @@
                             </span>
                         @endif
                     </td>
-                    <td class="text-right font-weight-bold" style="color: {{ $textColor }};">
+                    <td class="text-right font-weight-bold">
                         {{ number_format($totalDebit, 2) }}
                     </td>
-                    <td class="text-right font-weight-bold" style="color: {{ $textColor }};">
+                    <td class="text-right font-weight-bold">
                         {{ number_format($totalCredit, 2) }}
                     </td>
-                    <td class="text-right font-weight-bold" style="color: {{ $textColor }};">
+                    <td class="text-right font-weight-bold">
                         {{ number_format($balance, 2) }}
                     </td>
                 </tr>
@@ -239,10 +234,10 @@
             title: '📊 Transaction Summary',
             width: 520,
             html: `
-                <div style="text-align: left; font-size: 14px;">
-                    <div style="display: flex; justify-content: space-between; padding: 10px; background: #e8f4fd; border-radius: 4px; margin-bottom: 8px;">
+                <div class="tx-summary" style="text-align: left; font-size: 14px;">
+                    <div class="tx-open" style="display: flex; justify-content: space-between; padding: 10px; border-radius: 4px; margin-bottom: 8px;">
                         <span><strong>🟦 Opening Balance:</strong></span>
-                        <span style="font-weight: bold; color: #0066cc;">${fmt(openingBalance)}</span>
+                        <span style="font-weight: bold;">${fmt(openingBalance)}</span>
                     </div>
 
                     <div style="display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #dee2e6;">
@@ -258,12 +253,12 @@
                         <span style="color: #dc3545; font-weight: bold;">${fmt(totalCredit)}</span>
                     </div>
 
-                    <div style="display: flex; justify-content: space-between; padding: 10px; background: #fff3cd; border-radius: 4px; margin-top: 8px;">
+                    <div class="tx-close" style="display: flex; justify-content: space-between; padding: 10px; border-radius: 4px; margin-top: 8px;">
                         <span><strong>🟨 Closing Balance:</strong></span>
-                        <span style="font-weight: bold; color: #856404;">${fmt(closingBalance)}</span>
+                        <span style="font-weight: bold;">${fmt(closingBalance)}</span>
                     </div>
 
-                    <div style="display: flex; justify-content: space-between; padding: 8px; ${isBalanced ? 'background: #d4edda; color: #155724;' : 'background: #f8d7da; color: #721c24;'} border-radius: 4px; margin-top: 8px;">
+                    <div class="${isBalanced ? 'tx-good' : 'tx-bad'}" style="display: flex; justify-content: space-between; padding: 8px; border-radius: 4px; margin-top: 8px;">
                         <span><strong>Status:</strong></span>
                         <span style="font-weight: bold;">
                             ${isBalanced
@@ -353,7 +348,7 @@
 
                 // Opening balance row style
                 var rowIndex = 2;
-                var openingBalanceRow = cloneTable.querySelector('tr[style*="background-color: #e8f4fd"]');
+                var openingBalanceRow = cloneTable.querySelector('tr.tx-opening');
                 if (openingBalanceRow) {
                     for (var C = range.s.c; C <= range.e.c; C++) {
                         var address = XLSX.utils.encode_cell({ r: rowIndex, c: C });
@@ -366,7 +361,7 @@
                 }
 
                 // Transaction rows — alternating colors
-                var transactionRows = cloneTable.querySelectorAll('tbody tr:not([style*="background-color: #e8f4fd"])');
+                var transactionRows = cloneTable.querySelectorAll('tbody tr:not(.tx-opening)');
                 var isEven = true;
                 transactionRows.forEach(function (row) {
                     if (row.style && row.style.backgroundColor) return;

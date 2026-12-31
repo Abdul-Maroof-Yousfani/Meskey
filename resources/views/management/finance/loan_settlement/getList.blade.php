@@ -38,7 +38,11 @@
             <th class="text-right">Days</th>
             <th class="text-right">Interest</th>
             <th class="text-right">Total Payable</th>
+            <th class="text-right" title="Principal left to pay">Balance</th>
+            <th class="text-right" title="Total paid in settlements">Settlement Amount</th>
+            <th class="text-right" title="Principal left + interest till maturity">Remaining</th>
             <th>Status</th>
+            <th>RV Status</th>
             <th>Action</th>
         </tr>
     </thead>
@@ -75,10 +79,28 @@
                     <td class="text-right">{{ $row->days }}</td>
                     <td class="text-right">{{ number_format($row->interest_amount, 2) }}</td>
                     <td class="text-right">{{ number_format($row->total_payable, 2) }}</td>
+                    @foreach ([
+                        [$schedule['principal_outstanding'], $schedule['usd']['principal_outstanding'] ?? null],
+                        [$row->repayments->sum('amount'), $schedule['usd'] ? $row->repayments->sum('amount_usd') : null],
+                        [$schedule['remaining_till_end'], $schedule['usd']['remaining_till_end'] ?? null],
+                    ] as [$pkr, $usd])
+                        <td class="text-right text-nowrap">{{ number_format($pkr, 2) }}
+                            @if ($usd !== null)<small class="text-muted d-block">USD {{ number_format($usd, 2) }}</small>@endif
+                        </td>
+                    @endforeach
                     <td>
                         <span class="badge badge-{{ $status['badge'] }}">{{ $status['label'] }}</span>
-                        @if ($row->rejectedReceiptVoucher)
-                            <span class="badge badge-danger d-table mt-1" title="{{ $row->rejectedReceiptVoucher->unique_no }}">RV Rejected</span>
+                    </td>
+                    <td class="text-nowrap">
+                        @if ($rv = $row->receiptVoucher ?? $row->rejectedReceiptVoucher)
+                            @php
+                                $rvStatus = strtolower($rv->am_approval_status ?: 'pending');
+                                $rvBadge = ['approved' => 'success', 'rejected' => 'danger', 'reverted' => 'secondary'][$rvStatus] ?? 'warning';
+                            @endphp
+                            <span class="badge badge-{{ $rvBadge }}">{{ ucwords($rvStatus) }}</span>
+                            <small class="text-muted d-block">{{ $rv->unique_no }}</small>
+                        @else
+                            <span class="badge badge-secondary">Not Created</span>
                         @endif
                     </td>
                     <td class="text-nowrap">
@@ -117,7 +139,7 @@
                 </tr>
                 @if (count($paidRows))
                     <tr class="ld-child" id="ld-child-{{ $row->id }}">
-                        <td colspan="13">
+                        <td colspan="17">
                             <div class="ld-child-box">
                                 <div class="ld-child-title">
                                     <i class="ft-check-square mr-1"></i>Settlements ({{ count($paidRows) }})
@@ -184,7 +206,7 @@
             @endforeach
         @else
             <tr class="ant-table-placeholder">
-                <td colspan="13" class="ant-table-cell text-center">
+                <td colspan="17" class="ant-table-cell text-center">
                     <div class="my-5">
                         <svg width="64" height="41" viewBox="0 0 64 41" xmlns="http://www.w3.org/2000/svg">
                             <g transform="translate(0 1)" fill="none" fill-rule="evenodd">

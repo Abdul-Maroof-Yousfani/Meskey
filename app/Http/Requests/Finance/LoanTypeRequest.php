@@ -39,8 +39,8 @@ class LoanTypeRequest extends FormRequest
             ],
             'banks' => ['nullable', 'array'],
             'banks.*.master_bank_id' => ['required', 'integer', 'distinct', Rule::exists('master_banks', 'id')->where('company_id', $this->input('company_id'))],
-            'banks.*.liability_account_id' => $this->bankAccountRule(LoanType::LIABILITY_HEAD_PATH),
-            'banks.*.markup_account_id' => $this->bankAccountRule(LoanType::MARKUP_HEAD_PATH),
+            'banks.*.liability_account_id' => $this->bankAccountRule(LoanType::LIABILITY_HEAD_PATH, 'liability_account_id'),
+            'banks.*.markup_account_id' => $this->bankAccountRule(LoanType::MARKUP_HEAD_PATH, 'markup_account_id'),
             'short_name' => ['nullable', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:1000'],
             'currency' => ['required', Rule::in(array_keys(LoanType::CURRENCIES))],
@@ -49,10 +49,10 @@ class LoanTypeRequest extends FormRequest
         ];
     }
 
-    // Account must be under the given head and linked to the bank of the same row
-    private function bankAccountRule(string $headPath)
+    // Account must be under the given head, linked to the bank of the same row and not attached to another loan type
+    private function bankAccountRule(string $headPath, string $field)
     {
-        return Rule::forEach(function ($value, string $attribute) use ($headPath) {
+        return Rule::forEach(function ($value, string $attribute) use ($headPath, $field) {
             $bankId = $this->input(Str::beforeLast($attribute, '.') . '.master_bank_id');
 
             // Locked rows are checked in withValidator(): they must keep their saved accounts
@@ -64,7 +64,8 @@ class LoanTypeRequest extends FormRequest
                 ->where('hierarchy_path', 'like', $headPath . '-%')
                 ->where('master_bank_id', (int) $bankId)
                 ->where('is_operational', 'yes')
-                ->whereNull('deleted_at'))];
+                ->whereNull('deleted_at')),
+                Rule::notIn(LoanTypeBank::takenAccountIds($field, $this->editedType))];
         });
     }
 
@@ -119,6 +120,8 @@ class LoanTypeRequest extends FormRequest
             'banks.*.master_bank_id.exists' => 'The selected bank does not exist.',
             'banks.*.liability_account_id.exists' => 'Please select a liability account of the selected bank.',
             'banks.*.markup_account_id.exists' => 'Please select a markup account of the selected bank.',
+            'banks.*.liability_account_id.not_in' => 'This liability account is already attached to another loan type.',
+            'banks.*.markup_account_id.not_in' => 'This markup account is already attached to another loan type.',
             'status.in' => 'Status must be either active or inactive.',
             'currency.required' => 'Please select the loan currency.',
             'currency.in' => 'Loan currency must be PKR or USD.',

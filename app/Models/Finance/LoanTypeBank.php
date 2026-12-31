@@ -18,6 +18,19 @@ class LoanTypeBank extends Model
         'markup_account_id',
     ];
 
+    /**
+     * Accounts already attached to other loan types, they cannot be used again.
+     * Accounts saved on the given (edited) type stay allowed for it.
+     *
+     * @param  string  $field  liability_account_id or markup_account_id
+     */
+    public static function takenAccountIds(string $field, ?LoanType $loanType = null): array
+    {
+        $own = $loanType ? $loanType->banks->pluck($field)->filter()->all() : [];
+
+        return static::whereNotNull($field)->whereNotIn($field, $own)->distinct()->pluck($field)->all();
+    }
+
     public function loanType()
     {
         return $this->belongsTo(LoanType::class, 'loan_type_id');

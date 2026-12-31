@@ -1,4 +1,4 @@
-<form action="{{ route('account.store') }}" method="POST" id="ajaxSubmit" autocomplete="off">
+<form action="{{ route('account.store') }}" method="POST" id="ajaxSubmit" class="account-form" autocomplete="off">
     @csrf
     <input type="hidden" id="listRefresh" value="{{ route('get.account') }}" />
     <div class="row form-mar">
@@ -44,7 +44,7 @@
                 <select name="parent_id" class="form-control select2">
                     <option value="">Select Parent Account</option>
                     @foreach ($parentAccounts as $account)
-                        <option value="{{ $account->id }}">{{ $account->name }} ({{ $account->unique_no }})</option>
+                        <option value="{{ $account->id }}" data-type="{{ $account->account_type }}">{{ $account->name }} ({{ $account->unique_no }})</option>
                     @endforeach
                 </select>
             </div>
@@ -100,3 +100,4 @@
 <script>
     $('.select2').select2();
 </script>
+@include('management.master.account._parent_by_type')

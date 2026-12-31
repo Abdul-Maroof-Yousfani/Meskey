@@ -1,4 +1,4 @@
-<form action="{{ route('account.update', $account->id) }}" method="POST" id="ajaxSubmit" autocomplete="off">
+<form action="{{ route('account.update', $account->id) }}" method="POST" id="ajaxSubmit" class="account-form" autocomplete="off">
     @csrf
     @method('PUT')
     <input type="hidden" id="listRefresh" value="{{ route('get.account') }}" />
@@ -40,10 +40,10 @@
         <div class="col-xs-6 col-sm-6 col-md-4">
             <div class="form-group">
                 <label>Parent Account:</label>
-                <select name="parent_id" class="form-control select2">
+                <select name="parent_id" class="form-control select2" data-saved="{{ $account->parent_id }}">
                     <option value="">Select Parent Account</option>
                     @foreach ($parentAccounts as $p)
-                        <option value="{{ $p->id }}"
+                        <option value="{{ $p->id }}" data-type="{{ $p->account_type }}"
                             {{ old('parent_id', $account->parent_id) == $p->id ? 'selected' : '' }}>
                             {{ $p->name }} ({{ $p->unique_no }})
                         </option>
@@ -110,3 +110,4 @@
 <script>
     $('.select2').select2();
 </script>
+@include('management.master.account._parent_by_type')

@@ -9,6 +9,19 @@
             'text' => $a->account_title . ($a->account_no ? ' (' . $a->account_no . ')' : ''),
         ]))->values();
 @endphp
+<style>
+    /* Settlement Split: a line opens to show its calculation */
+    .lr-split tr[data-steps] { cursor: pointer; }
+    .lr-split tr[data-steps]:hover, .lr-split tr[data-steps]:focus, .lr-split tr[data-steps].open { background: rgba(74, 108, 247, .1); outline: 0; }
+    .lr-split tr[data-steps] > td:first-child::before { content: '\203A'; display: inline-block; width: 14px; font-weight: 700; color: #5f7dfa; transition: transform .2s; }
+    .lr-split tr[data-steps].open > td:first-child::before { transform: rotate(90deg); }
+    .lr-split .lr-steps > td { padding: 0 !important; }
+    .lr-steps-box { margin: 2px 0 8px 14px; padding: 6px 10px; border-left: 3px solid #5f7dfa; background: rgba(74, 108, 247, .06); }
+    .lr-step + .lr-step { margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(128, 140, 180, .4); }
+    .lr-step small { display: block; opacity: .8; }
+    .lr-step > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+    .lr-step strong { margin-left: auto; }
+</style>
 <div class="loan-repayment-form" data-preview-url="{{ route('loan-repayment.preview') }}" data-repayment-id="{{ $r->id ?? '' }}">
     <div class="row form-mar">
         <div class="col-md-12">
@@ -125,27 +138,28 @@
         <div class="col-md-12 lr-summary" style="display: none;">
             <div class="card border mb-0">
                 <div class="card-body p-2">
-                    <h6 class="mb-2">Settlement Split</h6>
-                    <table class="table table-sm table-borderless mb-0">
-                        <tr><td class="text-muted" width="55%">Principal Before</td><td class="text-right lr-s-principal-before">0.00</td></tr>
-                        <tr><td class="text-muted">Interest Due Till Payment Date</td><td class="text-right lr-s-interest-due">0.00</td></tr>
-                        <tr class="border-top"><td class="text-muted">Interest Paid</td><td class="text-right lr-s-interest-paid">0.00</td></tr>
-                        <tr><td class="text-muted">Principal Paid</td><td class="text-right lr-s-principal-paid">0.00</td></tr>
-                        <tr class="border-top">
+                    <h6 class="mb-0">Settlement Split</h6>
+                    <small class="text-muted d-block mb-2">Click a line to see how it is calculated.</small>
+                    <table class="table table-sm table-borderless mb-0 lr-split">
+                        <tr data-steps="principal_before"><td class="text-muted" width="55%">Principal Before</td><td class="text-right lr-s-principal-before">0.00</td></tr>
+                        <tr data-steps="interest_due"><td class="text-muted">Interest Due Till Payment Date</td><td class="text-right lr-s-interest-due">0.00</td></tr>
+                        <tr class="border-top" data-steps="interest_paid"><td class="text-muted">Interest Paid</td><td class="text-right lr-s-interest-paid">0.00</td></tr>
+                        <tr data-steps="principal_paid"><td class="text-muted">Principal Paid</td><td class="text-right lr-s-principal-paid">0.00</td></tr>
+                        <tr class="border-top" data-steps="principal_after">
                             <td><strong>Principal Remaining</strong></td>
                             <td class="text-right"><strong class="lr-s-principal-after">0.00</strong></td>
                         </tr>
-                        <tr class="lr-usd-box" style="display: none;">
+                        <tr class="lr-usd-box" style="display: none;" data-steps="principal_after_pkr">
                             <td class="text-muted">Principal Remaining In PKR <span class="lr-s-loan-rate"></span></td>
                             <td class="text-right lr-s-principal-after-pkr">0.00</td>
                         </tr>
-                        <tr><td class="text-muted">Interest Still Due</td><td class="text-right lr-s-interest-unpaid">0.00</td></tr>
-                        <tr><td class="text-muted">Interest Till <span class="lr-s-end-date"></span> (projected)</td><td class="text-right lr-s-interest-end">0.00</td></tr>
-                        <tr class="border-top">
+                        <tr data-steps="interest_unpaid"><td class="text-muted">Interest Still Due</td><td class="text-right lr-s-interest-unpaid">0.00</td></tr>
+                        <tr data-steps="interest_end"><td class="text-muted">Interest Till <span class="lr-s-end-date"></span> (projected)</td><td class="text-right lr-s-interest-end">0.00</td></tr>
+                        <tr class="border-top" data-steps="remaining">
                             <td><strong>Total Remaining (projected)</strong></td>
                             <td class="text-right"><strong class="lr-s-remaining">0.00</strong></td>
                         </tr>
-                        <tr class="border-top lr-usd-box" style="display: none;">
+                        <tr class="border-top lr-usd-box" style="display: none;" data-steps="exchange">
                             <td class="text-muted lr-s-exchange-label">Exchange Loss</td>
                             <td class="text-right lr-s-exchange">0.00</td>
                         </tr>
@@ -274,9 +288,37 @@
                 $wrap.find('.lr-s-interest-end').text(cur + fmt(after.interest_till_end));
                 $wrap.find('.lr-s-remaining').text(cur + fmt(after.remaining_till_end));
                 $wrap.find('.lr-s-error').text(res.error || '').toggle(!!res.error);
+                steps = res.steps || {};
+                showSteps();
                 $wrap.find('.lr-summary').show();
             });
         }
+
+        // Calculation of a line, opened under it. Stays open and follows the form while typing
+        let steps = {};
+        function showSteps() {
+            $wrap.find('.lr-steps').remove();
+            $wrap.find('.lr-split tr[data-steps]').each(function() {
+                const list = steps[$(this).data('steps')];
+                const open = $(this).hasClass('open');
+                $(this).attr({ role: 'button', tabindex: 0, 'aria-expanded': open });
+                if (!open || !list) return;
+
+                const $box = $('<div class="lr-steps-box">');
+                list.forEach(s => $('<div class="lr-step">').append(
+                    $('<small>').text(s.label),
+                    $('<div>').append($('<span>').text(s.formula), s.result ? $('<strong>').text('= ' + s.result) : null)
+                ).appendTo($box));
+                $(this).after($('<tr class="lr-steps">').append($('<td colspan="2">').append($box)));
+            });
+        }
+
+        $wrap.on('click keydown', '.lr-split tr[data-steps]', function(e) {
+            if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            $(this).toggleClass('open');
+            showSteps();
+        });
 
         $select.on('change', function() {
             loadAccounts();
