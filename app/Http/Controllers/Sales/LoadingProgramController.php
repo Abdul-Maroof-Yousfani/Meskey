@@ -1233,7 +1233,7 @@ class LoadingProgramController extends Controller
             $lpBalance = getLoadingProgramBalance($deliveryOrder->id, $request->loading_program_item_id);
             $swbBalance = get_second_weighbridge_balance_by_delivery_order($deliveryOrder->id);
             return $lpBalance <= 0 || $swbBalance <= 0;
-        });
+        })->values(); // reindex: a gap in the keys makes the JSON an object and the form's JS fails
 
         $deliveryOrders = $deliveryOrders->map(function ($deliveryOrder) use ($request) {
             $locationIds = explode(',', $deliveryOrder->location_id);
@@ -1335,7 +1335,7 @@ class LoadingProgramController extends Controller
             $lpBalance = getLoadingProgramBalance($deliveryOrder->id, $request->loading_program_item_id);
             $swbBalance = get_second_weighbridge_balance_by_delivery_order($deliveryOrder->id);
             return $lpBalance <= 0 || $swbBalance <= 0;
-        });
+        })->values(); // reindex: a gap in the keys makes the JSON an object and the form's JS fails
 
         $deliveryOrders = $deliveryOrders->map(function ($deliveryOrder) use ($request) {
             $locationIds = explode(',', $deliveryOrder->location_id);
