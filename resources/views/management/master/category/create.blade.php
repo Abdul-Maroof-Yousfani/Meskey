@@ -19,7 +19,7 @@
                 <select class="form-control select2" name="parent_id">
                     <option value="">Select Parent Category</option>
                     @foreach ($categories as $category)
-                        <option value="{{$category->id}}">{{$category->name}}</option>
+                        <option value="{{$category->id}}" data-type="{{$category->category_type}}">{{$category->name}}</option>
                     @endforeach
 
                 </select>
@@ -44,4 +44,26 @@
 <script>
     // Searchable dropdowns (Select2) for this form
     $('#ajaxSubmit select.select2').not('.select2-hidden-accessible').select2({ width: '100%' });
+
+    // Parent Category: show only categories of the selected Category Type
+    (function () {
+        var $form = $('#ajaxSubmit');
+        var $type = $form.find('select[name="category_type"]');
+        var $parent = $form.find('select[name="parent_id"]');
+        var $allOptions = $parent.find('option[value!=""]').clone();
+
+        function filterParentsByType() {
+            var type = $type.val();
+            var current = $parent.val();
+            $parent.find('option[value!=""]').remove();
+            $allOptions.filter(function () {
+                return !type || $(this).data('type') === type;
+            }).clone().appendTo($parent);
+            var keep = current && $parent.find('option[value="' + current + '"]').length;
+            $parent.val(keep ? current : '').trigger('change.select2');
+        }
+
+        $type.on('change', filterParentsByType);
+        filterParentsByType();
+    })();
 </script>

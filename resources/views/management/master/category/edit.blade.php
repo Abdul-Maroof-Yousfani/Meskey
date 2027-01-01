@@ -9,7 +9,7 @@
                 <label>Category Type</label>
                 <select class="form-control select2" name="category_type">
                     <option value="">Select Category Type</option>
-                    <option {{$category->category_type == 'raw_finish' ? 'selected' : ''}} value="raw_finish" selected>Raw / Finish</option>
+                    <option {{$category->category_type == 'raw_finish' ? 'selected' : ''}} value="raw_finish">Raw / Finish</option>
                     <option {{$category->category_type == 'general_items' ? 'selected' : ''}} value="general_items">General Item</option>
                 </select>
             </div>
@@ -20,7 +20,7 @@
                 <select class="form-control select2" name="parent_id">
                     <option value="">Select Parent Category</option>
                     @foreach ($categories as $categoryItem)
-                        <option {{$category->parent_id == $categoryItem->id ? 'selected' : ''}} value="{{$categoryItem->id}}">{{$categoryItem->name}}</option>
+                        <option {{$category->parent_id == $categoryItem->id ? 'selected' : ''}} value="{{$categoryItem->id}}" data-type="{{$categoryItem->category_type}}">{{$categoryItem->name}}</option>
                     @endforeach
 
                 </select>
@@ -44,4 +44,26 @@
 <script>
     // Searchable dropdowns (Select2) for this form
     $('#ajaxSubmit select.select2').not('.select2-hidden-accessible').select2({ width: '100%' });
+
+    // Parent Category: show only categories of the selected Category Type
+    (function () {
+        var $form = $('#ajaxSubmit');
+        var $type = $form.find('select[name="category_type"]');
+        var $parent = $form.find('select[name="parent_id"]');
+        var $allOptions = $parent.find('option[value!=""]').clone();
+
+        function filterParentsByType() {
+            var type = $type.val();
+            var current = $parent.val();
+            $parent.find('option[value!=""]').remove();
+            $allOptions.filter(function () {
+                return !type || $(this).data('type') === type;
+            }).clone().appendTo($parent);
+            var keep = current && $parent.find('option[value="' + current + '"]').length;
+            $parent.val(keep ? current : '').trigger('change.select2');
+        }
+
+        $type.on('change', filterParentsByType);
+        filterParentsByType();
+    })();
 </script>

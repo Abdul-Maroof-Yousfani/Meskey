@@ -38,7 +38,8 @@
             
             $item_id = $delivery_order_data->item_id;
             $bag_type = $delivery_order_data->bag_type;
-            
+            $row_brand_id = $brand_id ?: ($delivery_order_data->brand_id ?? null);
+
             $assigned_qty = round($swb_item->net_weight);
             if ($assigned_qty <= 0) continue;
             
@@ -122,10 +123,10 @@
                     value="{{ ($delivery_order_data->rate ?? 0) * $assigned_qty }}" class="form-control amount" readonly>
             </td>
             <td>
-                <input type="text" name="" id="brand_id_read_only{{ $index }}" value="{{ getBrandById($brand_id)?->name }}"
+                <input type="text" name="" id="brand_id_read_only{{ $index }}" value="{{ getBrandById($row_brand_id)?->name }}"
                     onkeyup="calc(this)" class="form-control brand_id" step="0.01" min="0" readonly>
 
-                <input type="hidden" name="brand_id[]" id="brand_id_{{ $index }}" value="{{ $brand_id }}" onkeyup="calc(this)"
+                <input type="hidden" name="brand_id[]" id="brand_id_{{ $index }}" value="{{ $row_brand_id }}" onkeyup="calc(this)"
                     class="form-control item_id" step="0.01" min="0">
             </td>
             <td>

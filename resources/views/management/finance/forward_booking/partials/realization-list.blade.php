@@ -17,7 +17,7 @@
             <th>Currency</th>
             <th>E-Form / Advance Payment Detail</th>
             <th>Forward Booking</th>
-            <th class="text-right">Received</th>
+            <th class="text-right">Amount</th>
             <th class="text-right">Converted</th>
             <th class="text-right" title="Bank charges when the booking bank is not the E-Form's bank">Nostro</th>
             <th class="text-right" title="Transfer requests, deducted from the E-Form">Adjustment</th>
